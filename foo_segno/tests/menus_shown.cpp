@@ -29,7 +29,7 @@ struct stage {
     explicit stage(int high = 600) {
         const WNDCLASSW c{.lpfnWndProc = procedure, .lpszClassName = L"foo_segno_menu_test"};
         RegisterClassW(&c);
-        owner = CreateWindowExW(WS_EX_TOOLWINDOW, c.lpszClassName, L"", WS_POPUP, -30000, -30000, 1200, high, nullptr, nullptr, nullptr, nullptr);
+        owner = CreateWindowExW(WS_EX_TOOLWINDOW, c.lpszClassName, L"", WS_POPUP | WS_VISIBLE, -30000, -30000, 1200, high, nullptr, nullptr, nullptr, nullptr);
         teller = CreateWindowExW(0, c.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, nullptr, nullptr);
         for (const HWND w : {owner, teller}) SetWindowLongPtrW(w, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
     }
@@ -142,14 +142,16 @@ TEST(menu_beside, "FB-UI-05: a menu at an entry's side changes sides where there
     CHECK(is(place_beside({200, 300}, {100, 200, 300, 232}, {100, 100, 300, 400}, left, in, 1), 296, 194) && !left);
 }
 
-TEST(menu_keys, "FB-UI-05: the arrows, Home and End go round what can be chosen, Right and Left into a menu and out, and Enter chooses") {
+TEST(menu_keys, "FB-UI-05: the arrows, Home and End go round all entries, also what is off, Right and Left into a menu and out, and Enter chooses") {
     stage s;
     CHECK(s.key(VK_DOWN).key(VK_DOWN).key(VK_RETURN).run() == "Shuffle");
     CHECK(s.key(VK_RETURN).run(true) == "Play"); // opened with the keyboard: it begins there
     CHECK(s.key(VK_UP).key(VK_SPACE).run(true) == "Show album");
     CHECK(s.key(VK_END).key(VK_HOME).key(VK_RETURN).run() == "Play");
-    CHECK(s.key(VK_END).key(VK_UP).key(VK_RIGHT).has({L"Menu", L"Rating"}).key(VK_DOWN).key(VK_RETURN).run() == "★★"); // over the one that is off
-    CHECK(s.key(VK_END).key(VK_UP).key(VK_RETURN).key(VK_LEFT).has({L"Menu"}).key(VK_DOWN).key(VK_RETURN).run() == "Show album");
+    CHECK(s.letter(L'r').key(VK_LEFT).has({L"Menu"}).key(VK_RIGHT).has({L"Menu", L"Rating"}).key(VK_DOWN).key(VK_RETURN).run() == "★★");
+    // Enter does nothing on the one that is off, and the next key goes on from there.
+    CHECK(s.key(VK_END).key(VK_UP).key(VK_RETURN).key(VK_SPACE).key(VK_RIGHT).has({L"Menu"}).key(VK_UP).key(VK_RETURN).has({L"Menu", L"Rating"}).key(VK_RETURN).run() == "★");
+    CHECK(s.letter(L'r').key(VK_LEFT).has({L"Menu"}).key(VK_DOWN).key(VK_DOWN).key(VK_RETURN).run() == "Show album");
 }
 
 TEST(menu_letters, "FB-UI-05: a first letter chooses at once when only one begins with it, and goes from one to the next otherwise") {
@@ -164,13 +166,27 @@ TEST(menu_closes, "FB-UI-05: Esc closes one menu, F10 and the menu key all, and 
     CHECK(s.letter(L'r').key(VK_ESCAPE).has({L"Menu"}).key(VK_ESCAPE).run().empty());
     CHECK(s.letter(L'r').then([&] { PostMessageW(s.owner, WM_SYSKEYDOWN, VK_F10, 0); }).run().empty());
     CHECK(s.key(VK_APPS).has({L"Menu"}).then([&] { PostMessageW(s.owner, WM_KEYUP, VK_APPS, 0); }).run().empty());
-    const auto front = [](HWND w) { return [w] { NotifyWinEvent(EVENT_SYSTEM_FOREGROUND, w, OBJID_WINDOW, CHILDID_SELF); }; };
+    const auto front = [](HWND w) { return [w] { front_changed(w); }; };
     CHECK(s.then(front(s.owner)).has({L"Menu"}).then(front(GetDesktopWindow())).run().empty());
     CHECK(s.entered == 4 && s.left == 4);
     CHECK(s.then([&] { CHECK(!show_menu(s.owner, {}, opens::at, s.m, s.colours, false)); }).key(VK_ESCAPE).run().empty()); // one at a time
     CHECK(s.then([&] { PostQuitMessage(7); }).run().empty());
     CHECK(s.quit == 7);
     CHECK(s.key(VK_DOWN).then([&] { DestroyWindow(s.owner); }).run().empty());
+}
+
+TEST(menu_left_behind, "FB-UI-05: a menu closes when its panel moves, changes its size or is hidden, by itself or with the window around it") {
+    stage s;
+    const auto place = [&](LONG x, LONG wide) { return [&s, x, wide] { SetWindowPos(s.owner, nullptr, x, -30000, wide, 600, SWP_NOZORDER | SWP_NOACTIVATE); }; };
+    CHECK(s.then(place(-29990, 1200)).run().empty());
+    CHECK(s.then(place(-29990, 1100)).run().empty());
+    CHECK(s.then(place(-29990, 1100)).has({L"Menu"}).key(VK_ESCAPE).run().empty()); // the same place
+    const HWND around = CreateWindowExW(WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP | WS_VISIBLE, -30000, -30000, 1300, 700, nullptr, nullptr, nullptr, nullptr);
+    SetWindowLongPtrW(s.owner, GWL_STYLE, WS_CHILD | WS_VISIBLE);
+    SetParent(s.owner, around);
+    CHECK(s.then([&] { SetWindowPos(around, nullptr, -29900, -30000, 1300, 700, SWP_NOZORDER | SWP_NOACTIVATE); }).run().empty());
+    CHECK(s.then([&] { ShowWindow(around, SW_HIDE); }).run().empty());
+    DestroyWindow(around);
 }
 
 TEST(menu_mouse, "FB-UI-05: a click chooses, one on a line or on what is off does nothing, and one elsewhere only closes the menu") {

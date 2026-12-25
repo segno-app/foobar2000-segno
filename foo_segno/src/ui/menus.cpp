@@ -26,7 +26,8 @@ menu_item show_artist(const page_tools& t, std::string id, std::wstring name) {
 void add_play(menu& m, service& s, std::wstring word, bool in_queue, std::function<void()> play, std::function<void()> from_start) {
     const bool first = word == L"Play";
     const auto button = s.live().state == live::state::playing ? service::button::pause : service::button::play;
-    m.push_back(entry(std::move(word), in_queue && button == service::button::pause ? sign_pause : sign_play, in_queue ? std::function<void()>([&s, button] { s.press(button); }) : std::move(play)));
+    if (in_queue) play = [&s, button] { s.press(button); };
+    m.push_back(entry(std::move(word), in_queue && button == service::button::pause ? sign_pause : sign_play, std::move(play)));
     if (!first) m.push_back(entry(L"Play from start", sign_play, std::move(from_start)));
 }
 

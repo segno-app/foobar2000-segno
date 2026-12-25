@@ -68,9 +68,7 @@ int menu_view::stop_at(point at) const {
 int menu_view::next(int from, int by) const {
     const int n = stops();
     if (from < 0 && by < 0) from = 0;
-    for (int i = 1; i <= n; ++i)
-        if (const int at = ((from + i * by) % n + n) % n; entry(at).can_be_used()) return at;
-    return -1;
+    return n ? (from + by + n) % n : -1;
 }
 
 menu_view::match menu_view::with_letter(wchar_t c) const {
@@ -125,7 +123,7 @@ void menu_view::draw_row(painter& p, const paints& c, int stop) const {
     const rect r = place_of(stop);
     const bool on = i.can_be_used();
     const float y = centre(r).y;
-    if (on && (stop == focused() || stop == m_open)) p.box(r, corner, c.plate);
+    if (stop == focused() || stop == m_open) p.box(r, corner, c.plate);
     float left = r.left + menu_row_side, right = r.right - menu_row_side;
     if (m_signs) {
         const point middle{left + sign / 2, y};

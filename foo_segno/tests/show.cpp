@@ -27,7 +27,8 @@ struct shown {
             const auto moves = word(L"moving") ? std::optional(true) : word(L"still") ? std::optional(false) : std::nullopt;
             content = std::make_unique<panel_window>(w, panel_options{
                 .make = [&](painter& p, std::shared_ptr<post_box> box) {
-                    return std::make_unique<frame>(p, segno, std::move(box), w, frame_memory{.queue_open = word(L"queue")}, [](const frame_memory&) {}, [] { return word(L"day") || windows_is_light(); });
+                    const auto light = [] { return word(L"day") || windows_is_light(); };
+                    return std::make_unique<frame>(p, segno, std::move(box), w, frame_memory{.queue_open = word(L"queue")}, [](const frame_memory&) {}, light);
                 },
                 .steered = word(L"steered"), .moves = moves});
             return 0;

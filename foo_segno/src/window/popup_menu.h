@@ -22,6 +22,10 @@ enum class opens { at, by_left, by_middle };
 // UI thread only.
 std::function<void()> show_menu(HWND owner, const RECT& at, opens how, const menu& m, const paints& colours, bool by_keys);
 
+// Another window has come to the front, in this program or another: an open menu of a window behind it closes. Windows says so by
+// itself; the tests say it here, since what they would tell Windows reaches every program.
+void front_changed(HWND now);
+
 // ---- Where the windows stand, in pixels of the screen. rooms: where it should fit, the best one first. px: one logical pixel.
 using rooms = std::vector<RECT>;
 RECT place_menu(SIZE of, const RECT& at, opens how, const rooms& in, float px);

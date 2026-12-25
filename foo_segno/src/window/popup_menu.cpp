@@ -75,6 +75,11 @@ RECT place_beside(SIZE of, const RECT& entry, const RECT& before, bool& left, co
 namespace {
 
 HWND root_of(HWND w) { return GetAncestor(w, GA_ROOT); }
+RECT whole(HWND w) {
+    RECT r{};
+    GetWindowRect(w, &r);
+    return r;
+}
 
 class open_menu {
 public:
@@ -84,6 +89,7 @@ public:
     open_menu& operator=(const open_menu&) = delete;
 
     std::function<void()> run();
+    void front(HWND now);
     static inline open_menu* there = nullptr; // one at a time
 
 private:
@@ -116,6 +122,7 @@ private:
     static LRESULT CALLBACK procedure(HWND w, UINT m, WPARAM wp, LPARAM lp);
 
     void end();
+    bool stands() const; // the panel can be seen, where it was when the menu opened
     bool take(const MSG& m); // true: it was for the menu
     bool mouse(const MSG& m);
     void moved(POINT at);
@@ -146,8 +153,9 @@ private:
     level* m_bar = nullptr; // whose scroll bar the mouse holds
     bool m_down = false, m_over = false;
     UINT_PTR m_timer = 0;
-    HWINEVENTHOOK m_front = nullptr;
+    HWINEVENTHOOK m_front = nullptr, m_moves = nullptr;
     bool m_in_front = GetForegroundWindow() == root_of(m_owner);
+    const RECT m_stood = whole(m_owner);
     std::function<void()> m_chosen;
 };
 
@@ -207,11 +215,7 @@ void open_menu::level::draw() {
     if (!round) m_painter.edge(view.area(), 0, 1, c.over_edge);
 }
 
-RECT open_menu::level::place() const {
-    RECT r{};
-    GetWindowRect(window, &r);
-    return r;
-}
+RECT open_menu::level::place() const { return whole(window); }
 point open_menu::level::inside(POINT screen) const {
     const RECT r = place();
     return {static_cast<float>(screen.x - r.left) / all.m_px, static_cast<float>(screen.y - r.top) / all.m_px};
@@ -264,22 +268,33 @@ open_menu::open_menu(HWND owner, const RECT& at, opens how, const menu& m, const
     if (by_keys) go(active().view.first());
     SetCapture(active().window); // so that a press elsewhere comes here
     SetCursor(LoadCursorW(nullptr, IDC_ARROW));
-    // Another window comes to the front, in this program or another. The owner, a window inside of another, is not told of it.
-    m_front = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, [](HWINEVENTHOOK, DWORD, HWND w, LONG, LONG, DWORD, DWORD) {
-        if (!there) return;
-        const bool ours = root_of(w) == root_of(there->m_owner);
-        if (std::exchange(there->m_in_front, ours) && !ours) there->end();
-    }, 0, 0, WINEVENT_OUTOFCONTEXT);
+    // The owner, a window inside of another, is not told when that one goes behind others, moves, is minimised or hidden.
+    constexpr DWORD later = WINEVENT_OUTOFCONTEXT;
+    m_front = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, nullptr, [](HWINEVENTHOOK, DWORD, HWND w, LONG, LONG, DWORD, DWORD) { front_changed(w); }, 0, 0, later);
+    m_moves = SetWinEventHook(EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE, nullptr, [](HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) {
+        if (there && !there->stands()) there->end();
+    }, GetCurrentProcessId(), GetCurrentThreadId(), later);
     changed();
 }
 
 open_menu::~open_menu() {
     m_over = true;
-    if (m_front) UnhookWinEvent(m_front);
+    for (const HWINEVENTHOOK h : {m_front, m_moves})
+        if (h) UnhookWinEvent(h);
     if (m_timer) KillTimer(nullptr, m_timer);
     if (!m_levels.empty() && GetCapture() == m_levels.front()->window) ReleaseCapture();
     while (!m_levels.empty()) m_levels.pop_back();
     there = nullptr;
+}
+
+bool open_menu::stands() const {
+    const RECT now = whole(m_owner);
+    return IsWindowVisible(m_owner) && EqualRect(&now, &m_stood);
+}
+
+void open_menu::front(HWND now) {
+    const bool ours = root_of(now) == root_of(m_owner);
+    if (std::exchange(m_in_front, ours) && !ours) end();
 }
 
 void open_menu::end() {
@@ -512,6 +527,10 @@ std::function<void()> show_menu(HWND owner, const RECT& at, opens how, const men
     if (IsWindow(owner)) SendMessageW(owner, WM_EXITMENULOOP, TRUE, 0);
     else chosen = {};
     return chosen;
+}
+
+void front_changed(HWND now) {
+    if (open_menu::there) open_menu::there->front(now);
 }
 
 } // namespace segno

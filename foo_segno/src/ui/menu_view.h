@@ -18,7 +18,7 @@ public:
     rect place_of(int stop) const; // on the window
     int stop_at(point at) const;   // that can be used, or -1
     int first() const { return next(-1, 1); }
-    int next(int from, int by) const; // that can be used, round the end; -1: there is none
+    int next(int from, int by) const; // round the end; also what is off, so that a screen reader finds it
     // Of those that begin with this letter the next one. only: there is no other.
     struct match { int stop = -1; bool only = false; };
     match with_letter(wchar_t c) const;

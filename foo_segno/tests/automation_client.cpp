@@ -401,7 +401,8 @@ TEST(client_hears_anew, "FB-UI-06: a row with the keyboard that becomes another 
                     return TRUE;
                 }, reinterpret_cast<LPARAM>(&w));
             ComPtr<IUIAutomationElement> e;
-            CHECK(w.found && SUCCEEDED(h.automation->ElementFromHandle(w.found, &e)) && e && h.kind(e.Get()) == UIA_MenuControlTypeId && h.name(e.Get()) == called);
+            NEED(w.found && SUCCEEDED(h.automation->ElementFromHandle(w.found, &e)) && e);
+            CHECK(h.kind(e.Get()) == UIA_MenuControlTypeId && h.name(e.Get()) == called);
             return e;
         };
         const auto entries = [&](const ComPtr<IUIAutomationElement>& in) {
@@ -412,7 +413,13 @@ TEST(client_hears_anew, "FB-UI-06: a row with the keyboard that becomes another 
         CHECK(SUCCEEDED(h.pattern<IUIAutomationInvokePattern>(h.find(L"Menu").Get(), UIA_InvokePatternId)->Invoke()));
         const auto menu = open(L"Menu");
         CHECK(entries(menu) == L"Open file…; Preferences…; Sign out, Ann; foobar2000; ");
+        const auto entry_of = [&](const wchar_t* called, size_t n) {
+            const auto all = h.all(open(called).Get());
+            NEED(n < all.size());
+            return all[n];
+        };
         const auto rows = h.all(menu.Get());
+        NEED(rows.size() == 4);
         BSTR keys = nullptr;
         CHECK(SUCCEEDED(rows[0]->get_CurrentAcceleratorKey(&keys)) && std::wstring_view(keys ? keys : L"") == L"Ctrl+O");
         SysFreeString(keys);
@@ -425,11 +432,10 @@ TEST(client_hears_anew, "FB-UI-06: a row with the keyboard that becomes another 
         CHECK(SUCCEEDED(more->get_CurrentExpandCollapseState(&state)) && state == ExpandCollapseState_Expanded);
         const auto groups = open(L"foobar2000");
         CHECK(entries(groups) == L"File; Edit; Playback; ");
-        CHECK(SUCCEEDED(h.pattern<IUIAutomationExpandCollapsePattern>(h.all(groups.Get())[2].Get(), UIA_ExpandCollapsePatternId)->Expand()));
-        CHECK(SUCCEEDED(h.pattern<IUIAutomationExpandCollapsePattern>(h.all(open(L"Playback").Get())[0].Get(), UIA_ExpandCollapsePatternId)->Expand()));
-        const auto orders = h.all(open(L"Order").Get());
+        CHECK(SUCCEEDED(h.pattern<IUIAutomationExpandCollapsePattern>(entry_of(L"foobar2000", 2).Get(), UIA_ExpandCollapsePatternId)->Expand()));
+        CHECK(SUCCEEDED(h.pattern<IUIAutomationExpandCollapsePattern>(entry_of(L"Playback", 0).Get(), UIA_ExpandCollapsePatternId)->Expand()));
         ToggleState on = ToggleState_Off;
-        CHECK(SUCCEEDED(h.pattern<IUIAutomationTogglePattern>(orders[0].Get(), UIA_TogglePatternId)->get_CurrentToggleState(&on)) && on == ToggleState_On);
+        CHECK(SUCCEEDED(h.pattern<IUIAutomationTogglePattern>(entry_of(L"Order", 0).Get(), UIA_TogglePatternId)->get_CurrentToggleState(&on)) && on == ToggleState_On);
         CHECK(SUCCEEDED(h.pattern<IUIAutomationInvokePattern>(rows[2].Get(), UIA_InvokePatternId)->Invoke()));
         for (int i = 0; i < 400 && !h.w.segno.count("ask to sign out"); ++i) Sleep(5);
         BSTR name = nullptr;
