@@ -348,3 +348,14 @@ TEST(sign_in_keys, "FB-SES-01, FB-SES-03: Tab and Shift+Tab go from field to fie
     w.key(VK_ESCAPE);
     CHECK(w.segno.count("cancel") == 1);
 }
+
+TEST(shadow_whole, "FB-UI-03: the shadow of an album's cover ends softly at the left, with no edge") {
+    bench b({}, true, 900, 608);
+    b.f.open(std::make_unique<album_view>(b.f.tools(), named("a-green")));
+    sheet s(900, 608);
+    b.p.use(s.dc.Get());
+    for (int i = 0; i < 3; ++i) s.draw([&] { b.f.draw(); }), b.settle();
+    s.draw([&] { b.f.draw(); });
+    CHECK(s.red(30, 300) < s.red(1, 300) - 10);
+    for (int x = 1; x < 30; ++x) CHECK(std::abs(s.red(x, 300) - s.red(x + 1, 300)) <= 3);
+}

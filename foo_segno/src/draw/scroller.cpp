@@ -57,8 +57,8 @@ float scroller::step(passed t) {
 }
 
 void scroller::begin(painter& p) const {
-    // The bar and what stands out to the sides belong to it too: only top and bottom are cut.
-    p.cut({m_area.left - scroll_bar_reach, m_area.top, m_area.right + scroll_bar_reach, m_area.bottom});
+    // The bar and what stands out to the sides belong to it too, on the left as far as a large cover's shadow: only top and bottom are cut.
+    p.cut({m_area.left - margin, m_area.top, m_area.right + scroll_bar_reach, m_area.bottom});
 }
 
 rect scroller::bar() const {
