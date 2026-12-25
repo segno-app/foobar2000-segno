@@ -37,6 +37,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-SES-02 | What goes wrong is said on that page, at the field it belongs to. What was typed stays, except the password. | T, V |
 | FB-SES-03 | The text fields are Windows' own, so input methods, password managers and screen readers work with them. | V, H |
 | FB-SES-04 | The token is kept in Windows' protected storage. It is never in foobar2000's settings, so a copied profile holds no sign-in. | T |
+| FB-SES-05 | Sign Out in the menu asks first, and Cancel is the default. | T, V |
 
 ## 3. The panel
 
@@ -47,7 +48,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-UI-03 | Now Playing is the exception: the whole panel takes the colours of the playing cover, one flat ground with ink and one accent, and the song's waveform is the seek bar. A song without a waveform has a plain bar. | V |
 | FB-UI-04 | The queue's width changes by dragging its edge. Width and visibility are remembered, and so are the order of the albums and whether Details is folded. | V |
 | FB-UI-05 | A right click opens a Windows menu for the music under the pointer. | V |
-| FB-UI-06 | Every action can be reached by keyboard, foobar2000's own shortcuts keep working outside text fields, and a screen reader is told names and states. | V, H |
+| FB-UI-06 | Every action can be reached by keyboard, outside text fields foobar2000's own shortcuts keep working, except the few keys that the panel's tooltips and menus name, and a screen reader is told names and states. | V, H |
 | FB-UI-07 | Movement leads the eye and holds nobody up. It can be interrupted, and with Windows' animations off everything changes at once. | V |
 | FB-UI-08 | It works at 100 to 200 % scaling, on several screens with different scaling, and from 900 logical pixels wide. | V |
 | FB-UI-09 | A page or part knows nothing of the panel that hosts it, so that a part can also become a panel of its own. | T |
@@ -74,5 +75,3 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 ## 6. What Segno Core lacks
 
 - It has bindings for C# and Swift only. The component brings a small one of its own for C++.
-- It passes on no waveforms, which FB-UI-03 needs.
-- It does not tell the player why a song is to start, which FB-PLY-04 needs.

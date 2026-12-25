@@ -1,4 +1,5 @@
 #include "segno/player.h"
+#include "segno/queue_order.h"
 #include "test.h"
 
 #include <string>
@@ -41,7 +42,7 @@ struct stage {
                     .tell =
                         [this](segno_player_event_kind k, uint64_t s, uint64_t v) {
                             static constexpr const char* names[] = {"sounding", "place",      "waiting", "next",     "advanced",
-                                                                    "ended",    "unplayable", "broken",  "no output"};
+                                                                    "ended",    "unplayable", "broken",  "no output", "busy"};
                             told.push_back(std::string(names[k]) + " " + std::to_string(s) + " " + std::to_string(v));
                         },
                     .press =
@@ -54,9 +55,9 @@ struct stage {
     player::clock::time_point now{1h};
 
     using list = std::vector<std::string>;
-    static cue song(uint64_t start) { return {start, "so_" + std::to_string(start % 100), true, -3}; }
-    void load(uint64_t start, uint64_t next = 0, int64_t ms = 0) {
-        play.command({player_command::does::load, song(start), next ? std::optional(song(next)) : std::nullopt, ms, ms > 0}, now);
+    static cue song(uint64_t start) { return {start, "so_" + std::to_string(start % 100), "flac", -3}; }
+    void load(uint64_t start, uint64_t next = 0, int64_t ms = 0, bool wanted_here = false) {
+        play.command({player_command::does::load, song(start), next ? std::optional(song(next)) : std::nullopt, ms, ms > 0, wanted_here}, now);
     }
     void command(player_command::does what, int64_t ms = 0) { play.command({what, {}, {}, ms}, now); }
     // foobar2000 plays it, and it is heard
@@ -164,7 +165,7 @@ TEST(player_pauses_and_resumes_the_open_song, "a pause keeps the song open but s
     s.command(player_command::does::fade_out);
     CHECK((s.out.said == stage::list{"pause"}) && !s.all.allowed(1) && !s.play.plays_segno());
     s.clear();
-    s.play.paused(false, s.now); // its Play: silent until Segno agrees
+    s.play.paused(false); // its Play: silent until Segno agrees
     CHECK((s.pressed == stage::list{"play"}) && (s.out.said == stage::list{"pause"}) && !s.all.allowed(1));
     s.clear();
     s.load(101, 2, 5000); // the same song under a new number
@@ -177,6 +178,12 @@ TEST(player_pauses_and_resumes_the_open_song, "a pause keeps the song open but s
     s.clear();
     s.load(3, 0, 5000);
     CHECK((s.out.said == stage::list{"start 3 5000", "follow 0"}));
+    // Its Play, and before Segno's start comes the music goes to another device.
+    s.sounds(4);
+    s.command(player_command::does::fade_out);
+    s.play.paused(false);
+    s.command(player_command::does::stop);
+    CHECK(s.out.said.back() == "stop" && !s.play.plays_segno());
 }
 
 TEST(player_takes_foobars_commands_to_segno, "Next, Previous, Stop and a seek in foobar2000 control the live queue (FB-PLY-02)") {
@@ -184,7 +191,7 @@ TEST(player_takes_foobars_commands_to_segno, "Next, Previous, Stop and a seek in
     s.sounds(1, 2);
     s.play.starting(player::start_by::next);
     CHECK((s.pressed == stage::list{"next"}) && (s.out.said == stage::list{"stop"}) && !s.all.allowed(2));
-    s.play.refused(2, s.now); // foobar2000 had opened it by itself
+    s.play.refused(2); // foobar2000 had opened it by itself
     CHECK(s.pressed.size() == 1);
     s.sounds(2);
     s.can_go_next = false;
@@ -212,9 +219,10 @@ TEST(player_lets_an_own_file_play, "a file of the user's own plays, and the live
     stage s;
     s.sounds(1, 2);
     s.play.starting(player::start_by::user);
-    CHECK(!s.all.allowed(1) && s.pressed.empty());
+    CHECK(!s.all.allowed(1) && (s.pressed == stage::list{"pause here"})); // at once: the file may take long to open
+    s.clear();
     s.play.plays(0);
-    CHECK((s.pressed == stage::list{"pause here"}));
+    CHECK((s.pressed == stage::list{"pause here"})); // for what was pressed meanwhile
     s.clear();
     s.command(player_command::does::stop); // the core's answer
     s.command(player_command::does::fade_out);
@@ -233,11 +241,11 @@ TEST(player_own_file_ends_by_itself, "no song of Segno's waits behind the user's
     s.play.plays(0);
     CHECK((s.out.said == stage::list{"follow 0"}));
     s.clear();
-    s.play.refused(2, s.now);
+    s.play.refused(2);
     CHECK(s.out.said.empty() && s.pressed.empty());
     s.play.starting(player::start_by::user); // the user starts our playlist while the file plays
-    s.play.refused(2, s.now);
-    CHECK((s.pressed == stage::list{"play here"}));
+    s.play.refused(2);
+    CHECK((s.pressed == stage::list{"pause here", "play here"}));
 }
 
 TEST(player_skips_a_next_song_that_does_not_open, "a next song that cannot be opened is told as unplayable at its turn (REQ-SND-07)") {
@@ -270,47 +278,69 @@ TEST(player_knows_the_open_song_after_many_pauses, "however often a song was pau
     CHECK(s.told.back() == "unplayable 2001 5000");
 }
 
-TEST(player_own_file_gives_way, "an own file gives way to a press here, not to one elsewhere (FB-PLY-04)") {
+TEST(player_own_file_gives_way, "an own file gives way to a press here and a Play On, not to a Play elsewhere (FB-PLY-04)") {
     stage s;
     s.play.plays(0);
-    s.load(1, 0, 700);
-    CHECK((s.told == stage::list{"no output 1 700"}) && s.out.said.empty() && !s.all.allowed(1));
-    CHECK(s.play.has_refused() && !s.play.has_refused());
-    s.play.pressed_here(s.now);
-    s.now += 9s;
-    s.load(2);
-    CHECK((s.out.said == stage::list{"start 2 0", "follow 0"}) && !s.play.has_refused());
+    s.load(1, 2);
+    CHECK((s.told == stage::list{"busy 1 0"}) && s.out.said.empty() && !s.all.allowed(1) && !s.play.plays_segno());
+    s.load(3, 0, 0, true);
+    CHECK((s.out.said == stage::list{"start 3 0", "follow 0"}) && s.all.allowed(3));
+    s.play.plays(3);
+    s.play.stopped(player::stop_by::user);
     s.play.plays(0);
-    s.clear();
-    s.load(3); // that press was for the start before
-    CHECK((s.told == stage::list{"no output 3 0"}));
-    s.play.pressed_here(s.now);
-    s.now += 11s;
-    s.load(4);
-    CHECK(s.told.back() == "no output 4 0");
-    s.play.pressed_here(s.now);
-    s.play.starting(player::start_by::user); // and then the user chose a file
-    s.play.plays(0);
-    s.load(5);
-    CHECK(s.told.back() == "no output 5 0");
     s.play.stopped(player::stop_by::user);
     s.clear();
-    s.load(6);
-    CHECK((s.out.said == stage::list{"start 6 0", "follow 0"}));
+    s.load(4); // nothing is in its way
+    CHECK((s.out.said == stage::list{"start 4 0", "follow 0"}));
 }
 
+TEST(player_waits_for_a_slow_own_file, "an own file that is still opening is as good as one that plays, until it fails (FB-PLY-03, FB-PLY-04)") {
+    using enum player_command::does;
+    stage s;
+    s.play.starting(player::start_by::user);
+    s.load(1);
+    CHECK((s.told == stage::list{"busy 1 0"}) && s.out.said.empty());
+    s.play.stopped(player::stop_by::other); // it does not open
+    s.load(2);
+    CHECK((s.out.said == stage::list{"start 2 0", "follow 0"}));
+    for (const auto end : {stop, fade_out}) { // of the song before it, which is silent already
+        s.sounds(3);
+        s.play.starting(player::start_by::user);
+        s.clear();
+        s.command(end);
+        CHECK(s.out.said.empty() && !s.all.allowed(3));
+        s.play.stopped(player::stop_by::other);
+        s.clear();
+    }
+    s.play.starting(player::start_by::user);
+    s.load(4, 0, 0, true);
+    CHECK((s.out.said == stage::list{"start 4 0", "follow 0"}));
+    s.play.plays(4);
+    s.command(stop);
+    CHECK(s.out.said.back() == "stop");
+}
+
+TEST(player_takes_back_a_press_before_an_own_file, "a file that the user starts is not cut short by what was pressed before it (FB-PLY-03)") {
+    stage s;
+    s.play.starting(player::start_by::user);
+    CHECK((s.pressed == stage::list{"pause here"})); // at once: the start may arrive while the file still opens
+    s.play.plays(0);
+    CHECK((s.pressed == stage::list{"pause here", "pause here"}));
+    s.play.plays(0); // foobar2000 goes on with the next file by itself: what was pressed since then counts
+    CHECK(s.pressed.size() == 2);
+}
 TEST(player_starts_only_what_the_user_wants, "our playlist started by hand plays here, foobar2000's own resume nothing (REQ-CON-04)") {
     stage s;
     s.play.starting(player::start_by::foobar2000);
-    s.play.refused(7, s.now);
+    s.play.refused(7);
     CHECK(s.pressed.empty() && (s.out.said == stage::list{"stop"}));
     s.play.starting(player::start_by::user);
-    s.play.refused(7, s.now);
-    CHECK((s.pressed == stage::list{"play here"}));
+    s.play.refused(7);
+    CHECK((s.pressed == stage::list{"pause here", "play here"}));
     s.sounds(8);
     s.command(player_command::does::fade_out);
     s.clear();
-    s.play.refused(8, s.now); // paused, and foobar2000 changes to another output
+    s.play.refused(8); // paused, and foobar2000 changes to another output
     CHECK(s.out.said.empty() && s.pressed.empty());
 }
 
@@ -341,6 +371,14 @@ TEST(player_does_not_repeat, "foobar2000's own Repeat does not repeat a song of 
     CHECK((s.out.said == stage::list{"stop"}) && (s.told == stage::list{"ended 1 0"}) && !s.all.allowed(1));
 }
 
+TEST(the_users_queue_waits, "our next song comes first in foobar2000's queue, then the user's own in their order (FB-PLY-06)") {
+    const auto ours = [](const std::string& item) { return item.starts_with("ours"); };
+    using list = stage::list;
+    CHECK((queue_order(list{"ours"}, list{"x", "y"}, ours) == list{"ours", "x", "y"}));
+    CHECK((queue_order(list{"z", "ours", "w"}, list{"x"}, ours) == list{"ours", "x", "z", "w"}));
+    CHECK((queue_order(list{"z"}, list{"x"}, ours) == list{"x", "z"}) && queue_order(list{}, list{}, ours).empty());
+}
+
 TEST(starts_wait_until_they_may_sound, "a decoder waits while its start may not sound, and an end of the playback ends the wait") {
     starts all;
     all.order(stage::song(1), false);
@@ -359,8 +397,7 @@ TEST(song_types, "a file's type comes from Segno's suffix, else from its first b
         return file_type(f, std::as_bytes(std::span(bytes.data(), bytes.size())));
     };
     using namespace std::string_literals;
-    CHECK(type("OggS", {.suffix = "opus"}) == "opus");
-    CHECK(type("", {.is_flac = true}) == "flac");
+    CHECK(type("OggS", {.suffix = "flac"}) == "flac");
     CHECK(type("fLaC\0\0"s) == "flac");
     CHECK(type("OggS\0\2"s + std::string(22, ' ') + "OpusHead") == "opus");
     CHECK(type("OggS\0\2"s + std::string(22, ' ') + "\1vorbis") == "ogg");

@@ -257,7 +257,7 @@ void panel_window::mouse_moved(point at) {
     wake();
 }
 
-// First what has the keyboard, then foobar2000's shortcuts, then the panel's own (FB-UI-06).
+// First what has the keyboard, then the panel's own keys, which its tooltips and menus name, then foobar2000's shortcuts (FB-UI-06).
 bool panel_window::key(WPARAM code, bool again) {
     if (alt_gr()) return false;
     key_press k = key_now(code);
@@ -268,10 +268,8 @@ bool panel_window::key(WPARAM code, bool again) {
         if (!m_root->tab(k.shift) && !(m_options.leave && m_options.leave())) m_root->tab(k.shift);
         return true;
     }
-    if (m_root->key(k)) return true;
-    const HWND window = m_window;
-    if (m_options.shortcut && m_options.shortcut(code)) return true;
-    return IsWindow(window) && m_root->command(k);
+    if (m_root->key(k) || m_root->command(k)) return true;
+    return m_options.shortcut && m_options.shortcut(code);
 }
 
 } // namespace segno

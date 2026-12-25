@@ -48,7 +48,7 @@ private:
     bool make_playlist();
     // foobar2000's playback queue
     void take_ours();
-    void take_users(); // to m_users
+    void take_users(); // to m_users, and nothing stays in it
     void give_back();
     void drop_next(); // of ours
     void look_on();   // the player wants to see how the place moves, as long as it plays

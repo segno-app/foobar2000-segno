@@ -189,19 +189,12 @@ mod border {
     }
 
     #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn segno_cancel(bridge: *const Bridge, number: u64) -> bool {
-        // SAFETY: as the header asks for.
-        let bridge = unsafe { bridge.as_ref() };
-        guarded(false, || bridge.is_some_and(|bridge| bridge.requests.cancel(number)))
-    }
-
-    #[unsafe(no_mangle)]
-    pub unsafe extern "C" fn segno_press(bridge: *const Bridge, press: *const c_char) -> bool {
-        guarded(false, || {
+    pub unsafe extern "C" fn segno_press(bridge: *const Bridge, press: *const c_char) -> u64 {
+        guarded(0, || {
             // SAFETY: as the header asks for.
             let (bridge, press) = unsafe { (bridge.as_ref(), parse::<Press>(press)) };
             let session = bridge.and_then(Bridge::session);
-            session.zip(press).map(|(session, press)| press.tell(&session.client)).is_some()
+            session.zip(press).and_then(|(session, press)| press.tell(&session.client)).map_or(0, |id| id.0)
         })
     }
 

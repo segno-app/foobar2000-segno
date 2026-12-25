@@ -10,6 +10,8 @@
 
 #include <foobar2000/SDK/foobar2000.h>
 
+#include <fstream>
+
 #include <iphlpapi.h>
 #include <powrprof.h>
 
@@ -38,6 +40,20 @@ public:
         // On a later turn: a command can close the window that asked for the menu.
         fb2k::inMainThread([=] { show_menu(x, y, ours, chosen); });
     }
+    void ask(const wchar_t* title, const wchar_t* text, std::function<void()> yes) override {
+        const std::string name = segno::utf8(title), words = segno::utf8(text);
+        popup_message_v3::query_t question;
+        question.title = name.c_str();
+        question.msg = words.c_str();
+        question.buttons = popup_message_v3::buttonOK | popup_message_v3::buttonCancel;
+        question.defButton = popup_message_v3::buttonCancel;
+        question.icon = popup_message_v3::iconQuestion;
+        question.wndParent = core_api::get_main_window();
+        question.reply = fb2k::makeCompletionNotify([yes = std::move(yes)](unsigned button) {
+            if (button == popup_message_v3::buttonOK) yes();
+        });
+        popup_message_v3::get()->show_query(question);
+    }
 
 private:
     static void show_menu(int x, int y, const std::wstring& ours, const std::function<void()>& ours_chosen) {
@@ -57,7 +73,8 @@ private:
             for (const wchar_t c : ours) text.append(c == L'&' ? 2 : 1, c);
             AppendMenuW(menu, MF_STRING, id_of_ours, text.c_str());
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        }        UINT first = 1;
+        }
+        UINT first = 1;
         for (auto& p : parts) {
             const HMENU popup = CreatePopupMenu();
             p.commands = mainmenu_manager::get();
@@ -89,6 +106,14 @@ std::string from_registry(const wchar_t* name) {
     return segno::utf8(text);
 }
 
+std::filesystem::path folder() { return native(core_api::pathInProfile("foo_segno")); }
+
+// Into segno.log, in the form of its other lines: foobar2000's console goes with it, so nobody can read there what is said at the end.
+void to_log(const std::string& line) {
+    const auto now = std::chrono::floor<std::chrono::microseconds>(std::chrono::system_clock::now());
+    std::ofstream(folder() / "segno.log", std::ios::app | std::ios::binary) << std::format("{:%FT%TZ}  INFO foo_segno: {}\n", now, line);
+}
+
 segno::component_facts facts() {
     segno::component_facts f;
     f.version = segno_version;
@@ -99,7 +124,7 @@ segno::component_facts facts() {
     SYSTEM_POWER_STATUS power{};
     constexpr BYTE no_battery = 128, unknown = 255;
     f.laptop = GetSystemPowerStatus(&power) && power.BatteryFlag != unknown && !(power.BatteryFlag & no_battery);
-    f.folder = native(core_api::pathInProfile("foo_segno"));
+    f.folder = folder();
     return f;
 }
 
@@ -131,8 +156,15 @@ public:
     void on_quit() override {
         if (network_events) CancelMibChangeNotify2(network_events);
         if (power_events) PowerUnregisterSuspendResumeNotification(power_events);
+        using clock = std::chrono::steady_clock;
+        const auto begin = clock::now();
         the_playback().leave();
+        const auto left = clock::now();
         the_service().quit(1900); // FB-Q-03: 2 s
+        const auto over = clock::now();
+        const auto ms = [](clock::duration d) { return std::chrono::duration_cast<std::chrono::milliseconds>(d).count(); };
+        if (over - begin > std::chrono::seconds(1))
+            to_log(std::format("the end took {} ms for the sound and {} ms for Segno", ms(left - begin), ms(over - left)));
     }
 };
 FB2K_SERVICE_FACTORY(life);

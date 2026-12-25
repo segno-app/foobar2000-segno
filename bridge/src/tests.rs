@@ -31,6 +31,10 @@ const TOKEN: &str = "tok-secret";
 const PASSWORD: &str = "pass word";
 const PATIENCE: Duration = Duration::from_secs(5);
 
+/// What the core asks for in a list of albums.
+const FIELDS: &str = "fields=id,name,letter,artistName,credit,artists,isCompilation,year,releaseDate,originalReleaseDate,\
+    songCount,durationMs,cover,accent,createdAt,lastStartedAt,userRating,progress,resume";
+
 /// Everything the tests keep on disk. The log of all of them is in it.
 static ROOT: LazyLock<PathBuf> = LazyLock::new(|| {
     let root = std::env::temp_dir().join("segno-bridge-tests");
@@ -80,8 +84,8 @@ fn queue(state: &str, lease: &Value) -> Value {
 
 fn view() -> Value {
     let device = |id: &str, name: &str, kind: &str, online: bool| {
-        json!({ "deviceId": id, "deviceName": name, "kind": kind, "online": online, "isHolder": false,
-            "canPlay": true })
+        json!({ "deviceId": id, "deviceName": name, "appName": "Segno", "kind": kind, "online": online,
+            "isHolder": false, "canPlay": true })
     };
     json!({ "queue": queue("paused", &Value::Null), "nowPlayingAlbumId": "al_1",
         "devices": [device("d-phone", "Phone", "phone", true), device("d-off", "Old", "car", false),
@@ -293,7 +297,8 @@ impl Component {
         unsafe { segno_request(self.bridge, number, text(request).as_ptr()) }
     }
 
-    fn press(&self, press: &Value) -> bool {
+    /// The number of the press, or 0.
+    fn press(&self, press: &Value) -> u64 {
         unsafe { segno_press(self.bridge, text(press).as_ptr()) }
     }
 
@@ -332,10 +337,6 @@ impl Component {
         let command = self.player.recv_timeout(PATIENCE).unwrap();
         assert_eq!(command["do"], what, "{command}");
         command
-    }
-
-    fn cancel(&self, number: u64) -> bool {
-        unsafe { segno_cancel(self.bridge, number) }
     }
 
     fn close(&self) -> bool {
@@ -399,6 +400,12 @@ fn a_sign_in_says_what_is_wrong() {
         segno.answers("POST auth/login", answer);
         assert_eq!(tries(&segno.address), expected as i32, "{expected:?}");
     }
+    // REQ-SES-09: an older or newer Segno may not know this way of signing in.
+    segno.answers("POST auth/login", whole("404 No", "", &problem("not_found")));
+    for (version, expected) in [(2, Failure::AppTooOld), (0, Failure::ServerTooOld)] {
+        segno.gives("GET health", &json!({ "apiVersions": [version] }));
+        assert_eq!(tries(&segno.address), expected as i32, "{expected:?}");
+    }
     assert_eq!(tries("ftp://music.example"), Failure::BadAddress as i32);
     let address = segno.address.clone();
     drop(segno.runtime);
@@ -422,12 +429,13 @@ fn updates_say_what_segno_has() {
     assert_eq!(component.update("connection")["state"], "online");
     let live = component.update("live");
     assert_eq!(live["queue"]["items"].as_array().unwrap().len(), 4);
-    assert_eq!(live["queue"]["blocks"], json!([{ "start": 0, "count": 3 }]));
+    assert_eq!(live["blocks"], json!([{ "start": 0, "count": 3 }]));
     assert_eq!(live["queue"]["now"]["cover"], json!({ "id": "cv_1", "generated": false }));
     assert_eq!(live["place"], json!({ "ms": 1500, "running": false, "durationMs": 60000 }));
-    let play_on: Vec<_> = live["playOn"].as_array().unwrap().iter().map(|device| &device["id"]).collect();
+    let play_on: Vec<_> =
+        live["playOn"].as_array().unwrap().iter().map(|device| &device["deviceId"]).collect();
     assert_eq!(play_on, ["d-1", "d-phone"], "this computer first, and none that is offline");
-    assert_eq!(live["nextStation"], json!({ "id": "st_1", "name": "Radio" }));
+    assert_eq!(live["endOfQueue"], json!({ "stationId": "st_1", "name": "Radio" }));
     assert_eq!((&live["canGoNext"], &live["canGoBack"]), (&true.into(), &true.into()));
 
     let (mut colour, mut song) = (None, None);
@@ -435,20 +443,21 @@ fn updates_say_what_segno_has() {
         let update = component.updates.recv_timeout(PATIENCE).unwrap();
         match update["type"].as_str().unwrap() {
             "colour" => colour = Some(update["palette"]["raw"].clone()),
-            "songs" => song = Some(update["songs"][0]["suffix"].clone()),
+            "songs" => song = Some(update["songs"][0]["file"]["suffix"].clone()),
             _ => {}
         }
     }
-    assert_eq!((colour, song), (Some(0x10_20_30.into()), Some("flac".into())));
+    assert_eq!((colour, song), (Some("#102030".into()), Some("flac".into())));
 
-    let own = json!({ "raw": 1, "text": 2, "onAccent": 3, "backdrop": 4, "strength": 0.5 });
+    let own = json!({ "raw": "#000001", "text": "#000002", "onAccent": "#000003",
+        "backdrop": { "color": "#000004", "strength": 0.5 } });
     let page = json!({ "own": { "cover": { "id": "cv_9", "generated": false }, "palette": own } });
-    assert!(component.press(&json!({ "press": "showing", "page": page })));
+    component.press(&json!({ "press": "showing", "page": page }));
     let colour = component.update("colour");
     assert_eq!((&colour["palette"], &colour["cover"]["id"]), (&own, &"cv_9".into()));
 
     segno.answers("PUT albums/al_1/rating", whole("400 No", "", r#"{"code":"invalid_request"}"#));
-    assert!(component.press(&json!({ "press": "rate", "albumId": "al_1", "rating": 4, "was": 2 })));
+    component.press(&json!({ "press": "rate", "albumId": "al_1", "rating": 4, "was": 2 }));
     assert!(segno.asked("PUT albums/al_1/rating").ends_with(r#"{"rating":4}"#));
     assert_eq!(component.update("rated"), json!({ "type": "rated", "albumId": "al_1", "rating": 4 }));
     assert_eq!(component.update("rated")["rating"], 2, "back to what it was");
@@ -486,7 +495,7 @@ fn signing_out_revokes_the_token() {
     assert_eq!((read.0, read.1), (5, Failure::Cancelled as i32), "it needed the session");
     assert_eq!((out.0, out.1, out.2), (6, 0, json!({ "revoked": true })));
     assert!(segno.asked("POST auth/logout").contains(&format!("Bearer {TOKEN}")));
-    assert!(!component.press(&json!({ "press": "play" })), "nobody is signed in");
+    assert_eq!(component.press(&json!({ "press": "play" })), 0, "nobody is signed in");
     assert_eq!(component.fails(&json!({ "ask": "playlists" })), Failure::Cancelled as i32);
 
     segno.answers("POST auth/logout", whole("503 No", "", ""));
@@ -510,41 +519,26 @@ fn a_token_that_nobody_started_can_be_revoked() {
 
     assert!(component.start(&segno));
     component.update("live");
-    assert!(component.request(2, &revoke));
-    assert!(!component.cancel(2), "like a sign-out");
-    assert_eq!(
-        (component.answer().0, segno.asked("POST auth/logout").contains("Bearer given-up")),
-        (2, true)
-    );
-    assert!(component.press(&json!({ "press": "play" })), "whoever is signed in stays");
+    assert_eq!(component.asks(&revoke), json!({ "revoked": true }));
+    assert!(segno.asked("POST auth/logout").contains("Bearer given-up"));
+    assert_ne!(component.press(&json!({ "press": "play" })), 0, "whoever is signed in stays");
 }
 
-/// REQ-SES-03: a token that nobody has any more does not stay valid.
+/// REQ-SES-03: the core ends slowly when Segno does not take the last place. The token goes nevertheless.
 #[test]
-fn a_sign_out_cannot_be_cancelled() {
+fn a_slow_end_still_revokes() {
     let segno = Segno::new();
-    let component = Component::online("sign-out-cancel", &segno);
-    assert!(component.request(1, &json!({ "ask": "signOut" })));
-    assert!(!component.cancel(1), "at once");
-    assert_eq!(component.answer(), (1, 0, json!({ "revoked": true }), None));
-    segno.asked("POST auth/logout");
-
-    // The core ends slowly: Segno does not take the last place.
-    while component.player.try_recv().is_ok() {}
-    assert!(component.start(&segno));
-    component.update("live");
+    let component = Component::online("sign-out-slow", &segno);
     let load = plays(&segno, &component);
     segno.answers("PATCH queues/q_1/playback", Answer::Never);
     assert!(component.event(0, number(&load["current"]["start"]), 0));
     segno.asked("PATCH queues/q_1/playback");
     assert!(component.request(2, &json!({ "ask": "signOut" })));
     component.command("stop");
-    assert!(!component.cancel(2), "while the core ends");
     assert!(component.answers.try_recv().is_err(), "it still ends");
     assert_eq!(component.answer(), (2, 0, json!({ "revoked": true }), None));
     segno.asked("POST auth/logout");
 }
-
 /// REQ-CON-05, REQ-CON-10, REQ-QUE-10: every press of the header, and what Segno gets.
 #[test]
 fn presses_go_to_segno() {
@@ -616,7 +610,7 @@ fn presses_go_to_segno() {
         ),
     ];
     for (press, expected) in cases {
-        assert!(component.press(&press), "{press}");
+        assert_ne!(component.press(&press), 0, "{press}");
         let request = segno.asked("POST live/");
         let body: Value = serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
         for (name, value) in expected.as_object().unwrap() {
@@ -624,9 +618,7 @@ fn presses_go_to_segno() {
         }
         assert!(body["commandId"].is_string());
     }
-    for silent in ["pauseHere", "tryAgain", "woke"] {
-        assert!(component.press(&json!({ "press": silent })), "{silent}");
-    }
+    assert_ne!(component.press(&json!({ "press": "pauseHere" })), 0);
     let album = json!({ "album": "al_1" });
     let artist = json!({ "artist": { "id": "ar_1", "order": "best", "shufle": true } });
     for wrong in [
@@ -641,9 +633,9 @@ fn presses_go_to_segno() {
         json!({ "press": "load", "what": artist, "index": 0 }),
         json!({ "press": "load", "what": { "songs": { "ids": ["so_1"], "title": "Some" } }, "index": 0 }),
         json!({ "press": "play", "here": true }),
-        json!({ "press": "showing", "page": { "own": { "cover": { "id": "cv_1", "size": 3 } } } }),
+        json!({ "press": "showing", "page": { "own": { "color": null } } }),
     ] {
-        assert!(!component.press(&wrong), "{wrong}");
+        assert_eq!(component.press(&wrong), 0, "{wrong}");
     }
 }
 
@@ -676,7 +668,7 @@ fn plays(segno: &Segno, component: &Component) -> Value {
     has_songs(segno);
     let answer = json!({ "outcome": "play_here", "lease": lease(), "queue": queue("paused", &lease()) });
     segno.gives("POST live/command", &answer);
-    assert!(component.press(&json!({ "press": "playHere" })));
+    assert_ne!(component.press(&json!({ "press": "playHere" })), 0);
     component.command("load")
 }
 
@@ -692,7 +684,10 @@ fn foobar2000_is_the_player() {
     let load = plays(&segno, &component);
     let (current, next) = (&load["current"], &load["next"]);
     assert_eq!((&current["songId"], &next["songId"]), (&"so_1".into(), &"so_2".into()));
-    assert_eq!((&current["isFlac"], &load["ms"]), (&true.into(), &1500.into()));
+    assert_eq!(
+        (&current["suffix"], &load["ms"], &load["why"]),
+        (&"flac".into(), &1500.into(), &"pressed".into())
+    );
     assert!(current["gainDb"].is_f64() && load["fadesIn"].is_boolean());
 
     let start = number(&current["start"]);
@@ -728,9 +723,9 @@ fn foobar2000_is_the_player() {
     assert!(
         component.event(1, number(&next["start"]), 2_000) && component.event(2, number(&next["start"]), 0)
     );
-    assert!(!component.event(9, start, 0) && !component.event(4, start, 0) && !component.event(0, 0, 0));
+    assert!(!component.event(10, start, 0) && !component.event(4, start, 0) && !component.event(0, 0, 0));
 
-    // FB-PLY-04: foobar2000 may refuse.
+    // Without an output that works.
     assert!(component.event(8, number(&next["start"]), 2_000));
     while component.update("notice")["notice"] != "noOutput" {}
 }
@@ -746,10 +741,10 @@ fn a_song_that_was_often_paused_can_still_be_read() {
     for round in 0..20 {
         assert!(component.event(0, last, 0));
         while component.update("live")["here"]["playing"] != true {}
-        assert!(component.press(&json!({ "press": "pause" })));
+        assert_ne!(component.press(&json!({ "press": "pause" })), 0);
         component.command("fadeOut");
         while component.update("live")["here"]["playing"] == true {}
-        assert!(component.press(&json!({ "press": "playHere" })));
+        assert_ne!(component.press(&json!({ "press": "playHere" })), 0);
         let load = component.command("load");
         (last, next) = (number(&load["current"]["start"]), number(&load["next"]["start"]));
         assert!(last > first, "round {round}");
@@ -800,7 +795,11 @@ fn a_song_ends_in_the_way_foobar2000_says() {
 
 /// Play On from another device to this one (§7.9.7). `expires`: the seconds of 04:00, when Segno sent it at 0.1.
 fn takes_over(segno: &Segno, id: u64, expires: &str) {
-    let command = json!({ "commandId": "c_9", "queueId": "q_1", "action": "takeover", "version": 7, "args": {},
+    comes_from_the_phone(segno, id, "takeover", expires);
+}
+
+fn comes_from_the_phone(segno: &Segno, id: u64, action: &str, expires: &str) {
+    let command = json!({ "commandId": "c_9", "queueId": "q_1", "action": action, "version": 7, "args": {},
         "lease": lease(), "playback": { "currentIndex": 0, "songId": "so_1", "positionMs": 1500 },
         "from": { "deviceId": "d-phone", "deviceName": "Phone" },
         "expiresAt": format!("2026-12-22T04:00:{expires}Z") });
@@ -871,6 +870,105 @@ fn a_takeover_that_has_expired_starts_nothing() {
     component.command("load");
 }
 
+/// FB-PLY-04, REQ-PLY-16: foobar2000 hears why a song starts, and Segno that it is busy. The user hears nothing.
+#[test]
+fn a_start_from_elsewhere_can_be_refused() {
+    for (action, why) in [("takeover", "playOn"), ("play", "asked")] {
+        let segno = Segno::new();
+        let component = Component::online(&format!("busy-{action}"), &segno);
+        has_songs(&segno);
+        comes_from_the_phone(&segno, 43, action, "05.100");
+        let load = component.command("load");
+        assert_eq!(load["why"], why);
+        assert!(component.event(9, number(&load["current"]["start"]), 0));
+        let refusal = segno.asked(CONFIRMS).to_lowercase();
+        for part in ["segno-lease: ls_1", "segno-command: c_9", "segno-command-error: cannot_play"] {
+            assert!(refusal.contains(part), "{part} in {refusal}");
+        }
+        thread::sleep(Duration::from_millis(200));
+        let told = component.updates.try_iter().any(|update| update["type"] == "notice");
+        let starts = component.player.try_iter().any(|command| command["do"] == "load");
+        assert!(!told && !starts, "no notice and no other song");
+    }
+}
+
+/// REQ-CON-14: every press has a number, and one word about what became of it.
+#[test]
+fn a_press_says_what_became_of_it() {
+    let segno = Segno::new();
+    let component = Component::online("pressed", &segno);
+    let becomes = |press: &Value| {
+        let number = component.press(press);
+        let pressed = component.update("pressed");
+        assert_eq!(pressed["press"], number, "{press}");
+        (number, pressed["outcome"].clone())
+    };
+    segno.gives("POST live/command", &json!({ "outcome": "applied" }));
+    let shuffle = json!({ "press": "shuffle", "on": true });
+    assert_eq!(becomes(&shuffle), (1, "done".into()));
+    segno.answers("POST live/command", whole("409 No", "", r#"{"code":"end_of_queue"}"#));
+    assert_eq!(becomes(&json!({ "press": "next" })), (2, "failed".into()));
+    segno.answers("POST live/command", Answer::Never);
+    component.press(&shuffle);
+    segno.asked("POST live/command");
+    component.press(&json!({ "press": "tryAgain" }));
+    assert_eq!(component.press(&shuffle), 4, "the others have no number");
+}
+
+/// REQ-CON-13: the core reads the songs of an album or a playlist itself, and says when it cannot.
+#[test]
+fn an_album_goes_into_the_queue_with_its_songs() {
+    let segno = Segno::new();
+    segno.gives("POST live/edit", &json!({ "outcome": "applied" }));
+    segno.gives(
+        "GET albums/al_1?include=songs",
+        &json!({ "album": { "id": "al_1" }, "songs": [{ "id": "so_8" }, { "id": "so_9" }] }),
+    );
+    segno.answers("GET playlists/pl_9?include=songs", whole("404 No", "", r#"{"code":"not_found"}"#));
+    let component = Component::online("album-edit", &segno);
+    component.press(&json!({ "press": "append", "songs": { "album": "al_1" } }));
+    assert!(segno.asked("POST live/edit").contains(r#""songIds":["so_8","so_9"]"#));
+    component.press(&json!({ "press": "playNext", "songs": { "playlist": "pl_9" } }));
+    let notice = component.update("notice");
+    assert_eq!((&notice["notice"], &notice["reason"]), (&"notAdded".into(), &"gone".into()));
+}
+
+/// REQ-SES-09.
+#[test]
+fn versions_that_do_not_fit_are_told() {
+    let segno = Segno::new();
+    segno.gives("GET server", &json!({ "id": "s-1", "apiVersions": [2] }));
+    let component = Component::new("versions");
+    assert!(component.start(&segno));
+    assert_eq!(component.update("versions")["versions"], "appTooOld");
+}
+
+/// FB-UI-03, REQ-BRW-13.
+#[test]
+fn a_waveform_comes_when_segno_has_it() {
+    let segno = Segno::new();
+    let answers = |items: Value, pending: Value, missing: Value| {
+        let answer = json!({ "items": items, "pending": pending, "missing": missing });
+        segno.gives("POST batch/waveforms", &answer);
+    };
+    let component = Component::online("waveform", &segno);
+    let waveform = json!({ "ask": "waveform", "songId": "so_1" });
+    answers(json!({}), json!([]), json!(["so_1"]));
+    assert_eq!(component.fails(&waveform), Failure::Gone as i32, "Segno has none");
+
+    answers(json!({}), json!(["so_1"]), json!([]));
+    assert!(component.request(1, &waveform));
+    segno.asked("POST batch/waveforms");
+    segno.asked("POST batch/waveforms");
+    assert!(component.answers.recv_timeout(Duration::from_millis(300)).is_err(), "Segno computes it");
+    // Version 2 and 200 values: all of them 0.
+    let data = format!("AAAAAgAAAMg{}", "A".repeat(1078 - 11) + "==");
+    answers(json!({ "so_1": { "data": data } }), json!([]), json!([]));
+    segno.says(43, "media.ready", &json!({ "kind": "waveform", "ids": ["so_1"] }));
+    let (_, status, values, _) = component.answer();
+    assert_eq!((status, values), (0, json!([0.0; 200].to_vec())));
+}
+
 /// A late event of the session before is not taken for one of the new session.
 #[test]
 fn starts_are_never_the_same_again() {
@@ -897,18 +995,16 @@ fn pages_read_what_segno_has() {
         "releaseTypes": ["ep"], "resume": { "targetId": id, "songId": "so_1", "index": 1, "positionMs": 5 } })
     };
     let list = |items: Value, total: usize| json!({ "items": items, "total": total, "generation": "g" });
-    let fields = "fields=id,name,letter,artistName,credit,artists,isCompilation,year,releaseDate,originalReleaseDate,\
-        songCount,durationMs,cover,accent,createdAt,lastStartedAt,userRating,progress,resume";
     let (artist, song) =
         (json!({ "id": "ar_1", "name": "Ann" }), json!({ "id": "so_1", "title": "One", "albumId": "al_1" }));
     let playlist =
         json!({ "id": "pl_1", "name": "Mix", "owner": { "id": "u_1", "name": "alice" }, "version": 3 });
     let first_albums = list(json!([album("al_1")]), 2);
     for order in ["name", "added", "released", "highlights"] {
-        segno.gives(&format!("GET albums?sort={order}&{fields}&limit=120&offset=0"), &first_albums);
-        segno.gives(&format!("GET albums?sort={order}&{fields}&limit=9"), &first_albums);
+        segno.gives(&format!("GET albums?sort={order}&{FIELDS}&limit=120&offset=0"), &first_albums);
+        segno.gives(&format!("GET albums?sort={order}&{FIELDS}&limit=9"), &first_albums);
     }
-    segno.gives(&format!("GET albums?sort=recent&{fields}&limit=9"), &first_albums);
+    segno.gives(&format!("GET albums?sort=recent&{FIELDS}&limit=9"), &first_albums);
     segno.gives("GET artists?sort=name&limit=120&offset=0", &list(json!([artist]), 1));
     segno.gives("GET artists?sort=recent&limit=24", &list(json!([artist]), 1));
     segno.gives("GET playlists?sort=name&limit=120&offset=0", &list(json!([playlist]), 1));
@@ -931,9 +1027,10 @@ fn pages_read_what_segno_has() {
     segno.answers("DELETE autodj/st_1/dislikes/al_1", whole("204 No Content", "", ""));
 
     let start = component.asks(&json!({ "ask": "albumsStart", "order": "title" }));
-    assert_eq!((&start["total"], &start["albums"][0]["section"]), (&2.into(), &"eps".into()));
+
     assert_eq!(start["headings"], json!([{ "start": 0, "kind": "letter", "letter": "B" }]));
-    assert_eq!((&start["albums"][0]["resume"]["ms"], &start["albums"][0]["rating"]), (&5.into(), &3.into()));
+    let first = &start["albums"][0];
+    assert_eq!((&first["resume"]["positionMs"], &first["userRating"]), (&5.into(), &3.into()));
     for (order, heading) in [
         ("added", "unknownDate"),
         ("released", "year"),
@@ -942,32 +1039,29 @@ fn pages_read_what_segno_has() {
         ("played", "unknownDate"),
     ] {
         let shelf = component.asks(&json!({ "ask": "firstAlbums", "order": order, "count": 9 }));
-        assert_eq!(
-            (&shelf["headings"][0]["kind"], &shelf["total"]),
-            (&heading.into(), &Value::Null),
-            "{order}"
-        );
+        assert_eq!(shelf["headings"][0]["kind"], heading, "{order}");
     }
     segno.gives(
-        &format!("GET albums?sort=name&{fields}&limit=120&offset=0"),
+        &format!("GET albums?sort=name&{FIELDS}&limit=120&offset=0"),
         &list(json!([album("al_1")]), 1),
     );
     let one = |ask: Value, place: &str, expected: Value| {
         let answer = component.asks(&ask);
         assert_eq!(answer.pointer(place), Some(&expected), "{place} of {ask} in {answer}");
     };
-    one(json!({ "ask": "albums", "order": "title" }), "/total", 1.into());
-    one(json!({ "ask": "artistsStart" }), "/total", 1.into());
-    one(json!({ "ask": "artists" }), "/artists/0/name", "Ann".into());
-    one(json!({ "ask": "recentArtists", "count": 24 }), "/artists/0/id", "ar_1".into());
+    one(json!({ "ask": "albums", "order": "title" }), "/albums/0/id", "al_1".into());
+    one(json!({ "ask": "artistsStart" }), "/0/id", "ar_1".into());
+    one(json!({ "ask": "artists" }), "/0/name", "Ann".into());
+    one(json!({ "ask": "recentArtists", "count": 24 }), "/0/id", "ar_1".into());
     one(json!({ "ask": "playlists" }), "/0/owner/name", "alice".into());
     one(json!({ "ask": "album", "id": "al_1" }), "/songs/0/title", "One".into());
     one(json!({ "ask": "artist", "id": "ar_1" }), "/albums/0/id", "al_1".into());
+    one(json!({ "ask": "artist", "id": "ar_1" }), "/sections", json!(["eps"]));
     one(json!({ "ask": "playlist", "id": "pl_1" }), "/playlist/version", 3.into());
     one(json!({ "ask": "search", "text": "one" }), "/best", "songs".into());
     one(
         json!({ "ask": "searchMore", "text": "one", "kind": "songs", "offset": 20, "count": 100 }),
-        "/songsTotal",
+        "/total/songs",
         40.into(),
     );
     one(json!({ "ask": "stations" }), "/0/albumCount", 4.into());
@@ -981,6 +1075,122 @@ fn pages_read_what_segno_has() {
     segno.gives("GET albums/al_8?include=songs", &json!(7));
     assert_eq!(component.fails(&json!({ "ask": "album", "id": "al_8" })), Failure::Failed as i32);
     assert_eq!(component.fails(&json!({ "ask": "album", "id": "al_7" })), Failure::NoAnswer as i32);
+}
+
+/// `written.json` has what the bridge writes, and the tests of the C++ side read it (`foo_segno/tests/segno_written.cpp`).
+/// So neither side can rename a member alone.
+#[test]
+fn the_component_reads_what_is_written() {
+    let segno = Segno::new();
+    let accent = json!({ "raw": "#102030", "text": "#ffffff", "onAccent": "#000001",
+        "backdrop": { "color": "#000010", "strength": 0.5 } });
+    let by = json!([{ "text": "Ann", "artistId": "ar_1" }]);
+    let phone = json!({ "deviceId": "d-phone", "deviceName": "Phone", "kind": "phone" });
+    let album = json!({ "id": "al_1", "name": "Blue", "letter": "B", "artistName": "Ann", "credit": by,
+        "year": 2024, "originalReleaseDate": { "year": 1999, "month": 5 }, "genres": ["Folk"], "recordLabel": "Label",
+        "catalogNumber": "C 1", "edition": { "title": "Remaster" }, "media": "CD", "audioFormat": "FLAC 16/44.1",
+        "songCount": 4, "durationMs": 240000, "discs": [{ "disc": 1, "title": "Side" }],
+        "cover": { "id": "cv_1" }, "accent": accent, "createdAt": "2026-12-22T04:00:01Z", "userRating": 3,
+        "playCount": 6, "lastListenedAt": "2026-12-22T04:00:02Z", "progress": "unfinished",
+        "resume": { "targetId": "al_1", "songId": "so_2", "index": 1, "positionMs": 30000,
+            "songDurationMs": 60000, "updatedBy": phone } });
+    let song = json!({ "id": "so_1", "title": "One", "albumId": "al_1", "albumName": "Blue", "artistName": "Ann",
+        "albumArtistName": "Ann and Ben", "credit": by, "track": 7, "disc": 1, "year": 2024,
+        "durationMs": 60000, "cover": { "id": "cv_1" }, "file": { "suffix": "flac" } });
+    let artist =
+        json!({ "id": "ar_1", "name": "Ann", "letter": "A", "albumCount": 2, "cover": { "id": "cv_2" } });
+    let playlist = json!({ "id": "pl_1", "name": "Mix", "comment": "For the road", "songCount": 9,
+        "durationMs": 540000, "accent": accent, "owner": { "id": "u_1", "name": "alice" }, "readOnly": true,
+        "version": 3, "mosaic": [{ "id": "cv_1" }] });
+    let list = |item: &Value, total: usize| json!({ "items": [item], "total": total, "generation": "g" });
+    segno.gives(&format!("GET albums?sort=name&{FIELDS}&limit=9"), &list(&album, 1));
+    segno.gives("GET albums/al_1?include=songs", &json!({ "album": album, "songs": [song] }));
+    segno.gives("GET artists/ar_1?include=albums", &json!({ "artist": artist, "albums": [album] }));
+    segno.gives("GET playlists/pl_1?include=songs", &json!({ "playlist": playlist, "songs": [song] }));
+    segno.gives("GET playlists?sort=name&limit=120&offset=0", &list(&playlist, 1));
+    segno.gives("GET artists?sort=name&limit=120&offset=0", &list(&artist, 1));
+    let found = json!({ "artists": list(&artist, 1), "albums": list(&album, 30),
+        "songs": list(&song, 40) });
+    segno.gives("GET search?q=one&types=artist,album,song&limit=20&offset=0", &found);
+    let station =
+        json!({ "id": "st_1", "name": "Radio", "summary": "All of it", "icon": "heart", "albumCount": 4 });
+    segno.gives("GET autodj/stations", &json!({ "stations": [station] }));
+    segno.answers("DELETE playlists/pl_1", whole("409 No", "", r#"{"code":"version_conflict"}"#));
+    let run = |name: &str, cover: &str, start: usize, count: usize| {
+        let cover = json!({ "id": cover });
+        json!({ "albumId": name, "albumName": name, "cover": cover, "start": start, "count": count })
+    };
+    let earlier = json!({ "id": "q_2", "name": "Sunday", "currentIndex": 3, "itemCount": 5,
+        "playedAt": "2026-12-22T04:00:03Z", "playedBy": phone,
+        "runs": [run("Blue", "cv_1", 0, 2), run("Red", "cv_2", 2, 3)] });
+    segno.gives("GET queues?fields=runs&limit=50", &list(&earlier, 1));
+    segno.gives("GET covers/cv_1/accent", &accent);
+    let mut lost = view();
+    lost["lastPlayer"] = json!({ "deviceId": "d-off", "deviceName": "Old", "kind": "car", "online": false,
+        "state": "dropped" });
+    for (name, value) in [("station", "st_1"), ("playlistId", "pl_1"), ("repeat", "all")] {
+        lost["queue"][name] = value.into();
+    }
+    lost["queue"]["shuffle"] = true.into();
+    for (name, value) in [("artistName", "Ann"), ("artistId", "ar_1"), ("albumName", "Blue")] {
+        lost["queue"]["now"][name] = value.into();
+    }
+    lost["queue"]["now"]["year"] = 2024.into();
+    lost["queue"]["now"]["albumRating"] = 3.into();
+    let mut songs = queue("paused", &Value::Null);
+    songs["songs"] = json!({ "so_1": song });
+    segno.gives("GET queues/q_1?include=songs", &songs);
+    lock(&segno.state.greeting)[1] = frame(42, "live.updated", &lost);
+
+    let component = Component::new("written");
+    assert!(component.start(&segno));
+    let mut written = serde_json::Map::new();
+    let first = ["connection", "live", "songs", "queues", "colour"];
+    while !first.iter().all(|kind| written.contains_key(*kind)) {
+        let update = component.updates.recv_timeout(PATIENCE).unwrap();
+        let kind = update["type"].as_str().unwrap().to_owned();
+        written.entry(kind).or_insert(update);
+    }
+    for ask in [
+        json!({ "ask": "firstAlbums", "order": "title", "count": 9 }),
+        json!({ "ask": "artists" }),
+        json!({ "ask": "playlists" }),
+        json!({ "ask": "album", "id": "al_1" }),
+        json!({ "ask": "artist", "id": "ar_1" }),
+        json!({ "ask": "playlist", "id": "pl_1" }),
+        json!({ "ask": "search", "text": "one" }),
+        json!({ "ask": "stations" }),
+        json!({ "ask": "deletePlaylist", "id": "pl_1", "version": 2 }),
+    ] {
+        written.insert(ask["ask"].as_str().unwrap().to_owned(), component.asks(&ask));
+    }
+    segno.answers("POST live/edit", whole("409 No", "", r#"{"code":"index_mismatch"}"#));
+    component.press(&json!({ "press": "remove", "indices": [0], "songIds": ["so_1"] }));
+    written.insert("notice".into(), component.update("notice"));
+    written.insert("pressed".into(), component.update("pressed"));
+    component.press(&json!({ "press": "rate", "albumId": "al_1", "rating": 4, "was": 3 }));
+    written.insert("rated".into(), component.update("rated"));
+
+    // Playing here. What is another number each time gets one of its own.
+    let mut load = plays(&segno, &component);
+    assert!(component.event(0, number(&load["current"]["start"]), 0));
+    (load["current"]["start"], load["next"]["start"]) = (1.into(), 2.into());
+    written.insert("load".into(), load);
+    segno.asked("PATCH queues/q_1/playback");
+    let mut now = view();
+    now["queue"] = queue("playing", &lease());
+    now["devices"][2]["isHolder"] = true.into();
+    segno.says(43, "live.updated", &now);
+    let mut playing = component.update("live");
+    while playing["here"]["playing"] != true || playing["queue"]["lease"].is_null() {
+        playing = component.update("live");
+    }
+    (playing["here"]["ms"], playing["place"]["ms"]) = (1600.into(), 1500.into());
+    written.insert("playing".into(), playing);
+
+    let kept: Value = serde_json::from_str(include_str!("../written.json")).unwrap();
+    let lines: Vec<_> = written.iter().map(|(name, value)| format!("\"{name}\": {value}")).collect();
+    assert!(kept == Value::Object(written), "written.json should have:\n{{\n{}\n}}", lines.join(",\n"));
 }
 
 /// REQ-BRW-11.
@@ -1002,18 +1212,13 @@ fn covers_come_as_bytes_and_stay_on_disk() {
 }
 
 #[test]
-fn a_cancelled_request_has_one_answer() {
+fn a_request_has_one_answer() {
     let segno = Segno::new();
     segno.answers("GET albums/al_1?include=songs", Answer::Never);
-    let component = Component::online("cancel", &segno);
+    let component = Component::online("one-answer", &segno);
     let album = json!({ "ask": "album", "id": "al_1" });
     assert!(component.request(7, &album) && !component.request(7, &album), "a number in use");
     segno.asked("GET albums/al_1");
-    assert!(component.cancel(7));
-    let (number, status, json, bytes) = component.answer();
-    assert_eq!((number, status, json, bytes), (7, Failure::Cancelled as i32, Value::Null, None));
-    assert!(!component.cancel(7));
-    assert!(component.request(7, &album), "free again");
     for wrong in [json!({ "ask": "everything" }), json!({ "ask": "playlists", "count": 3 })] {
         assert!(!component.request(8, &wrong), "{wrong}");
     }
@@ -1082,7 +1287,7 @@ fn it_ends_in_time_when_segno_does_not_answer() {
     while component.updates.try_recv().is_ok() || component.player.try_recv().is_ok() {}
     segno.says(43, "library.changed", &json!({}));
     assert!(!component.request(99, &json!({ "ask": "playlists" })) && !component.start(&segno));
-    assert!(!component.press(&json!({ "press": "play" })) && component.close());
+    assert!(component.press(&json!({ "press": "play" })) == 0 && component.close());
     thread::sleep(Duration::from_millis(100));
     assert!(component.updates.try_recv().is_err() && component.player.try_recv().is_err());
     assert!(component.answers.try_recv().is_err());
@@ -1185,7 +1390,7 @@ fn a_late_sign_out_leaves_the_next_session_alone() {
     assert!(component.start(&segno));
     let second = component.answer();
     assert_eq!((second.0, second.1), (2, 0));
-    assert!(component.press(&json!({ "press": "pauseHere" })), "still signed in");
+    assert_ne!(component.press(&json!({ "press": "pauseHere" })), 0, "still signed in");
     drop(hanging.go_on);
 }
 
@@ -1209,8 +1414,8 @@ fn nothing_and_nonsense_are_refused() {
             }
             assert!(segno_open(text(&config).as_ptr(), &callbacks).is_null(), "{missing}");
         }
-        assert!(!segno_start(null, std::ptr::null()) && !segno_press(null, std::ptr::null()));
-        assert!(!segno_request(null, 1, std::ptr::null()) && !segno_cancel(null, 1) && segno_close(null, 0));
+        assert!(!segno_start(null, std::ptr::null()) && segno_press(null, std::ptr::null()) == 0);
+        assert!(!segno_request(null, 1, std::ptr::null()) && segno_close(null, 0));
         assert!(!segno_player_event(null, 0, 1, 0) && segno_stream_open(null, 1).is_null());
         let stream = std::ptr::null_mut();
         assert_eq!((segno_stream_size(stream), segno_stream_read(stream, std::ptr::null_mut(), 1)), (-1, -1));
@@ -1237,7 +1442,7 @@ fn a_real_segno_can_be_read() {
     let bridge = unsafe { &*component.bridge };
     assert!(bridge.start(serde_json::from_value(sign_in).unwrap(), false));
     let live = component.update("live");
-    assert!(live["playOn"].is_array() && component.update("colour")["palette"]["raw"].is_u64());
+    assert!(live["playOn"].is_array() && component.update("colour")["palette"]["raw"].is_string());
 
     let mut covers = Vec::new();
     for order in ["added", "released", "bestNew", "played", "title"] {
@@ -1253,14 +1458,14 @@ fn a_real_segno_can_be_read() {
         component.asks(&json!({ "ask": "firstAlbums", "order": "title", "count": 1 }))["albums"][0].clone();
     let page = component.asks(&json!({ "ask": "album", "id": album["id"] }));
     assert_eq!(page["songs"].as_array().unwrap().len() as u64, number(&page["album"]["songCount"]));
-    let artist = component.asks(&json!({ "ask": "artists" }))["artists"][0].clone();
+    let artist = component.asks(&json!({ "ask": "artists" }))[0].clone();
     let artist = component.asks(&json!({ "ask": "artist", "id": artist["id"] }));
     assert!(artist["albums"].is_array());
     for playlist in component.asks(&json!({ "ask": "playlists" })).as_array().unwrap().iter().take(3) {
         assert!(component.asks(&json!({ "ask": "playlist", "id": playlist["id"] }))["songs"].is_array());
     }
     let found = component.asks(&json!({ "ask": "search", "text": album["name"] }));
-    assert!(number(&found["albumsTotal"]) > 0);
+    assert!(number(&found["total"]["albums"]) > 0);
     assert!(!component.asks(&json!({ "ask": "server" }))["version"].as_str().unwrap().is_empty());
     assert!(component.asks(&json!({ "ask": "stations" })).is_array());
     assert!(!covers.is_empty());

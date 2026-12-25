@@ -65,7 +65,7 @@ const bridge_functions functions{
     .press =
         [](segno_bridge*, const char* what) {
             fake->presses.push_back(json::parse(what));
-            return true;
+            return uint64_t{fake->presses.size()};
         },
     .player_event =
         [](segno_bridge*, int32_t kind, uint64_t, uint64_t) {
@@ -112,6 +112,12 @@ struct fake_host : host {
     void main_menu(int, int, const std::wstring& ours, std::function<void()> f) override {
         entry = ours;
         chosen = std::move(f);
+    }
+    std::wstring question;
+    std::function<void()> yes;
+    void ask(const wchar_t* title, const wchar_t*, std::function<void()> f) override {
+        question = title;
+        yes = std::move(f);
     }
     bool turn() { // all that is posted, and what that posts
         bool any = false;
@@ -187,6 +193,7 @@ json live_json(const std::vector<std::string>& items, int current, json here = n
               {"state", "playing"},
               {"shuffle", false},
               {"repeat", "off"},
+              {"lease", {{"deviceId", holder}, {"deviceName", "Kitchen"}}},
               {"now",
                {{"songId", items[static_cast<size_t>(current)]},
                 {"title", "One"},
@@ -198,7 +205,7 @@ json live_json(const std::vector<std::string>& items, int current, json here = n
                 {"cover", {{"id", "co"}, {"generated", false}}},
                 {"durationMs", 60000},
                 {"albumRating", 3}}}}},
-            {"holder", {{"id", holder}, {"name", "Kitchen"}}},
+
             {"playOn", json::array()},
             {"place", {{"ms", 1000}, {"running", true}, {"durationMs", 60000}}},
             {"here", here},
@@ -208,11 +215,12 @@ json live_json(const std::vector<std::string>& items, int current, json here = n
 json song_json(const char* id, const char* title) {
     return {{"id", id}, {"title", title}, {"albumId", "al"}, {"albumName", "First"}, {"artistName", "Ann"}, {"albumArtistName", "Ann"},
             {"credit", {{{"text", "Ann"}, {"artistId", "ar"}}}}, {"track", 1}, {"disc", 1}, {"year", 2024}, {"durationMs", 50000},
-            {"cover", nullptr}, {"suffix", "flac"}};
+            {"cover", nullptr}, {"file", {{"suffix", "flac"}}}};
 }
-json load_json(int start) {
+json load_json(int start, const char* why = "asked") {
     return {{"do", "load"},
-            {"current", {{"start", start}, {"songId", "so_1"}, {"isFlac", true}, {"gainDb", -3.5}}},
+            {"why", why},
+            {"current", {{"start", start}, {"songId", "so_1"}, {"suffix", "flac"}, {"gainDb", -3.5}}},
             {"next", nullptr},
             {"ms", 0},
             {"fadesIn", false}};
@@ -342,9 +350,29 @@ TEST(the_menu_signs_out, "the menu has Sign Out with the account's name while th
     CHECK(s.out.entry == L"Sign Out of Segno (Ann on Music)");
     s.out.chosen();
     s.out.turn();
+    CHECK(s.out.question == words::sign_out_title && s.segno->connection() == connection::connecting && s.bridge.requests.empty());
+    s.out.yes();
+    s.out.turn();
     CHECK(s.segno->connection() == connection::signed_out && s.bridge.last().what["ask"] == "signOut");
     s.segno->main_menu(0, 0);
     CHECK(s.out.entry.empty());
+}
+
+TEST(a_late_yes_signs_nobody_else_out, "a Yes to Sign Out is for the sign-in that was asked about (REQ-SES-03)") {
+    stage s;
+    s.segno->main_menu(0, 0);
+    s.out.chosen();
+    s.out.turn();
+    s.update({{"type", "connection"}, {"state", "signedOut"}}); // Segno was faster
+    s.answer(segno_ok, {{"revoked", false}});
+    s.out.yes();
+    s.out.turn();
+    CHECK(s.segno->signed_out_there() && s.bridge.requests.size() == 1);
+    s.segno->sign_in(L"a", L"b", L"c", s.alive, [](sign_in_fault) {});
+    s.answer(segno_ok, signed_in);
+    s.out.yes();
+    s.out.turn();
+    CHECK(s.segno->connection() == connection::connecting && s.bridge.last().what["ask"] == "signIn");
 }
 
 TEST(signing_out, "a sign-out deletes the sign-in at once, revokes it, and says when that failed (REQ-SES-03)") {
@@ -396,15 +424,57 @@ TEST(the_live_queue, "the queue gets its songs by id, and its place runs on") {
     CHECK(l.now->album_rating == 5 && s.segno->rated().id == "al" && s.heard(change::rating));
 }
 
-TEST(what_plays_here_is_ahead_of_the_queue, "the row that plays is the core's, the nearest with its song, also after an edit") {
+TEST(what_plays_here_is_ahead_of_the_queue, "the row and the song are what this computer plays, and no row when the queue lost it") {
     stage s;
     s.update({{"type", "songs"}, {"songs", {song_json("so_1", "One"), song_json("so_2", "Two")}}, {"missing", json::array()}});
-    const json here{{"index", 2}, {"songId", "so_2"}, {"playing", true}, {"ms", 0}, {"running", false}, {"durationMs", 50000}};
+    json here{{"index", 3}, {"songId", "so_2"}, {"playing", true}, {"ms", 0}, {"running", false}, {"durationMs", 50000}};
     s.update(live_json({"so_2", "so_1", "so_1", "so_2"}, 1, here));
     const auto& now = s.segno->live().now;
     CHECK(s.segno->live().current == 3 && now->title == L"Two" && now->artist_id == "ar" && s.segno->place() == 0);
+    here["index"] = nullptr;
+    s.update(live_json({"so_1", "so_1"}, 1, here));
+    CHECK(s.segno->live().current == -1 && now->title == L"Two");
 }
 
+TEST(a_waveform, "a waveform comes when Segno has it, or the song has none (FB-UI-03)") {
+    stage s;
+    std::vector<float> values;
+    int none = 0, calls = 0;
+    const auto ask = [&] {
+        s.segno->waveform("so_1", s.alive, [&](answer<std::vector<float>> a) {
+            ++calls;
+            none += a.gone;
+            if (a.value) values = *a.value;
+        });
+    };
+    ask();
+    CHECK((s.bridge.last().what == json{{"ask", "waveform"}, {"songId", "so_1"}}));
+    s.out.turn();
+    CHECK(calls == 0); // Segno works it out
+    s.answer(segno_ok, {0.0, 0.5, 1.0});
+    CHECK((values == std::vector<float>{0, 0.5f, 1}));
+    ask();
+    s.answer(segno_gone);
+    CHECK(none == 1 && calls == 2);
+}
+
+TEST(versions_that_do_not_fit, "an app and a Segno that do not fit together say which one is too old (REQ-SES-09)") {
+    stage s;
+    s.update({{"type", "versions"}, {"versions", "fit"}});
+    CHECK(!s.heard(change::notice));
+    s.update({{"type", "versions"}, {"versions", "serverTooOld"}});
+    s.update({{"type", "connection"}, {"state", "wrongVersion"}});
+    CHECK(s.segno->notice() == L"Your Segno server is too old for this app. Update Segno on your server.");
+    CHECK(s.segno->connection() == connection::server_error);
+    s.segno->sign_out();
+    s.answer(segno_ok, {{"revoked", true}});
+    std::vector<sign_in_fault> faults;
+    for (const auto status : {segno_app_too_old, segno_server_too_old}) {
+        s.segno->sign_in(L"a", L"b", L"c", s.alive, [&](sign_in_fault f) { faults.push_back(f); });
+        s.answer(status);
+    }
+    CHECK((faults == std::vector{sign_in_fault::app_too_old, sign_in_fault::server_too_old}));
+}
 TEST(questions_and_their_answers, "an answer comes on a later turn, to whoever still lives, as gone or as failed") {
     stage s;
     int came = 0, gone = 0;
@@ -426,7 +496,7 @@ TEST(questions_and_their_answers, "an answer comes on a later turn, to whoever s
 TEST(long_lists, "a long list comes in two steps, then from memory, and once more only when it has changed") {
     stage s;
     const auto album = [](const char* name) { return json{{"id", name}, {"name", name}}; };
-    const auto list = [&](std::vector<json> albums) { return json{{"albums", albums}, {"headings", json::array()}, {"total", 2}}; };
+    const auto list = [&](std::vector<json> albums) { return json{{"albums", albums}, {"headings", json::array()}}; };
     std::vector<size_t> came;
     const auto ask = [&] {
         came.clear();
@@ -466,43 +536,235 @@ TEST(long_lists, "a long list comes in two steps, then from memory, and once mor
     CHECK(came == std::vector<size_t>{2});
 }
 
-TEST(edits_name_their_songs, "edits say which songs were meant, and an album's songs are looked up for them (REQ-CON)") {
+TEST(edits_name_their_songs, "edits say which songs were meant, and Segno Core looks up an album's") {
     stage s;
     s.update(live_json({"so_1", "so_2", "so_3"}, 0));
-    s.segno->remove({2, 0, 2, 7});
+    s.segno->remove_rows({{2, "so_3"}, {0, "so_1"}, {2, "so_3"}}, s.alive, {});
     CHECK((s.bridge.presses.back() == json{{"press", "remove"}, {"indices", {0, 2}}, {"songIds", {"so_1", "so_3"}}}));
-    s.segno->jump(1);
+    s.segno->jump_to({1, "so_2"});
     CHECK((s.bridge.presses.back() == json{{"press", "jump"}, {"index", 1}, {"songId", "so_2"}}));
-    s.segno->insert(service::album_id{"al"}, 1);
-    s.update(live_json({"so_3"}, 0)); // the list changes before the songs are known
-    s.answer(segno_ok, {{"album", nullptr}, {"songs", {song_json("so_8", "Eight"), song_json("so_9", "Nine")}}});
+    s.segno->insert_at(service::album_id{"al"}, {1, "so_1", "so_2"}, s.alive, {});
     CHECK((s.bridge.presses.back() ==
-           json{{"press", "insert"}, {"at", 1}, {"before", "so_1"}, {"after", "so_2"}, {"songs", {{"ids", {"so_8", "so_9"}}}}}));
+           json{{"press", "insert"}, {"at", 1}, {"before", "so_1"}, {"after", "so_2"}, {"songs", {{"album", "al"}}}}));
     s.segno->append(service::playlist_id{"pl"});
-    s.answer(segno_no_answer);
-    CHECK(s.segno->notice() == words::no_answer && s.bridge.presses.size() == 3);
-    s.segno->showing({"co"}, accent{1, 2, 3, 4, 0.5});
-    const json palette{{"raw", 1}, {"text", 2}, {"onAccent", 3}, {"backdrop", 4}, {"strength", 0.5}};
+    CHECK((s.bridge.presses.back() == json{{"press", "append"}, {"songs", {{"playlist", "pl"}}}}));
+    s.segno->play_next(service::song_ids{{"so_8"}});
+    CHECK((s.bridge.presses.back()["songs"] == json{{"ids", {"so_8"}}}));
+    s.segno->play(service::song_ids{{"so_8"}}, 0, 5);
+    CHECK((s.bridge.presses.back() ==
+           json{{"press", "load"}, {"what", {{"songs", {{"ids", {"so_8"}}}}}}, {"index", 0}, {"ms", 5}}));
+    s.update({{"type", "notice"}, {"notice", "notAdded"}, {"about", nullptr}, {"reason", "empty"}});
+    CHECK(s.segno->notice() == L"There are no songs in it");
+    s.segno->showing({"co"}, accent{1, 2, 3, 0xABCDEF, 0.5});
+    const json palette{{"raw", "#000001"}, {"text", "#000002"}, {"onAccent", "#000003"},
+                       {"backdrop", {{"color", "#abcdef"}, {"strength", 0.5}}}};
     CHECK((s.bridge.presses.back()["page"]["own"] == json{{"cover", {{"id", "co"}, {"generated", false}}}, {"palette", palette}}));
 }
 
-TEST(an_own_file_makes_no_notice, "a start that a file of the user's own refuses shows no notice about the output (FB-PLY-04)") {
+TEST(edits_say_what_became_of_them,
+     "an edit names the rows that the user saw, and tells once whether it is done (REQ-QUE-03, REQ-CON-14)") {
     stage s;
-    const json notice{{"type", "notice"}, {"notice", "noOutput"}, {"about", nullptr}, {"reason", nullptr}};
-    s.segno->player().plays(0);
-    s.bridge.command(load_json(1));
+    s.update(live_json({"so_1", "so_2", "so_3"}, 0));
+    std::vector<outcome> told;
+    const auto then = [&](outcome o) { told.push_back(o); };
+    const auto pressed = [&](const char* what, size_t number) {
+        s.update({{"type", "pressed"}, {"press", number}, {"outcome", what}});
+        return told.empty() ? outcome::refused : told.back();
+    };
+    s.segno->remove_rows({{2, "so_3"}, {1, "so_seen"}}, s.alive, then);
+    CHECK((s.bridge.presses.back() == json{{"press", "remove"}, {"indices", {1, 2}}, {"songIds", {"so_seen", "so_3"}}}));
+    s.segno->move_rows({{2, "so_3"}}, 1, s.alive, then);
+    CHECK((s.bridge.presses.back() == json{{"press", "move"}, {"indices", {2}}, {"songIds", {"so_3"}}, {"to", 1}}));
+    CHECK(pressed("done", 2) == outcome::done && told.size() == 1);
+    s.update({{"type", "notice"}, {"notice", "queueChanged"}, {"about", nullptr}, {"reason", nullptr}});
+    CHECK(pressed("failed", 1) == outcome::changed && told.size() == 2);
+    CHECK(s.segno->notice() == L"The queue changed meanwhile, so nothing was done");
+    s.segno->insert_at(service::artist_id{"ar"}, {3, "so_3", ""}, s.alive, then);
+    const json artist{{"artist", {{"id", "ar"}, {"order", "discography"}, {"shuffle", false}}}};
+    CHECK((s.bridge.presses.back() == json{{"press", "insert"}, {"songs", artist}, {"at", 3}, {"before", "so_3"}, {"after", nullptr}}));
+    s.update({{"type", "notice"}, {"notice", "notAdded"}, {"about", nullptr}, {"reason", "noAnswer"}});
+    CHECK(pressed("failed", 3) == outcome::no_answer);
+    s.segno->skip_album(s.alive, then);
+    CHECK((s.bridge.presses.back() == json{{"press", "skipAlbum"}}) && pressed("givenUp", 4) == outcome::refused && told.size() == 4);
+    s.segno->remove_rows({}, s.alive, then);
+    CHECK(told.size() == 4); // on a later turn
     s.out.turn();
-    CHECK(s.bridge.events == std::vector<int32_t>{segno_no_output} && s.player.starts == 0);
-    s.update(notice);
-    CHECK(s.segno->notice().empty());
-    s.update(notice);
-    CHECK(!s.segno->notice().empty());
-    s.segno->play_here(); // pressed on a page: now it gives way
-    s.bridge.command(load_json(1));
-    s.out.turn();
-    CHECK(s.player.starts == 1);
+    CHECK(told.size() == 5 && s.bridge.presses.size() == 4);
+    auto gone = std::make_shared<int>();
+    s.segno->skip_album(gone, then);
+    gone.reset();
+    pressed("done", 5);
+    CHECK(told.size() == 5);
+    const auto presses = s.bridge.presses.size();
+    s.segno->give_up_edit();
+    CHECK(s.bridge.presses.size() == presses && s.segno->notice() == words::notice("queueChanged", {}, {}));
+    s.segno->jump_to({1, "so_seen"});
+    CHECK((s.bridge.presses.back() == json{{"press", "jump"}, {"index", 1}, {"songId", "so_seen"}}));
 }
 
+TEST(nobody_waits_for_ever, "what cannot be known any more is told as refused, at a sign-out and at the end (REQ-CON-14, FB-Q-03)") {
+    for (const bool signs_out : {true, false}) {
+        stage s;
+        std::vector<outcome> told;
+        const auto then = [&](outcome o) { told.push_back(o); };
+        s.segno->skip_album(s.alive, then);
+        s.segno->save_queue(L"Mix", "qu", s.alive, then);
+        s.segno->delete_playlist("pl", 1, s.alive, then);
+        if (signs_out) s.segno->sign_out();
+        else s.segno->quit(0);
+        CHECK(told.empty() == signs_out);
+        s.out.turn();
+        CHECK((told == std::vector(3, outcome::refused)) && s.segno->notice().empty());
+        for (const auto& r : std::vector(s.bridge.requests)) s.bridge.answer(r.number, segno_cancelled);
+        s.out.turn();
+        s.segno->skip_album(s.alive, then); // nobody is signed in
+        CHECK(told.size() == 3);
+    }
+}
+
+TEST(the_whole_queue, "commands for an artist, a new queue, an earlier one and a DJ (REQ-QUE-05, REQ-QUE-07)") {
+    stage s;
+    const auto pressed = [&] { return s.bridge.presses.back(); };
+    const auto artist = [](const char* order, bool shuffle) {
+        return json{{"artist", {{"id", "ar"}, {"order", order}, {"shuffle", shuffle}}}};
+    };
+    s.segno->play_artist("ar", service::artist_order::newest, false);
+    CHECK((pressed() == json{{"press", "load"}, {"what", artist("newest", false)}, {"index", 0}}));
+    s.segno->play_artist("ar", service::artist_order::best, true);
+    CHECK((pressed()["what"] == artist("best", true)));
+    s.segno->play_artist_next("ar");
+    CHECK((pressed() == json{{"press", "playNext"}, {"songs", artist("discography", false)}}));
+    s.segno->append_artist("ar");
+    CHECK((pressed() == json{{"press", "append"}, {"songs", artist("discography", false)}}));
+    s.segno->new_queue();
+    CHECK((pressed() == json{{"press", "new"}}));
+    s.segno->go_on_with("q_2");
+    CHECK((pressed() == json{{"press", "switch"}, {"queueId", "q_2"}}));
+    s.segno->play_dj("st");
+    CHECK((pressed() == json{{"press", "load"}, {"what", {{"station", "st"}}}, {"index", 0}}));
+
+    const json album{{"title", "First"}, {"cover", {{"id", "co"}}}, {"songCount", 3}};
+    const auto queue = [&](const char* id, json by) {
+        return json{{"id", id}, {"title", "First"}, {"playedAt", nullptr}, {"playedBy", by}, {"finished", false}, {"albums", {album}},
+                    {"resume", 0}, {"done", 1}, {"shownFrom", 0}, {"shownTo", 1}};
+    };
+    const auto by = [](const char* id) { return json{{"deviceId", id}, {"deviceName", id}, {"kind", "laptop"}}; };
+    s.update({{"type", "queues"}, {"queues", {queue("q_1", by("de_here")), queue("q_2", by("de_other")), queue("q_3", nullptr)}}});
+    const auto& all = s.segno->earlier_queues();
+    CHECK(s.heard(change::queues) && all.size() == 3 && all[0].device.empty() && all[0].played_by == device_kind::laptop);
+    CHECK(all[1].device == L"de_other" && !all[2].played_by && all[2].albums[0].song_count == 3);
+    s.segno->sign_out();
+    CHECK(all.empty());
+}
+
+TEST(playlists_are_saved_and_deleted,
+     "a saved queue says what became of it, and a deletion is for the version that was seen (REQ-BRW-12)") {
+    stage s;
+    std::vector<outcome> told;
+    const auto then = [&](outcome o) { told.push_back(o); };
+    s.segno->save_queue(L"Mix", "qu", s.alive, then);
+    CHECK((s.bridge.last().what == json{{"ask", "saveQueue"}, {"name", "Mix"}, {"queueId", "qu"}}));
+    s.answer(segno_ok, {{"id", "pl"}});
+    s.segno->save_queue(L"Mix", "qu", s.alive, then);
+    s.answer(segno_no_answer);
+    CHECK((told == std::vector{outcome::done, outcome::no_answer}) && !s.heard(change::notice)); // the page says it
+    const auto deletes = [&](int32_t status, const json& j) {
+        s.changes.clear();
+        s.segno->delete_playlist("pl", 3, s.alive, then);
+        CHECK((s.bridge.last().what == json{{"ask", "deletePlaylist"}, {"id", "pl"}, {"version", 3}}));
+        s.answer(status, j);
+        CHECK(s.heard(change::library));
+        return told.back();
+    };
+    CHECK(deletes(segno_ok, {{"deleted", true}}) == outcome::done && !s.heard(change::notice));
+    CHECK(deletes(segno_ok, {{"deleted", false}}) == outcome::changed && s.segno->notice() == words::playlist_changed);
+    CHECK(deletes(segno_no_answer, {}) == outcome::no_answer && s.segno->notice() == words::playlist_not_deleted);
+    CHECK(deletes(segno_ok, 5) == outcome::refused && s.out.problems.size() == 1);
+}
+
+TEST(a_dj_plays, "the DJ has a name, and a dislike can be taken back (REQ-QUE-07)") {
+    stage s;
+    json live = live_json({"so_1"}, 0);
+    live["queue"]["station"] = "st";
+    s.update(live);
+    const auto& dj = s.segno->live().dj;
+    CHECK(dj && dj->id == "st" && dj->name.empty() && (s.bridge.last().what == json{{"ask", "stations"}}));
+    s.update(live);
+    CHECK(s.bridge.requests.size() == 1); // asked once
+    s.answer(segno_no_answer);
+    s.update(live);
+    CHECK(s.bridge.requests.size() == 2);
+    s.changes.clear();
+    const json all{{{"id", "st"}, {"name", "Radio"}, {"summary", "All of it"}, {"icon", "bolt"}, {"albumCount", 4}},
+                   {{"id", "none"}, {"name", "New"}, {"summary", "What is new"}, {"icon", "new"}, {"albumCount", 0}}};
+    s.answer(segno_ok, all);
+    CHECK(dj->name == L"Radio" && s.heard(change::live));
+    std::vector<segno::dj> djs;
+    s.segno->djs(s.alive, [&](answer<std::vector<segno::dj>> a) { djs = *a.value; });
+    s.answer(segno_ok, all);
+    CHECK(djs.size() == 2 && djs[0].about == L"All of it" && djs[0].sign == dj::sign::bolt);
+    CHECK(djs[1].about == L"Nothing to play yet" && djs[1].sign == dj::sign::waves);
+
+    std::vector<outcome> told;
+    s.segno->dislike_album("al", s.alive, [&](outcome o) { told.push_back(o); });
+    CHECK((s.bridge.presses.back() == json{{"press", "dislike"}, {"albumId", "al"}}));
+    s.update({{"type", "notice"}, {"notice", "disliked"}, {"about", "al"}, {"reason", nullptr}});
+    s.update({{"type", "pressed"}, {"press", 1}, {"outcome", "done"}});
+    CHECK(told == std::vector{outcome::done} && s.segno->notice() == L"“First” will not play on Radio again");
+    const auto undo = s.segno->notice_undo();
+    CHECK(undo && undo->dj_id == "st" && undo->album_id == "al");
+    s.segno->undo(*undo);
+    CHECK((s.bridge.last().what == json{{"ask", "undoDislike"}, {"stationId", "st"}, {"albumId", "al"}}));
+    s.answer(segno_ok, json::object());
+    CHECK(s.segno->notice() == L"“First” may play on Radio again" && !s.segno->notice_undo());
+    s.segno->undo(*undo);
+    s.answer(segno_no_answer);
+    CHECK(s.segno->notice() == words::no_answer);
+}
+
+TEST(where_the_music_plays,
+     "Play On has what each device is, this computer among them, and the one that Segno lost (REQ-CON-08, REQ-CON-09)") {
+    stage s;
+    json live = live_json({"so_1"}, 0, nullptr, "de_phone");
+    live["playOn"] = {{{"deviceId", "de_here"}, {"deviceName", "Study"}, {"kind", "desktop"}},
+                      {{"deviceId", "de_phone"}, {"deviceName", "Kitchen"}, {"kind", "phone"}, {"isHolder", true}}};
+    live["movingTo"] = "de_here";
+    s.update(live);
+    const auto& l = s.segno->live();
+    CHECK(l.devices.size() == 2 && l.devices[0].here && l.devices[0].kind == device_kind::desktop);
+    CHECK(!l.devices[1].here && l.devices[1].plays);
+    CHECK(l.elsewhere == L"Kitchen" && l.elsewhere_kind == device_kind::phone && l.moving_to == "de_here" && !l.lost);
+    live["queue"]["lease"] = nullptr;
+    live["lost"] = {{"deviceId", "de_phone"}, {"deviceName", "Kitchen"}, {"kind", "phone"}};
+    s.update(live);
+    CHECK(l.lost && l.lost->name == L"Kitchen" && l.lost->kind == device_kind::phone && l.elsewhere.empty());
+}
+
+TEST(more_of_a_search, "a search says how many there are, and more of one kind is asked for (REQ-BRW-06)") {
+    stage s;
+    std::optional<search_results> found;
+    const auto then = [&](answer<search_results> a) { found = std::move(a.value); };
+    s.segno->search_more(L"one", result_kind::songs, 20, 100, s.alive, then);
+    CHECK((s.bridge.last().what == json{{"ask", "searchMore"}, {"text", "one"}, {"kind", "songs"}, {"offset", 20}, {"count", 100}}));
+    s.answer(segno_ok, {{"artists", json::array()}, {"albums", json::array()}, {"songs", {song_json("so_1", "One")}},
+                        {"total", {{"artists", 0}, {"albums", 0}, {"songs", 40}}}, {"best", nullptr}});
+    CHECK(found && found->songs.size() == 1 && found->songs_total == 40 && !found->best);
+    s.segno->read_playlist("pl", s.alive, [](answer<playlist_page>) {});
+    CHECK((s.bridge.last().what == json{{"ask", "playlist"}, {"id", "pl"}}));
+}
+
+TEST(why_a_song_starts, "a file of the user's own gives way to what is pressed here and to Play On (FB-PLY-04)") {
+    stage s;
+    int starts = 0;
+    for (const char* why : {"asked", "goesOn", "pressed", "playOn"}) {
+        s.segno->player().plays(0);
+        s.bridge.events.clear();
+        s.bridge.command(load_json(++starts, why));
+        s.out.turn();
+        const bool refused = starts <= 2;
+        CHECK((s.bridge.events.front() == segno_busy) == refused && s.player.starts == (refused ? 0 : starts - 2));
+    }
+}
 TEST(nothing_after_the_end, "after quit() nothing is called and nothing may sound (FB-Q-03)") {
     stage s;
     int came = 0;
@@ -585,12 +847,18 @@ TEST(the_bridges_json, "all that a page shows of an album, and headings in the w
                    {"name", "First"},
                    {"artistName", "Ann, Ben"},
                    {"credit", {{{"text", "Ann, "}, {"artistId", "ar"}}, {{"text", "Ben"}, {"artistId", nullptr}}}},
-                   {"originalYear", nullptr},
+                   {"originalReleaseDate", {{"year", 1999}, {"month", 5}, {"day", nullptr}}},
+                   {"edition", {{"title", "Remaster"}, {"year", nullptr}}},
+                   {"userRating", 4},
+                   {"createdAt", "2026-12-22T04:00:01.123Z"},
+                   {"lastListenedAt", nullptr},
+                   {"accent",
+                    {{"raw", "#102030"}, {"text", "#ffffff"}, {"onAccent", "#000000"}, {"backdrop", {{"color", "#0a0B0c"}, {"strength", 0.25}}}}},
                    {"songCount", 4},
                    {"progress", "unfinished"},
                    {"resume",
-                    {{"songId", "so"}, {"index", 1}, {"ms", 30000}, {"songDurationMs", 60000}, {"at", 1},
-                     {"by", {{"deviceName", "Kitchen"}}}}}};
+                    {{"songId", "so"}, {"index", 1}, {"positionMs", 30000}, {"songDurationMs", 60000},
+                     {"updatedBy", {{"deviceName", "Kitchen"}}}}}};
     const auto list = read_albums(json{{"albums", {one}},
                                        {"headings",
                                         {{{"start", 0}, {"kind", "thisWeek"}},
@@ -599,14 +867,16 @@ TEST(the_bridges_json, "all that a page shows of an album, and headings in the w
                                          {{"start", 3}, {"kind", "letter"}, {"letter", "B"}}}}}
                                       .dump());
     const auto& a = list.albums.at(0);
-    CHECK(a.by.size() == 2 && a.by[0].artist_id == "ar" && a.by[1].artist_id.empty() && a.original_year == 0);
+    CHECK(a.by.size() == 2 && a.by[0].artist_id == "ar" && a.by[1].artist_id.empty() && a.original_year == 1999);
+    CHECK(a.edition == L"Remaster" && a.rating == 4 && a.created == 1797912001000 && a.last_heard == 0);
+    CHECK((a.accent == accent{0x102030, 0xFFFFFF, 0, 0x0A0B0C, 0.25}));
     CHECK(near_to(a.heard, 0.375f) && a.resume->device == L"Kitchen" && a.progress == progress::unfinished);
     std::vector<std::wstring> headings;
     for (const auto& h : list.headings) headings.push_back(h.text);
     CHECK((headings == std::vector<std::wstring>{L"This Week", L"Earlier in December", L"Undated", L"B"}));
     CHECK(std::holds_alternative<nothing_new>(read_update(R"({"type":"something later"})")));
-    const auto load = read_command(R"({"do":"load","current":{"start":4294967297,"songId":null,"isFlac":true,"gainDb":-7.5},)"
+    const auto load = read_command(R"({"do":"load","current":{"start":4294967297,"songId":null,"suffix":null,"gainDb":-7.5},)"
                                    R"("next":null,"ms":5,"fadesIn":true})");
     CHECK(load.what == player_command::does::load && load.current->start == 4294967297 && load.current->gain_db == -7.5);
-    CHECK(!load.next && load.ms == 5 && load.fades_in);
+    CHECK(!load.next && load.ms == 5 && load.fades_in && !load.wanted_here && load.current->suffix.empty());
 }

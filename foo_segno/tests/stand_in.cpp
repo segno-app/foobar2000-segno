@@ -145,6 +145,35 @@ void stand_in::jump(size_t index) {
     tell(change::live);
 }
 
+// ---- Edits of the rows that were seen
+
+bool stand_in::still_there(const std::vector<queue_row>& rows) const {
+    return std::ranges::all_of(rows, [&](const queue_row& r) { return r.index < now.entries.size() && now.entries[r.index].song_id == r.song_id; });
+}
+
+static std::vector<size_t> indices_of(const std::vector<service::queue_row>& rows) {
+    std::vector<size_t> all;
+    for (const auto& r : rows) all.push_back(r.index);
+    return all;
+}
+
+void stand_in::jump_to(queue_row row) {
+    if (still_there({row})) jump(row.index);
+}
+
+void stand_in::remove_rows(std::vector<queue_row> rows, life to, segno::told then) {
+    const bool same = still_there(rows);
+    if (same) remove(indices_of(rows));
+    later(std::move(to), [then, same] { then(same ? outcome::done : outcome::changed); });
+}
+
+void stand_in::move_rows(std::vector<queue_row> rows, size_t at, life to, segno::told then) {
+    const bool same = still_there(rows);
+    if (same) move(indices_of(rows), at);
+    else done.push_back("refused");
+    later(std::move(to), [then, same] { then(same ? outcome::done : outcome::changed); });
+}
+
 // "a-red", "p1", "a-red-1 a-red-2"
 static std::string name_of(const service::music& m) {
     if (const auto* const a = std::get_if<service::album_id>(&m)) return a->id;
@@ -226,21 +255,29 @@ void stand_in::append(music m) {
     put(songs_of(m), m_queue.size());
 }
 
-void stand_in::insert(music m, size_t at) {
-    done.push_back("insert " + name_of(m) + " " + std::to_string(at));
-    put(songs_of(m), at);
-}
-
 void stand_in::insert_at(source of, queue_gap gap, life to, segno::told then) {
-    if (const auto* const artist = std::get_if<artist_id>(&of)) {
+    const auto is = [&](size_t row, const std::string& id) { return row < now.entries.size() ? now.entries[row].song_id == id : id.empty(); };
+    const bool same = is(gap.at, gap.after) && (gap.at ? is(gap.at - 1, gap.before) : gap.before.empty());
+    if (same) {
         std::vector<segno::song> songs;
-        for (const auto& a : all)
-            if (a.by.front().artist_id == artist->id) std::ranges::copy(invented_songs(a), std::back_inserter(songs));
-        done.push_back("insert " + artist->id + " " + std::to_string(gap.at));
+        std::string name;
+        if (const auto* const artist = std::get_if<artist_id>(&of)) {
+            name = artist->id;
+            for (const auto& a : all)
+                if (a.by.front().artist_id == artist->id) std::ranges::copy(invented_songs(a), std::back_inserter(songs));
+        } else
+            std::visit([&](const auto& one) {
+                if constexpr (std::is_constructible_v<music, decltype(one)>) name = name_of(one), songs = songs_of(one);
+            }, of);
+        done.push_back("insert " + name + " " + std::to_string(gap.at));
         put(std::move(songs), gap.at);
-        return then(segno::outcome::done);
     }
-    service::insert_at(std::move(of), std::move(gap), std::move(to), std::move(then));
+    later(std::move(to), [then, same] { then(same ? outcome::done : outcome::changed); });
+}
+void stand_in::give_up_edit() {
+    done.push_back("give up");
+    said = L"The queue changed meanwhile, so nothing was done";
+    tell(change::notice);
 }
 
 void stand_in::empty() {

@@ -211,6 +211,16 @@ struct live {
     std::optional<lost_device> lost; // the other device that Segno lost while it played (REQ-CON-09)
 };
 
-enum class sign_in_fault { none, no_answer, bad_address, not_segno, wrong_credentials, too_many_attempts, other };
+enum class sign_in_fault {
+    none,
+    no_answer,
+    bad_address,
+    not_segno,
+    wrong_credentials,
+    too_many_attempts,
+    app_too_old, // for this Segno
+    server_too_old,
+    other,
+};
 
 } // namespace segno

@@ -3,7 +3,6 @@
 namespace segno {
 namespace {
 
-constexpr auto press_counts = std::chrono::seconds(10);
 constexpr auto place_every = std::chrono::seconds(1);
 constexpr auto read_is_slow = std::chrono::milliseconds(500);
 
@@ -43,7 +42,7 @@ void player::command(const player_command& c, clock::time_point now) {
         return tell(segno_place, m_start, static_cast<uint64_t>(c.ms));
     case stop: {
         m_start = 0;
-        const bool ours = m_ours;
+        const bool ours = m_ours && !users_start_waits();
         let_go();
         if (ours) m_sound.stop(); // a file of the user's own plays on
         return;
@@ -51,21 +50,14 @@ void player::command(const player_command& c, clock::time_point now) {
     case fade_out: // The fade is foobar2000's own, if the user has set one. The song stays open, so that it can go on at once (REQ-SND-10).
         m_start = m_next = 0;
         m_starts.allow(0, 0);
-        if (m_ours) m_sound.pause();
+        if (m_ours && !users_start_waits()) m_sound.pause();
         return;
     case nothing: return;
     }
 }
 
 void player::load(const player_command& c, clock::time_point now) {
-    // FB-PLY-04 asks for the start's reason, which Segno Core does not tell. Until it does, a file of the user's own gives way only to
-    // what may have been pressed here just now: a Play On from another device fails like a Play there.
-    const bool pressed = m_pressed && now - *m_pressed <= press_counts;
-    m_pressed.reset();
-    if (m_own && !pressed) {
-        m_refused = true;
-        return tell(segno_no_output, c.current->start, static_cast<uint64_t>(c.ms));
-    }
+    if ((m_own || users_start_waits()) && !c.wanted_here) return tell(segno_busy, c.current->start); // FB-PLY-04
     const bool is_open = m_ours && !m_start && m_current.song_id == c.current->song_id && m_current.gain_db == c.current->gain_db &&
                          m_starts.fate_of(m_opened) == starts::fate::fine;
     m_starts.order(*c.current, c.fades_in);
@@ -98,11 +90,13 @@ void player::let_go() {
 
 void player::starting(start_by how) {
     m_starting = how;
-    if (!m_ours) {
-        if (how == start_by::user) m_pressed.reset(); // what was pressed here before is not wanted any more
+    // FB-PLY-03: Segno pauses at its place, however long the file takes to open, and a start that was pressed before it does not come.
+    if (users_start_waits()) m_core.press(press::pause_here, 0);
+    if (!m_ours) return;
+    if (how != start_by::next && how != start_by::previous) { // plays() says what it is
+        m_starts.allow(0, 0);
         return;
     }
-    if (how != start_by::next && how != start_by::previous) return m_starts.allow(0, 0); // plays() says what it is
     // foobar2000's Next and Previous are Segno's (FB-PLY-02), and it says which song comes.
     let_go();
     m_sound.stop();
@@ -110,17 +104,14 @@ void player::starting(start_by how) {
     else m_core.press(m_core.can_go_next() ? press::next : press::pause, 0);
 }
 
-void player::refused(uint64_t start, clock::time_point now) {
+void player::refused(uint64_t start) {
     if (m_starts.allowed(start)) return; // it was ordered just now
     const bool by_user = std::exchange(m_starting, std::nullopt) == start_by::user;
     // A paused song, opened anew for another output; or a next one that is not wanted any more, which must not end the user's file.
     if ((m_ours || m_own) && !by_user) return;
     let_go();
     m_sound.stop();
-    if (!by_user) return;
-    // The user started our playlist.
-    pressed_here(now);
-    m_core.press(press::play_here, 0);
+    if (by_user) m_core.press(press::play_here, 0); // the user started our playlist
 }
 
 void player::plays(uint64_t start) {
@@ -129,11 +120,11 @@ void player::plays(uint64_t start) {
         // After the last song foobar2000 goes on with what the user has put into its queue.
         if (by_itself && plays_segno() && !m_next && m_starts.has_finished(m_opened) && !ended_badly()) end();
         m_own = true;
-        m_pressed.reset();
         const bool played = std::exchange(m_start, 0) != 0;
         if (m_ours) m_sound.follow(0); // or foobar2000 takes our next song after this file
         let_go();
-        if (played) m_core.press(press::pause_here, 0); // FB-PLY-03
+        // FB-PLY-03. Also when Segno is silent: something pressed before the user chose this file may be about to start.
+        if (played || !by_itself) m_core.press(press::pause_here, 0);
         return;
     }
     m_own = false;
@@ -155,19 +146,18 @@ void player::plays(uint64_t start) {
     m_seen = true;
     m_place = 0;
     m_starts.allow(start, 0);
-    if (const auto f = m_starts.find(start)) m_current = {start, f->song_id, f->is_flac, f->gain_db};
+    if (const auto f = m_starts.find(start)) m_current = {start, f->song_id, f->suffix, f->gain_db};
     tell(segno_advanced, from, start); // when it is not the right one, the core loads that
     ended_badly(); // foobar2000 also says that a song plays which it could not open
 }
 
-void player::paused(bool on, clock::time_point now) {
+void player::paused(bool on) {
     if (!m_ours) return;
     if (on) {
         if (m_start) m_core.press(press::pause, 0);
         return;
     }
     if (!m_start) m_sound.pause(); // silent anyway, but foobar2000 should not look as if it played
-    pressed_here(now);
     m_core.press(press::play, 0);
 }
 
@@ -189,6 +179,7 @@ bool player::ended_badly() {
 
 void player::stopped(stop_by how) {
     m_own = false;
+    m_starting.reset(); // the file did not open
     if (!std::exchange(m_ours, false)) return;
     const uint64_t opened = m_opened;
     if (!m_start || how == stop_by::other) return let_go();

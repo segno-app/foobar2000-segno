@@ -55,7 +55,7 @@ public:
     // The answer comes on a thread of the bridge, once, perhaps before this returns; it is not called at all when the answer is 0.
     using answered = std::function<void(int32_t status, std::string_view json, std::span<const uint8_t> bytes)>;
     uint64_t ask(const nlohmann::json& request, answered then);
-    void press(const nlohmann::json& what);
+    uint64_t press(const nlohmann::json& what); // the number that its "pressed" has, or 0: nothing was done
     void tell(segno_player_event_kind kind, uint64_t start, uint64_t value);
     segno_stream* open_song(uint64_t start);
 

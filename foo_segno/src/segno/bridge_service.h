@@ -8,6 +8,7 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include <map>
 #include <tuple>
 
 namespace segno {
@@ -22,6 +23,8 @@ public:
     virtual void preferences() = 0;
     // foobar2000's, with an entry of ours above it unless it has no name
     virtual void main_menu(int x, int y, const std::wstring& ours, std::function<void()> chosen) = 0;
+    // A question that holds up nothing; yes on the UI thread, for OK only. Enter and Esc mean Cancel.
+    virtual void ask(const wchar_t* title, const wchar_t* text, std::function<void()> yes) = 0;
 
 protected:
     ~host() = default;
@@ -60,6 +63,8 @@ public:
     int64_t place() const override { return m_place.now(); }
     std::optional<accent> colour() const override { return m_colour; }
     std::wstring notice() const override { return m_notice; }
+    std::optional<dislike> notice_undo() const override { return m_undo; }
+    const std::vector<earlier_queue>& earlier_queues() const override { return m_earlier; }
     rated_album rated() const override { return m_rated; }
     void listen(life l, std::function<void(change)> f) override;
 
@@ -75,20 +80,37 @@ public:
     void playlists(life, done<std::vector<playlist>>) override;
     void album(std::string id, life, done<album_page>) override;
     void artist(std::string id, life, done<artist_page>) override;
+    void read_playlist(std::string id, life, done<playlist_page>) override;
+    void djs(life, done<std::vector<dj>>) override;
     void search(std::wstring text, life, done<search_results>) override;
+    void search_more(std::wstring text, result_kind, int offset, int count, life, done<search_results>) override;
     void cover(const cover_id&, int side, life, done<std::vector<uint32_t>>) override;
     void waveform(std::string song_id, life, done<std::vector<float>>) override;
 
     void press(button) override;
     void play_here() override;
     void seek(int64_t ms) override;
-    void jump(size_t index) override;
     void play(music, size_t index, int64_t ms) override;
     void play_next(music) override;
     void append(music) override;
-    void insert(music, size_t at) override;
-    void remove(std::vector<size_t> rows) override;
-    void move(std::vector<size_t> rows, size_t to) override;
+    void jump_to(queue_row row) override;
+    void remove_rows(std::vector<queue_row> rows, life, told) override;
+    void move_rows(std::vector<queue_row> rows, size_t to, life, told) override;
+    void insert_at(source of, queue_gap gap, life, told) override;
+    void give_up_edit() override;
+    void play_artist(std::string id, artist_order, bool shuffle) override;
+    void play_artist_next(std::string id) override;
+    void append_artist(std::string id) override;
+
+    void new_queue() override;
+    void go_on_with(std::string queue_id) override;
+    void save_queue(std::wstring name, std::string queue_id, life, told) override;
+    void delete_playlist(std::string id, int64_t version, life, told) override;
+    void play_dj(std::string id) override;
+    void skip_album(life, told) override;
+    void dislike_album(std::string id, life, told) override;
+    void undo(dislike) override;
+
     void shuffle(bool) override;
     void repeat(enum live::repeat) override;
     void play_on(std::string device_id) override;
@@ -108,16 +130,20 @@ private:
     void later(std::function<void()> f); // any thread; nothing runs after quit()
     void tell(change c);
     void tell_later(change c);
-    void say(std::wstring notice);
+    void say(std::wstring notice, std::optional<dislike> undo = {});
 
     void take(update u);
     void take_live(live_update u);
     void take_songs(songs_update u);
+    void take_notice(notice_update n);
     void join(); // the songs into the live queue
+    void learn(const std::vector<dj>& all);
+    void name_dj(); // of the live queue
     void start(const json& sign_in);
     void forget(); // everything of the account
     void revoke(const std::string& sign_in); // one that nobody wants any more (REQ-SES-03)
     void end_session(bool refused); // refused: by Segno, so there is nothing left to revoke
+    void ask_to_sign_out();
 
     // The answer in read()'s form on the UI thread. read runs on the bridge's thread, so that a long list never stops the window
     // (REQ-SPD-03). Nothing is called when another sign-in has come meanwhile.
@@ -127,8 +153,11 @@ private:
     void page(const json& request, T (*read)(std::string_view), life, done<T>);
     template <class T>
     void list(const json& whole, const json& beginning, T (*read)(std::string_view), life, done<T>);
-    void with_songs(music m, std::function<void(std::vector<std::string> ids)> then);
-    std::pair<json, json> rows_and_songs(std::vector<size_t>& rows) const;
+
+    // What became of a press, or of a request for a change, always and once: when nobody can know it any more it is refused.
+    void press(const json& what, life, told);
+    void change_there(const json& request, std::function<void(outcome)> then); // on a later turn
+    void tell_all_refused();
 
     // What the long lists were last, to be there at once
     template <class T>
@@ -160,7 +189,25 @@ private:
     };
     waiting m_after_sign_out; // a new sign-in that waits for it
 
+    struct waiting_told {
+        life whose;
+        told then;
+    };
+    std::map<uint64_t, waiting_told> m_told; // by the number of the press
+    std::map<uint64_t, std::function<void(outcome)>> m_changes; // what change_there() waits for
+    uint64_t m_change = 0;
+    outcome m_why = outcome::refused; // what the last notice said, for the press that failed with it
+
     segno::live m_live;
+    std::vector<earlier_queue> m_earlier;
+    std::map<std::string, std::wstring> m_dj_names;
+    std::string m_dj_asked; // the one whose name was asked for
+    struct disliked_album {
+        dislike what;
+        std::wstring album, dj;
+    };
+    std::optional<disliked_album> m_disliking; // the last one: Segno's yes names only the album
+    std::optional<dislike> m_undo;             // of the notice
     running_place m_place;
     std::unordered_map<std::string, song> m_songs;
     std::vector<std::string> m_missing;

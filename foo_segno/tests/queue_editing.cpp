@@ -122,6 +122,25 @@ TEST(queue_menu_late, "REQ-QUE-02: Play next in the queue's menu means the song 
     CHECK(b.segno.count("move") == before);
 }
 
+TEST(queue_menu_of_another_queue, "REQ-QUE-03: what is chosen in the queue's menu after another queue has become the live one is not done to that one") {
+    editing b;
+    const auto entries = [&](const menu& m) {
+        std::vector<std::wstring> all;
+        for (const auto& i : m)
+            if (i.words == L"Play" || i.words == L"Play next" || i.words == L"New queue from here" || i.words.starts_with(L"Remove")) all.push_back(i.words);
+        return all;
+    };
+    const menu song = b.at(b.row(5)), album = b.at(b.heading());
+    CHECK(entries(song).size() == 3 && entries(album).size() == 3);
+    b.segno.now.queue_id = "another";
+    for (const menu* m : {&song, &album})
+        for (const auto& words : entries(*m)) {
+            const auto before = b.segno.done.size();
+            choose(*m, words);
+            CHECK(b.segno.done.size() == before + 1 && b.segno.done.back() == "give up" && !b.segno.said.empty());
+        }
+}
+
 TEST(queue_move_keys, "REQ-QUE-02: Alt with Up and Down moves a song by one, and again only once Segno's list has it there") {
     editing b;
     b.choose(2);

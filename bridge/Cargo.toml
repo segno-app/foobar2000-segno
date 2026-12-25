@@ -24,9 +24,9 @@ print_stderr = "deny"
 
 [dependencies]
 # Segno Core at a fixed commit. A newer one is a change of its own.
-segno-client = { git = "https://github.com/segno-app/segno-desktop.git", rev = "caf3738c815ad58f3fbeef346f0ca65c4f592352" }
+segno-client = { git = "https://github.com/segno-app/segno-desktop.git", rev = "8cc4a7167248e006c8cab7522391c58e94c5556e", features = ["serialize"] }
 # The JSON that crosses the border.
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 # Runs the core's futures: what pages read, signing in and out, and the updates.
 tokio = { version = "1.55", features = ["rt", "macros", "sync", "net", "time"] }

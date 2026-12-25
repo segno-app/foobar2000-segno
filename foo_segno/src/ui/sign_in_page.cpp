@@ -36,6 +36,8 @@ const wchar_t* words_of(sign_in_fault f) {
     case sign_in_fault::no_answer: return L"No Segno server answers at this address.";
     case sign_in_fault::wrong_credentials: return L"The user name or password is wrong.";
     case sign_in_fault::too_many_attempts: return L"Too many attempts. Try again in a few minutes.";
+    case sign_in_fault::app_too_old: return L"This app is too old for your Segno server. Update this app.";
+    case sign_in_fault::server_too_old: return L"Your Segno server is too old for this app. Update Segno on your server.";
     default: return L"Signing in did not work. Try again.";
     }
 }
@@ -100,8 +102,9 @@ void sign_in_page::cancel() {
 }
 
 void sign_in_page::failed(sign_in_fault f) {
-    const bool where = f == sign_in_fault::bad_address || f == sign_in_fault::not_segno || f == sign_in_fault::no_answer;
-    m_wrong = where ? address : password;
+    using enum sign_in_fault;
+    const bool who = f == wrong_credentials || f == too_many_attempts || f == other; // else it is the server
+    m_wrong = who ? password : address;
     m_fault = words_of(f);
     m_fields[password].text(L""); // what was typed stays, except this
     m_take(m_wrong);

@@ -95,8 +95,8 @@ uint64_t bridge::ask(const nlohmann::json& request, answered then) {
     return 0;
 }
 
-void bridge::press(const nlohmann::json& what) {
-    if (m_bridge) m_functions.press(m_bridge, what.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace).c_str());
+uint64_t bridge::press(const nlohmann::json& what) {
+    return !m_bridge ? 0 : m_functions.press(m_bridge, what.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace).c_str());
 }
 
 void bridge::tell(segno_player_event_kind kind, uint64_t start, uint64_t value) {
