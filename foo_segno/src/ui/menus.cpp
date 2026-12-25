@@ -49,15 +49,14 @@ menu_item rating(service& s, const std::string& id, int now) {
     return all;
 }
 
-menu of_album(const page_tools& t, const album& a, bool to_album, bool to_artist) {
+menu of_album(const page_tools& t, const album& a, bool to_album, bool to_artist, bool with_rating = true) {
     auto& s = t.segno;
     const service::album_id id{a.id};
     menu m;
     add_play(m, s, play_word(s.live(), a.id, left_in(a)), is_playing_album(s.live(), a.id), [&s, a] { start(s, a); }, [&s, id] { s.play(id); });
     m.push_back({L"Shuffle", [&s, id, n = a.song_count] { shuffle(s, id, n); }});
     add_queue(m, s, id);
-    m.push_back({});
-    m.push_back(rating(s, a.id, a.rating));
+    if (with_rating) m.push_back({}), m.push_back(rating(s, a.id, a.rating));
     const std::string artist = artist_of(a.by);
     if (!to_album && (!to_artist || artist.empty())) return m;
     m.push_back({});
@@ -85,7 +84,7 @@ menu playing_menu(const page_tools& t) {
     const auto& now = t.segno.live().now;
     if (!now || now->album_id.empty()) return {};
     return of_album(t, {.id = now->album_id, .name = now->album, .artist_name = now->artist, .by = {{now->artist, now->artist_id}}, .year = now->year,
-        .cover = now->cover, .rating = now->album_rating}, true, true);
+        .cover = now->cover, .rating = now->album_rating}, true, true, album_plays(t.segno.live()));
 }
 
 menu artist_menu(const page_tools& t, const artist& a) {

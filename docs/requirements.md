@@ -22,7 +22,7 @@ the component's player has to do its part.
 | REQ-CON, REQ-PLY (live queue, playing here) | All |
 | REQ-SND (sound) | All but REQ-SND-05, -06 and -09: output and volume are foobar2000's. Segno's ReplayGain takes the place of foobar2000's own for Segno's songs |
 | REQ-COL (album colour) | All, with FB-UI-03 for Now Playing |
-| REQ-BRW, REQ-QUE (pages, queue, player bar, Now Playing) | All. What stands in a title bar there stands in a bar at the top of the panel |
+| REQ-BRW, REQ-QUE (pages, queue, player bar, Now Playing) | All, with FB-UI-10 for the rating in Now Playing. What stands in a title bar there stands in a bar at the top of the panel |
 | REQ-SPD, REQ-QLT for **A** | All |
 | REQ-DSK, REQ-MOV | None: section 3 has what takes their place |
 
@@ -52,6 +52,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-UI-07 | Movement leads the eye and holds nobody up. It can be interrupted, and with Windows' animations off everything changes at once. | V |
 | FB-UI-08 | It works at 100 to 200 % scaling, on several screens with different scaling, and from 900 logical pixels wide. | V |
 | FB-UI-09 | A page or part knows nothing of the panel that hosts it, so that a part can also become a panel of its own. | T |
+| FB-UI-10 | Now Playing and the menu of the playing song offer a rating only while an album plays: the song is in an album block of the queue (REQ-QUE-02). For a song that stands alone in the queue they show no stars. | T, V |
 
 ## 4. foobar2000
 

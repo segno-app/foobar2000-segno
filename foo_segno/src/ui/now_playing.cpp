@@ -45,14 +45,15 @@ void now_playing::show_list(bool other_music) {
 
 void now_playing::changed(change c) {
     m_wave.changed(c);
-    if (c == change::rating && m_tools.segno.live().now && m_tools.segno.rated().id == m_tools.segno.live().now->album_id)
+    if (c == change::rating && m_stars.stops() && m_tools.segno.rated().id == m_tools.segno.live().now->album_id)
         m_stars.show(m_tools.segno.rated().id, m_tools.segno.rated().rating);
     if (c != change::live) return;
     const auto& now = m_tools.segno.live().now;
     m_transport.follow();
     m_artist.show(now ? credit{{now->artist, now->artist_id}} : credit{});
     m_album.show(!now ? credit{} : now->year ? credit{{now->album, now->album_id}, {L" · " + std::to_wstring(now->year), {}}} : credit{{now->album, now->album_id}});
-    m_stars.show(now ? now->album_id : "", now ? now->album_rating : 0);
+    const bool rated = now && album_plays(m_tools.segno.live());
+    m_stars.show(rated ? now->album_id : "", rated ? now->album_rating : 0);
     show_list(false);
     lay();
 }
@@ -78,7 +79,7 @@ void now_playing::lay() {
     const float line = m_low ? 60.f : 80.f;
     m_title = {x - 3, y, right, y + line};
     m_artist.lay(x, y += line - 2, words, 30);
-    m_album.lay(x, y += 30 + page_facts_gap, words - stars::wide() - page_top, 24);
+    m_album.lay(x, y += 30 + page_facts_gap, words - (m_stars.stops() ? stars::wide() + page_top : 0), 24);
     m_stars.place(at(right - stars::wide(), y, stars::wide(), 24));
     y += 24 + page_songs_gap;
     m_list.place({x - plate_out, y, right + plate_out, std::max(y, playing_top + side)});

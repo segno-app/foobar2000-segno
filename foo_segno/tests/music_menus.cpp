@@ -2,6 +2,7 @@
 #include "choose.h"
 #include "look/measures.h"
 #include "ui/menus.h"
+#include "ui/now_playing.h"
 #include "ui/queue_lines.h"
 #include "window/popup_menu.h"
 
@@ -44,6 +45,30 @@ TEST(menu_rating, "FB-UI-05, REQ-QUE-09: the ratings are in a menu of their own 
     CHECK(b.segno.count("rate") == 0);
     stars[5].run();
     CHECK(b.segno.count("rate a-17 0 5") == 1);
+}
+
+TEST(rating_of_album_only, "FB-UI-10: Now Playing and the playing song's menu offer a rating while an album plays, and none for a song that stands alone") {
+    bench b;
+    now_playing page(b.f.tools(), [] {});
+    page.place({0, 48, 1400, 900});
+    const auto rates = [&](change c = change::live) {
+        page.changed(c);
+        bool stars = false;
+        for (int i = 0; i < page.stops(); ++i) stars |= page.told(i).name == L"Album rating";
+        const menu m = playing_menu(b.f.tools());
+        CHECK(stars == (std::ranges::find(m, L"Rating", &menu_item::words) != m.end()) && m.back().words == L"Show artist");
+        for (size_t i = 1; i < m.size(); ++i) CHECK(!m[i].words.empty() || !m[i - 1].words.empty()); // never two lines
+        return stars;
+    };
+    b.segno.jump(3);
+    CHECK(rates());
+    b.segno.remove({5, 6, 7, 8, 9});
+    b.segno.remove({0, 1});
+    CHECK(b.segno.now.entries[2].album_id != b.segno.now.entries[3].album_id && rates()); // three of the album are left
+    b.segno.remove({0});
+    CHECK(b.segno.now.current == 0 && !rates());
+    b.segno.rate(b.segno.now.now->album_id, 2, 0); // somewhere else
+    CHECK(!rates(change::rating));
 }
 
 TEST(menu_artist, "FB-UI-05: an artist plays by year, the newest or the best album first, or shuffled") {

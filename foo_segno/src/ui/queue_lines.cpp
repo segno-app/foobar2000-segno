@@ -63,8 +63,12 @@ std::vector<song_line> queue_lines(const live& l) {
     return lines;
 }
 
+static bool in_list(const live& l) { return l.current >= 0 && l.current < static_cast<int>(l.entries.size()); }
+
+bool album_plays(const live& l) { return in_list(l) && is_block(run_around(l, static_cast<size_t>(l.current))); }
+
 std::pair<size_t, size_t> playing_part(const live& l) {
-    if (l.current < 0 || l.current >= static_cast<int>(l.entries.size())) return {0, 0};
+    if (!in_list(l)) return {0, 0};
     auto part = run_around(l, static_cast<size_t>(l.current));
     if (is_block(part)) return part;
     while (part.first > 0) {
