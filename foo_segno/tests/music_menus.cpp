@@ -4,7 +4,6 @@
 #include "ui/menus.h"
 #include "ui/now_playing.h"
 #include "ui/queue_lines.h"
-#include "window/popup_menu.h"
 
 using namespace segno;
 
@@ -156,28 +155,6 @@ TEST(menu_places, "FB-UI-05: the menu of what the mouse is on, of what has the k
     b.f.show_now_playing(true);
     b.f.step(at_once);
     CHECK(at(300, 300).starts_with(L"Pause, Play from start, "));
-}
-
-TEST(menu_windows, "FB-UI-05: Windows gets the words with their keys, lines, checks and the menu at the side") {
-    const menu m{{L"Rock & Roll", [] {}, L"Del"}, {}, {.words = L"Rating", .more = {{.words = L"★", .run = [] {}, .checked = true}}}, {.words = L"Off"}};
-    std::vector<const menu_item*> choices;
-    const HMENU made = make_menu(m, choices);
-    wchar_t words[40]{};
-    GetMenuStringW(made, 0, words, 40, MF_BYPOSITION);
-    CHECK(std::wstring_view(words) == L"Rock && Roll\tDel" && GetMenuItemCount(made) == 4);
-    CHECK(GetMenuState(made, 1, MF_BYPOSITION) & MF_SEPARATOR);
-    CHECK(GetMenuState(GetSubMenu(made, 2), 0, MF_BYPOSITION) & MF_CHECKED);
-    CHECK(GetMenuState(made, 3, MF_BYPOSITION) & MF_GRAYED);
-    CHECK(choices.size() == 3 && choices[GetMenuItemID(GetSubMenu(made, 2), 0) - 1]->words == L"★");
-    DestroyMenu(made);
-}
-
-TEST(menu_below_button, "Design guide §7: a menu opens below its button with a gap, and leaves button and gap free when there is only room above") {
-    const HWND panel = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 100, 50, 400, 300, nullptr, nullptr, nullptr, nullptr);
-    const menu_place place = menu_place_of(panel, {20, 40, 56, 76}, 1.5f);
-    DestroyWindow(panel);
-    CHECK(place.at.x == 100 + 30 && place.at.y == 50 + 120);
-    CHECK(place.free.top == 50 + 54 && place.free.bottom == place.at.y && place.free.left == 130 && place.free.right == 184);
 }
 
 TEST(gap_index, "REQ-QUE-02: a gap between two rows and the place the moved ones have afterwards") {

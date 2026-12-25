@@ -118,7 +118,7 @@ constexpr float drag_cover = 28, drag_side = 6, drag_words = 232; // about 32 le
 constexpr float drop_line = 2, drop_scroll = 700; // the line where it lands; how fast a list scrolls at its ends, in a second
 
 // Flyouts: Play On, the DJs, the queues
-constexpr float flyout_side = 6, flyout_top = 14, flyout_away = 4, flyout_corner = 8, flyout_edge = 8; // edge: free to the panel's
+constexpr float flyout_side = 6, flyout_top = 14, flyout_away = 8, flyout_corner = 8, flyout_edge = 8; // edge: free to the panel's
 constexpr float flyout_words = 12, flyout_head = 20, flyout_below = 16, flyout_head_gap = 6, flyout_note_gap = 12; // lines and what is under them
 constexpr float flyout_line = 9, flyout_command = 32, flyout_most = 420;
 constexpr float flyout_row_side = 10, flyout_picture_gap = 12, flyout_check = 13;
@@ -126,6 +126,12 @@ constexpr float djs_wide = 360, dj_row = 52, dj_picture = 32, dj_name = 100; // 
 constexpr float queues_wide = 380, queues_row = 52, queues_strip = 194;      // the strip of covers at the end of each
 constexpr float strip_cover = 30, strip_gap = 4, strip_before = 20, strip_after = 30; // where it goes on it fades: at its start, at its end
 constexpr float devices_wide = 300, device_row = 44, device_picture = 28;
+
+// Menus: 6 inside, as a flyout. The line stands between two gaps.
+constexpr float menu_side = 6, menu_row = 32, menu_row_side = 10, menu_sign_gap = 12, menu_line = 4;
+constexpr float menu_least = 220, menu_side_least = 150, menu_keys_gap = 28; // the widths of a menu and of one at its side, at least
+constexpr float menu_arrow = 10, menu_star_step = 17;
+constexpr float menu_away = 8, menu_edge = 8, menu_overlap = 4; // from its button; free to the edge; what one at the side covers of the other
 
 // Shapes
 constexpr float corner = 4;       // buttons and plates

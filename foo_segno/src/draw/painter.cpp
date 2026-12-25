@@ -218,6 +218,14 @@ void painter::picture(ID2D1Bitmap1* bits, const rect& r, float corner, std::opti
     if (part_of) m_dc->PopAxisAlignedClip();
 }
 
+void painter::picture(const std::vector<uint32_t>& square, const rect& r) {
+    const auto side = static_cast<UINT32>(std::lround(std::sqrt(static_cast<double>(square.size()))));
+    ComPtr<ID2D1Bitmap1> bits;
+    if (SUCCEEDED(m_dc->CreateBitmap({side, side}, square.data(), side * 4,
+            D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &bits)))
+        picture(bits.Get(), r, 0);
+}
+
 void painter::cut(const rect& area) {
     m_dc->PushAxisAlignedClip(area, D2D1_ANTIALIAS_MODE_ALIASED);
     m_cuts.push_back(on_panel(area));

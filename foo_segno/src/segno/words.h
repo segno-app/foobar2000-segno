@@ -14,10 +14,6 @@ std::wstring versions(std::string_view versions); // as in the update "versions"
 std::wstring earlier_in(int month); // 1 to 12
 std::wstring month(int month);
 
-// The account's name for the menu: "Ann on Music". Either can be empty.
-std::wstring account(const std::wstring& user, const std::wstring& server);
-std::wstring sign_out(const std::wstring& account);
-
 inline constexpr const wchar_t* sign_out_title = L"Sign out?";
 inline constexpr const wchar_t* sign_out_text = L"Music on this PC stops. You need your password to sign in again.";
 

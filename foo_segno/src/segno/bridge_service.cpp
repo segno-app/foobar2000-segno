@@ -284,7 +284,7 @@ void bridge_service::start(const json& sign_in) {
     const std::string id = sign_in.value("deviceId", "");
     if (id.empty() || !m_bridge.start(sign_in)) return m_host.problem("the kept sign-in cannot be used");
     m_own_id = id;
-    m_account = words::account(wide(sign_in.value("userName", "")), wide(sign_in.value("serverName", "")));
+    m_user = wide(sign_in.value("userName", ""));
     m_refused_there = false;
     ++m_session;
     m_connection = segno::connection::connecting;
@@ -378,10 +378,6 @@ void bridge_service::revoke(const std::string& sign_in) {
 }
 void bridge_service::sign_out() { end_session(false); }
 void bridge_service::try_again() { m_bridge.press({{"press", "tryAgain"}}); }
-void bridge_service::main_menu(int x, int y) {
-    const bool is_in = !m_own_id.empty();
-    m_host.main_menu(x, y, is_in ? words::sign_out(m_account) : std::wstring(), [this] { later([this] { ask_to_sign_out(); }); });
-}
 void bridge_service::ask_to_sign_out() {
     if (m_own_id.empty()) return;
     // Whoever is signed in when the answer comes may be somebody else.

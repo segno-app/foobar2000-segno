@@ -37,7 +37,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-SES-02 | What goes wrong is said on that page, at the field it belongs to. What was typed stays, except the password. | T, V |
 | FB-SES-03 | The text fields are Windows' own, so input methods, password managers and screen readers work with them. | V, H |
 | FB-SES-04 | The token is kept in Windows' protected storage. It is never in foobar2000's settings, so a copied profile holds no sign-in. | T |
-| FB-SES-05 | Sign Out in the menu asks first, and Cancel is the default. | T, V |
+| FB-SES-05 | Sign out in the menu asks first, and Cancel is the default. | T, V |
 
 ## 3. The panel
 
@@ -47,7 +47,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-UI-02 | Pages are quiet: nearly black, with one album colour in its fixed jobs. | V |
 | FB-UI-03 | Now Playing is the exception: the whole panel takes the colours of the playing cover, one flat ground with ink and one accent, and the song's waveform is the seek bar. A song without a waveform has a plain bar. | V |
 | FB-UI-04 | The queue's width changes by dragging its edge. Width and visibility are remembered, and so are the order of the albums and whether Details is folded. | V |
-| FB-UI-05 | A right click opens a Windows menu for the music under the pointer. | V |
+| FB-UI-05 | A right click opens the menu of the music under the pointer, and the button with three lines Segno's own entries and all of foobar2000's menus. These menus are drawn like the panel, with signs, in the colours of what is behind them. Mouse, keyboard and screen reader find in them what they find in Windows' menus, and they can leave the panel. | T, V |
 | FB-UI-06 | Every action can be reached by keyboard, outside text fields foobar2000's own shortcuts keep working, except the few keys that the panel's tooltips and menus name, and a screen reader is told names and states. | V, H |
 | FB-UI-07 | Movement leads the eye and holds nobody up. It can be interrupted, and with Windows' animations off everything changes at once. | V |
 | FB-UI-08 | It works at 100 to 200 % scaling, on several screens with different scaling, and from 900 × 608 logical pixels, which is what the smallest window leaves. From 900 on the queue stands beside the page: the page keeps at least 640, the queue has what is left, from 260 to its usual or chosen width, and nothing is cut off or covered. In a narrower panel, beside other panels, the queue lies over the page. | T, V |

@@ -87,6 +87,7 @@ struct caption_colours {
     bool operator==(const caption_colours&) const = default;
 };
 caption_colours caption_of(const paints&);
+COLORREF line_of(const paints&); // round a menu, which Windows draws too
 
 // The colours on screen, and their way to the next ones. A new change starts from what is shown at that moment.
 class colour_fade {

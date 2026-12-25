@@ -1,3 +1,4 @@
+#include "look/colours.h"
 #include "look/cover_colours.h"
 #include "stand_in.h"
 #include "test.h"
@@ -39,3 +40,7 @@ TEST(cover_of_one_colour, "FB-UI-03: a grey, a black and a white cover, which ha
 }
 
 TEST(cover_no_picture, "Without a picture Now Playing has its standard colours") { CHECK(cover_colours({}) == standard_now_playing); }
+
+TEST(over_the_cover, "FB-UI-05: a menu or a flyout over Now Playing is lighter than its ground, over a light cover too") {
+    CHECK(same(now_playing_paints(of_one(0)).over, 0x222222) && same(now_playing_paints(of_one(0xFFFFFF)).over, 0xFAFAFA));
+}

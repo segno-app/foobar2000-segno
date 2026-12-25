@@ -628,6 +628,18 @@ void stand_in::sign_in(std::wstring address, std::wstring user, std::wstring pas
     });
 }
 
+// The shape of foobar2000's menus: groups, a menu in a menu, a check, and one that is off.
+foobar_menus stand_in::foobar_menus() {
+    done.push_back("menu");
+    const auto does = [this](std::string what) { return [this, what] { done.push_back(what); }; };
+    segno::foobar_menus made{.open = {.words = L"Open…", .run = does("open"), .keys = L"Ctrl+O"}, .preferences = {.words = L"Preferences", .run = does("preferences"), .keys = L"Ctrl+P"}};
+    made.groups = {{.words = L"File", .more = {made.open, {.words = L"Add files…", .run = does("add files")}, {}, made.preferences, {.words = L"Exit", .run = does("exit")}}},
+        {.words = L"Edit", .more = {{.words = L"Undo"}, {.words = L"Selection"}}},
+        {.words = L"Playback", .more = {{.words = L"Order", .more = {{.words = L"Default", .run = does("order"), .checked = true}, {.words = L"Random", .run = does("random")}}}, {.words = L"Stop", .run = does("stop")}}}};
+    made.picture.assign(16 * 16, 0xffd09040);
+    return made;
+}
+
 void stand_in::sign_out() {
     state = connection::signed_out;
     tell(change::connection);

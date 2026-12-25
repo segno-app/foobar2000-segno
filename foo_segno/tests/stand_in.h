@@ -47,6 +47,8 @@ public:
     void sign_in(std::wstring address, std::wstring user, std::wstring password, life, std::function<void(segno::sign_in_fault)>) override;
     void cancel_sign_in() override { done.push_back("cancel"); }
     void sign_out() override;
+    void ask_to_sign_out() override { done.push_back("ask to sign out"); }
+    std::wstring user() const override { return L"Ann"; }
     bool signed_out_there() const override { return refused; }
     void try_again() override { done.push_back("try again"); }
 
@@ -102,8 +104,7 @@ public:
 
     float volume() const override { return m_volume; }
     void set_volume(float v) override { m_volume = v; }
-    void preferences() override { done.push_back("preferences"); }
-    void main_menu(int, int) override { done.push_back("menu"); }
+    segno::foobar_menus foobar_menus() override;
 
 private:
     struct letter {

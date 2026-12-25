@@ -58,13 +58,6 @@ std::wstring versions(std::string_view versions) {
     return {};
 }
 
-std::wstring account(const std::wstring& user, const std::wstring& server) {
-    return user.empty() || server.empty() ? user + server : user + L" on " + server;
-}
-std::wstring sign_out(const std::wstring& account) {
-    return account.empty() ? L"Sign Out of Segno" : L"Sign Out of Segno (" + account + L")";
-}
-
 std::wstring disliked(const std::wstring& album, const std::wstring& dj) {
     return quoted(album, L"will not play on " + (dj.empty() ? std::wstring(L"this DJ") : dj) + L" again");
 }

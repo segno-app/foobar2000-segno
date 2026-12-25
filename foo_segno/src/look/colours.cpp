@@ -152,7 +152,7 @@ paints now_playing_paints(const now_playing_colours& c) {
     p.shade = clear(black, 0.42f);
     p.accent = p.accent_text = p.chosen = c.accent;
     p.round = c.ink;
-    p.over = mixer::over(c.ground, clear(c.ink, 0.1f));
+    p.over = mixer::mix(c.ground, white, mixer::brightness(c.ground) < mixer::brightness(c.ink) ? 0.1f : 0.5f); // always lighter than the ground
     p.field = p.field_here = c.ground; // in a dialog, which is lighter or darker
     p.field_edge = clear(c.ink, 0.12f);
     p.field_line = clear(c.ink, 0.5f);
@@ -165,6 +165,8 @@ paints now_playing_paints(const now_playing_colours& c) {
 caption_colours caption_of(const paints& p) {
     return {mixer::win32(p.ground), mixer::win32(p.ink), mixer::brightness(p.ground) < mixer::brightness(p.ink)};
 }
+
+COLORREF line_of(const paints& p) { return mixer::win32(mixer::over(p.over, p.over_edge)); }
 
 field_colours field_of(const paints& p) {
     const auto on = [](colour ground, colour ink) { return mixer::win32(mixer::over(ground, ink)); };

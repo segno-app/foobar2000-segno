@@ -10,7 +10,7 @@ namespace segno {
 // What a screen reader is told of one thing that can be used, or of one row of a list (FB-UI-06). The parts fill it in, and
 // window/automation.h hands it on to Windows.
 struct spoken {
-    enum class role { none, button, toggle, fold, tab, link, slider, list, row, field }; // field: Windows' own, which speaks for itself
+    enum class role { none, button, toggle, fold, tab, link, slider, list, row, item, submenu, field }; // field: Windows' own, which speaks for itself
     role is = role::none;
     // What it acts on, where that can become another one at the same place: a song, a device, an album. Else empty. A screen reader that
     // still holds the one before must not use this one.
@@ -19,7 +19,7 @@ struct spoken {
     std::wstring keys;          // that do the same
     rect at{};                  // empty: not in sight
     bool on = true;             // off: it cannot be used now
-    std::optional<bool> chosen; // a toggle is on, a fold is open, this tab or row is chosen
+    std::optional<bool> chosen; // a toggle is on, a fold or submenu is open, this tab or row is chosen, an item has its check
     int place = 0, of = 0;      // "3 of 5"; 0: it does not say
     int rows = 0, row = -1;     // of a list; the row that has the keyboard
     std::wstring value;         // of a slider, in words

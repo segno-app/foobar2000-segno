@@ -23,9 +23,10 @@ public:
     virtual void resize(float w, float h) = 0;
     virtual float step(passed t) = 0; // the answer is as in spring.h
     virtual void draw() = 0;          // between BeginDraw and EndDraw
-    virtual caption_colours caption() const = 0;
+    virtual const paints& colours() const = 0; // where they are on their way to, for what stands outside of the panel: its caption and its menus
     virtual void windows_colours_changed() = 0; // high contrast on or off
 
+    caption_colours caption() const { return caption_of(colours()); }
     bool carries() const { return m_carries; } // see carry()
     void pointer(std::optional<point> at); // nothing: the mouse has left
     void press(point at, mouse_press c);
@@ -53,7 +54,7 @@ public:
     };
     spot told_at(point at);
     virtual std::vector<said_words> said(); // also under what lies over it for a while: that does not make them new
-    part* with_keyboard() const { return has_keyboard() ? m_focused : nullptr; }
+    part* with_keyboard() const { return m_keyboard && has_keyboard() ? m_focused : nullptr; }
     void go_to(part& to, int stop, int row);
     void use(part& of, int stop, int row); // with the keyboard, so that it goes along to what opens
 

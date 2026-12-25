@@ -20,9 +20,7 @@ public:
     virtual void problem(const std::string& text) = 0;   // any thread: a line for the console
     virtual float volume() const = 0;                    // as service has them
     virtual void set_volume(float) = 0;
-    virtual void preferences() = 0;
-    // foobar2000's, with an entry of ours above it unless it has no name
-    virtual void main_menu(int x, int y, const std::wstring& ours, std::function<void()> chosen) = 0;
+    virtual foobar_menus menus() = 0;
     // A question that holds up nothing; yes on the UI thread, for OK only. Enter and Esc mean Cancel.
     virtual void ask(const wchar_t* title, const wchar_t* text, std::function<void()> yes) = 0;
 
@@ -71,6 +69,8 @@ public:
     void sign_in(std::wstring address, std::wstring user, std::wstring password, life, std::function<void(sign_in_fault)>) override;
     void cancel_sign_in() override;
     void sign_out() override;
+    void ask_to_sign_out() override;
+    std::wstring user() const override { return m_user; }
     bool signed_out_there() const override { return m_refused_there; }
     void try_again() override;
 
@@ -123,8 +123,7 @@ public:
 
     float volume() const override { return m_host.volume(); }
     void set_volume(float v) override { m_host.set_volume(v); }
-    void preferences() override { m_host.preferences(); }
-    void main_menu(int x, int y) override;
+    segno::foobar_menus foobar_menus() override { return m_host.menus(); }
 
 private:
     using json = nlohmann::json;
@@ -144,7 +143,6 @@ private:
     void forget(); // everything of the account
     void revoke(const std::string& sign_in); // one that nobody wants any more (REQ-SES-03)
     void end_session(bool refused); // refused: by Segno, so there is nothing left to revoke
-    void ask_to_sign_out();
 
     // The answer in read()'s form on the UI thread. read runs on the bridge's thread, so that a long list never stops the window
     // (REQ-SPD-03). Nothing is called when another sign-in has come meanwhile.
@@ -181,7 +179,7 @@ private:
     segno::connection m_connection = segno::connection::signed_out;
     std::string m_own_id; // this computer, for Segno. Empty: nobody is signed in
     uint64_t m_session = 0;
-    std::wstring m_account;       // who that is, for the menu
+    std::wstring m_user;          // who that is, for the menu
     bool m_refused_there = false; // Segno ended the last session
     bool m_signing_out = false;
     struct waiting {

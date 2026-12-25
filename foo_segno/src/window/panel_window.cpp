@@ -36,6 +36,7 @@ panel_window::panel_window(HWND window, panel_options options)
       m_root(m_options.make(m_painter, m_box)), m_automation(window, *m_root, [this](const std::function<void()>& what) { act(what); }),
       m_caption(window), m_least(window, m_options.least), m_tooltip(window), m_last(ticks()), m_clock(window, msg_refresh) {
     read_settings();
+    m_root->keyboard(false); // until the window gets it
 }
 
 void panel_window::read_settings() {
@@ -227,6 +228,11 @@ std::optional<LRESULT> panel_window::handle(UINT msg, WPARAM wp, LPARAM lp) {
         m_root->keyboard(false);
         wake();
         return 0;
+    case WM_ENTERMENULOOP: // a menu has it for a while (window/popup_menu.h)
+    case WM_EXITMENULOOP:
+        m_root->keyboard(msg == WM_EXITMENULOOP && GetFocus() == m_window);
+        wake();
+        return 0;
     default: return {};
     }
 }
@@ -246,7 +252,8 @@ bool panel_window::open_menu(std::optional<LPARAM> screen) {
     if (made.empty()) return false;
     POINT p{std::lround(at->x * scale), std::lround(at->y * scale)};
     ClientToScreen(m_window, &p);
-    show_menu(m_window, {p, {p.x, p.y, p.x, p.y}}, made, m_root->caption().dark);
+    const auto chosen = show_menu(m_window, {p.x, p.y, p.x, p.y}, opens::at, made, m_root->colours(), !screen);
+    if (chosen) chosen();
     wake();
     return true;
 }

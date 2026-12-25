@@ -6,9 +6,9 @@
 #include "ui/artists_page.h"
 #include "ui/facts.h"
 #include "ui/home_page.h"
+#include "ui/menus.h"
 #include "ui/playlist_view.h"
 #include "ui/queues.h"
-#include "window/popup_menu.h"
 
 #include <cmath>
 
@@ -31,7 +31,7 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
       m_playing_colours(now_playing_paints(standard_now_playing)), m_covers(p, s, box),
       m_tools{p, m_covers, s, std::move(box), window, m_memory,
           [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
-          [this](question q) { ask(std::move(q)); }, [this](menu m, const rect& button) { show_menu(std::move(m), button); },
+          [this](question q) { ask(std::move(q)); }, [this](menu m, rect at) { show_menu(std::move(m), at, opens::by_left); },
           [this](const std::string& id) { forget_playlist(id); }, [this](bool dislike) { leave_album(dislike); }, m_leaving, m_alive},
       m_pages(make_page(m_tools, section::home), section::home),
       m_now_playing(m_tools, [this] { show_now_playing(false); }), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
@@ -121,26 +121,25 @@ void frame::windows_colours_changed() {
     m_playing_colours.go(now_playing_paints(m_cover_colours));
 }
 
-// Later, as below. Afterwards nothing of the frame is touched: it can be gone.
-void frame::show_menu(menu m, const rect& button) {
-    m_tools.box->post(m_alive, [this, m = std::move(m), button] {
-        if (!m_tools.window) return;
-        segno::show_menu(m_tools.window, menu_place_of(m_tools.window, button, m_painter.scale()), m, caption().dark);
+// Later, in a message of its own: the menu has a loop that shows it, and the press that opens it is not over yet.
+void frame::show_menu(menu m, const rect& at, opens how) {
+    m_tools.box->post(m_alive, [this, m = std::move(m), at, how, alive = std::weak_ptr(m_alive)] {
+        if (!m_tools.window) return m_bar_tools.hold({});
+        const auto pixels = [&](float x) { return std::lround(x * m_painter.scale()); };
+        RECT r{pixels(at.left), pixels(at.top), pixels(at.right), pixels(at.bottom)};
+        MapWindowPoints(m_tools.window, nullptr, reinterpret_cast<POINT*>(&r), 2);
+        const auto chosen = segno::show_menu(m_tools.window, r, how, m, colours(), with_keyboard() != nullptr);
+        if (!alive.expired()) m_bar_tools.hold({});
+        if (chosen) chosen(); // afterwards nothing of the frame is touched: it can be gone
     });
 }
 
 void frame::open_menu(const rect& button) {
-    // Later, in a message of its own: the menu has a loop that shows it, and this press is not over yet.
-    m_tools.box->post(m_alive, [this, button] {
-        if (!m_tools.window) return m_tools.segno.main_menu(0, 0);
-        const POINT at = menu_place_of(m_tools.window, button, m_painter.scale()).at;
-        m_tools.segno.main_menu(at.x, at.y);
-    });
+    m_bar_tools.hold(tool::menu);
+    show_menu(main_menu(m_tools), button, opens::by_middle);
 }
 
-caption_colours frame::caption() const {
-    return caption_of((m_playing_way.x > 0.5f ? m_playing_colours : m_page_colours).to());
-}
+const paints& frame::colours() const { return (m_playing_way.x > 0.5f ? m_playing_colours : m_page_colours).to(); }
 
 // ---- What is shown ----------------------------------------------------------------------------------------------------
 

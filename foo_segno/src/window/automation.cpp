@@ -20,6 +20,8 @@ struct automation::panel {
     HWND window;
     root* shown; // null once the panel has gone
     std::function<void(const std::function<void()>&)> act;
+    kind is;
+    std::wstring name;
 };
 
 namespace {
@@ -40,7 +42,7 @@ place place_of(const part& of, int stop = -1, int row = -1) { return {of.number(
 // Nothing: the keyboard is elsewhere, in a text field, or on none of the stops.
 std::optional<place> with_keyboard(const automation::panel& p) {
     part* const of = p.shown->with_keyboard();
-    if (!of || GetFocus() != p.window) return {};
+    if (!of) return {};
     const int stop = of->focused();
     const spoken s = of->told(stop);
     if (!s.is_told()) return {};
@@ -83,9 +85,9 @@ public:
     STDMETHODIMP GetPatternProvider(PATTERNID id, IUnknown** out) override {
         *out = nullptr;
         return look([&](part*, const spoken& s) {
-            const bool has = id == UIA_InvokePatternId ? s.is == role::button || s.is == role::link || s.is == role::row
-                : id == UIA_TogglePatternId           ? s.is == role::toggle
-                : id == UIA_ExpandCollapsePatternId   ? s.is == role::fold
+            const bool has = id == UIA_InvokePatternId ? s.is == role::button || s.is == role::link || s.is == role::row || s.is == role::item
+                : id == UIA_TogglePatternId           ? s.is == role::toggle || (s.is == role::item && s.chosen)
+                : id == UIA_ExpandCollapsePatternId   ? s.is == role::fold || s.is == role::submenu
                 : id == UIA_SelectionItemPatternId    ? s.chosen && (s.is == role::tab || s.is == role::row)
                                                       : s.is == role::slider && (id == UIA_RangeValuePatternId || id == UIA_ValuePatternId);
             if (has) AddRef(), *out = static_cast<IRawElementProviderSimple*>(this);
@@ -100,7 +102,7 @@ public:
         return look([&](part* of, const spoken& s) {
             const bool thing = m_place.stop >= 0;
             switch (id) {
-            case UIA_NamePropertyId: words(thing ? s.name : of ? of->name() : L"Segno"); break;
+            case UIA_NamePropertyId: words(thing ? s.name : of ? of->name() : m_panel->name); break;
             case UIA_ControlTypePropertyId: number(kind(s)); break;
             case UIA_AcceleratorKeyPropertyId: words(s.keys); break;
             case UIA_IsEnabledPropertyId: yes(s.on); break;
@@ -179,7 +181,7 @@ public:
     // ---- What can be done with it
     STDMETHODIMP SetFocus() override {
         return act([&](part* of, const spoken&) {
-            ::SetFocus(m_panel->window);
+            if (m_panel->is == automation::kind::panel) ::SetFocus(m_panel->window); // a menu never takes it from its owner
             if (of && m_place.stop >= 0) m_panel->shown->go_to(*of, m_place.stop, m_place.row);
             return S_OK;
         });
@@ -281,7 +283,9 @@ private:
         case role::slider: return UIA_SliderControlTypeId;
         case role::list: return UIA_ListControlTypeId;
         case role::row: return UIA_ListItemControlTypeId;
-        default: return is_panel() ? UIA_PaneControlTypeId : UIA_GroupControlTypeId;
+        case role::item:
+        case role::submenu: return UIA_MenuItemControlTypeId;
+        default: return !is_panel() ? UIA_GroupControlTypeId : m_panel->is == automation::kind::menu ? UIA_MenuControlTypeId : UIA_PaneControlTypeId;
         }
     }
     // What is in it, by numbers: the panel's parts, a part's stops, a list's rows. Which one this is in what it is in.
@@ -323,9 +327,11 @@ struct variant : VARIANT {
 
 } // namespace
 
-automation::automation(HWND window, root& shown, std::function<void(const std::function<void()>&)> act) : m_panel(std::make_shared<panel>(window, &shown, std::move(act))) {}
+automation::automation(HWND window, root& shown, std::function<void(const std::function<void()>&)> act, kind is, std::wstring name)
+    : m_panel(std::make_shared<panel>(window, &shown, std::move(act), is, std::move(name))) {}
 
 automation::~automation() {
+    if (m_panel->is == kind::menu && UiaClientsAreListening()) UiaRaiseAutomationEvent(element_at(m_panel, {}).Get(), UIA_MenuClosedEventId);
     m_panel->shown = nullptr;
     UiaReturnRawElementProvider(m_panel->window, 0, 0, nullptr); // it forgets this window
 }
@@ -333,6 +339,10 @@ automation::~automation() {
 std::optional<LRESULT> automation::asked(WPARAM wp, LPARAM lp) const {
     if (static_cast<long>(lp) != UiaRootObjectId) return {};
     return UiaReturnRawElementProvider(m_panel->window, wp, lp, element_at(m_panel, {}).Get());
+}
+
+void automation::opened() {
+    if (UiaClientsAreListening()) UiaRaiseAutomationEvent(element_at(m_panel, {}).Get(), UIA_MenuOpenedEventId);
 }
 
 void automation::follow(bool key) {
@@ -364,7 +374,7 @@ void automation::follow(bool key) {
     if (says.name != was.name) changed(UIA_NamePropertyId, variant(was.name), variant(says.name));
     if (says.chosen != was.chosen && says.chosen && was.chosen) {
         if (says.is == role::toggle) changed(UIA_ToggleToggleStatePropertyId, variant(toggled(was)), variant(toggled(says)));
-        else if (says.is == role::fold) changed(UIA_ExpandCollapseExpandCollapseStatePropertyId, variant(folded(was)), variant(folded(says)));
+        else if (says.is == role::fold || says.is == role::submenu) changed(UIA_ExpandCollapseExpandCollapseStatePropertyId, variant(folded(was)), variant(folded(says)));
         else changed(UIA_SelectionItemIsSelectedPropertyId, variant(*was.chosen), variant(*says.chosen));
     }
     if (says.value != was.value && std::exchange(m_key, false)) changed(UIA_ValueValuePropertyId, variant(was.value), variant(says.value));

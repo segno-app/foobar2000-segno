@@ -16,6 +16,7 @@
 #include "ui/search_page.h"
 #include "ui/sign_in_page.h"
 #include "ui/top_bar.h"
+#include "window/popup_menu.h"
 
 #include <functional>
 #include <vector>
@@ -45,7 +46,7 @@ public:
     float step(passed t) override;
     void draw() override;
     // Changes at once and not with every frame of a movement: Windows takes up to 60 ms for a change in a large window.
-    caption_colours caption() const override;
+    const paints& colours() const override;
     void windows_colours_changed() override;
 
     bool key(const key_press& k) override; // also Esc and the keys that scroll
@@ -79,7 +80,7 @@ private:
     void open_djs(const rect& button);
     void save();                // the queue as a playlist
     void ask(question q);
-    void show_menu(menu m, const rect& button);
+    void show_menu(menu m, const rect& at, opens how);
     void forget_playlist(const std::string& id);
     void leave_album(bool dislike);
     void left_album(bool begins);

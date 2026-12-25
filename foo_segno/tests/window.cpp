@@ -26,7 +26,7 @@ struct lone_part : root {
         m_painter.ground(list.area());
         list.draw(m_painter, c);
     }
-    caption_colours caption() const override { return caption_of(c); }
+    const paints& colours() const override { return c; }
     void windows_colours_changed() override { c = page_paints(standard_album); }
     std::vector<part*> parts() override { return {&list}; }
 };

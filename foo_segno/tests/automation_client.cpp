@@ -374,4 +374,60 @@ TEST(client_hears_anew, "FB-UI-06: a row with the keyboard that becomes another 
     CHECK(once > 0 && heard() == once);
     notice();
     CHECK(heard() > once);
+}TEST(client_menu, "FB-UI-05, FB-UI-06: UI Automation finds an open menu with names, keys, checks and the menus at its side, gives it the focus, and chooses") {
+    heard_window h;
+    SetFocus(h.w.window);
+    const DWORD thread = GetWindowThreadProcessId(h.w.window, nullptr);
+    h.ask([&] {
+        const auto open = [&](const wchar_t* called) { // the menu's own window
+            struct wanted {
+                std::wstring_view called;
+                HWND found;
+            } w{called, nullptr};
+            for (int i = 0; i < 400 && !w.found; ++i, Sleep(5))
+                EnumThreadWindows(thread, [](HWND one, LPARAM lp) {
+                    auto& to = *reinterpret_cast<wanted*>(lp);
+                    wchar_t kind[40]{}, name[40]{};
+                    GetClassNameW(one, kind, 40), InternalGetWindowText(one, name, 40);
+                    if (std::wstring_view(kind) == L"foo_segno_menu" && name == to.called && IsWindowVisible(one)) to.found = one;
+                    return TRUE;
+                }, reinterpret_cast<LPARAM>(&w));
+            ComPtr<IUIAutomationElement> e;
+            CHECK(w.found && SUCCEEDED(h.automation->ElementFromHandle(w.found, &e)) && e && h.kind(e.Get()) == UIA_MenuControlTypeId && h.name(e.Get()) == called);
+            return e;
+        };
+        const auto entries = [&](const ComPtr<IUIAutomationElement>& in) {
+            std::wstring words;
+            for (const auto& e : h.all(in.Get())) CHECK(h.kind(e.Get()) == UIA_MenuItemControlTypeId), words += h.name(e.Get()) + L"; ";
+            return words;
+        };
+        CHECK(SUCCEEDED(h.pattern<IUIAutomationInvokePattern>(h.find(L"Menu").Get(), UIA_InvokePatternId)->Invoke()));
+        const auto menu = open(L"Menu");
+        CHECK(entries(menu) == L"Open file…; Preferences…; Sign out, Ann; foobar2000; ");
+        const auto rows = h.all(menu.Get());
+        BSTR keys = nullptr;
+        CHECK(SUCCEEDED(rows[0]->get_CurrentAcceleratorKey(&keys)) && std::wstring_view(keys ? keys : L"") == L"Ctrl+O");
+        SysFreeString(keys);
+        BOOL has = FALSE;
+        CHECK(SUCCEEDED(rows[1]->SetFocus()) && SUCCEEDED(rows[1]->get_CurrentHasKeyboardFocus(&has)) && has);
+
+        const auto more = h.pattern<IUIAutomationExpandCollapsePattern>(rows[3].Get(), UIA_ExpandCollapsePatternId);
+        ExpandCollapseState state = ExpandCollapseState_Expanded;
+        CHECK(SUCCEEDED(more->get_CurrentExpandCollapseState(&state)) && state == ExpandCollapseState_Collapsed && SUCCEEDED(more->Expand()));
+        CHECK(SUCCEEDED(more->get_CurrentExpandCollapseState(&state)) && state == ExpandCollapseState_Expanded);
+        const auto groups = open(L"foobar2000");
+        CHECK(entries(groups) == L"File; Edit; Playback; ");
+        CHECK(SUCCEEDED(h.pattern<IUIAutomationExpandCollapsePattern>(h.all(groups.Get())[2].Get(), UIA_ExpandCollapsePatternId)->Expand()));
+        CHECK(SUCCEEDED(h.pattern<IUIAutomationExpandCollapsePattern>(h.all(open(L"Playback").Get())[0].Get(), UIA_ExpandCollapsePatternId)->Expand()));
+        const auto orders = h.all(open(L"Order").Get());
+        ToggleState on = ToggleState_Off;
+        CHECK(SUCCEEDED(h.pattern<IUIAutomationTogglePattern>(orders[0].Get(), UIA_TogglePatternId)->get_CurrentToggleState(&on)) && on == ToggleState_On);
+        CHECK(SUCCEEDED(h.pattern<IUIAutomationInvokePattern>(rows[2].Get(), UIA_InvokePatternId)->Invoke()));
+        for (int i = 0; i < 400 && !h.w.segno.count("ask to sign out"); ++i) Sleep(5);
+        BSTR name = nullptr;
+        CHECK(rows[0]->get_CurrentName(&name) == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE));
+        SysFreeString(name);
+    });
+    CHECK(h.w.segno.count("ask to sign out") == 1);
+    h.hears(L"focus Preferences…");
 }

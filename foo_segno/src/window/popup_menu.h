@@ -1,27 +1,31 @@
 #pragma once
 
-#include "draw/d2d.h"
+#include "look/colours.h"
 #include "ui/menu.h"
 
-#include <windows.h>
+#include <optional>
+#include <vector>
 
 namespace segno {
 
-// Where a menu opens, on the screen: its upper left corner, and what it leaves free when there is only room above.
-struct menu_place {
-    POINT at;
-    RECT free;
-};
-// Below a button of the panel, as far away from it as a flyout.
-menu_place menu_place_of(HWND panel, const rect& button, float scale);
+// Where a menu opens: at a place, such as the pointer, or clear of a button, level with its left edge or in its middle.
+enum class opens { at, by_left, by_middle };
 
-// Shows a menu of Windows' own at a place on the screen, dark or light as the page is, and does what is chosen. It returns once the menu
-// has gone; messages come in meanwhile, so whoever calls it must bear that its window goes.
+// Shows a menu as the pages look, for the music and for foobar2000's commands (FB-UI-05). Windows' own menus have neither our colours nor
+// signs, so it is drawn, in windows of its own that can leave the panel; what Windows' menus do for mouse, keyboard and screen readers
+// is done here too. The owner keeps the keyboard focus and is told of the menu as Windows tells it, by WM_ENTERMENULOOP and
+// WM_EXITMENULOOP. by_keys: the first entry has the keyboard at once.
+//
+// It returns once the menu has gone, with what was chosen, which the caller has to do, or with nothing. Messages come in meanwhile, so the
+// owner can have gone too; then nothing was chosen.
 //
 // UI thread only.
-void show_menu(HWND owner, const menu_place& place, const menu& m, bool dark);
+std::function<void()> show_menu(HWND owner, const RECT& at, opens how, const menu& m, const paints& colours, bool by_keys);
 
-// The menu as Windows has it, with the entries that can be chosen, by their number from 1 on. Whoever makes it destroys it.
-HMENU make_menu(const menu& m, std::vector<const menu_item*>& choices);
+// ---- Where the windows stand, in pixels of the screen. rooms: where it should fit, the best one first. px: one logical pixel.
+using rooms = std::vector<RECT>;
+RECT place_menu(SIZE of, const RECT& at, opens how, const rooms& in, float px);
+// Beside its entry, on the side where there is room, first where the one before went. left: that is so, and afterwards where it went.
+RECT place_beside(SIZE of, const RECT& entry, const RECT& before, bool& left, const rooms& in, float px);
 
 } // namespace segno

@@ -1,4 +1,4 @@
-#include "bench.h"
+#include "frame_window.h"
 #include "ui/album_view.h"
 #include "ui/artist_view.h"
 #include "ui/playlist_view.h"
@@ -339,4 +339,20 @@ TEST(told_ids, "FB-UI-06: what can become another one at its place says which on
         return now;
     };
     CHECK(open() != open());
+}
+TEST(menu_has_keyboard, "FB-UI-05, FB-UI-06: while a menu is open nothing in the panel has the keyboard, and afterwards the same as before") {
+    frame_window w;
+    SetFocus(w.window);
+    w.f->open(section::albums), w.settle();
+    for (int i = 0; i < 40 && !(w.f->with_keyboard() && w.f->with_keyboard()->menu_at({}).size()); ++i) w.key(VK_TAB);
+    part* const before = w.f->with_keyboard();
+    CHECK(before);
+    bool nobody = false;
+    PostMessageW(w.window, WM_CONTEXTMENU, 0, -1);
+    PostMessageW(w.window, WM_NULL, 0, 0);
+    PostMessageW(w.window, WM_KEYDOWN, VK_DOWN, 0);
+    w.f->tools().box->post(before->alive(), [&] { nobody = !w.f->with_keyboard(); });
+    PostMessageW(w.window, WM_KEYDOWN, VK_RETURN, 0); // the second entry: opened with the keyboard, it begins at the first
+    w.settle();
+    CHECK(nobody && w.f->with_keyboard() == before && w.segno.count("menu") == 0 && !w.segno.done.empty());
 }

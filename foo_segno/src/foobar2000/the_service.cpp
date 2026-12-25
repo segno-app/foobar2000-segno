@@ -35,11 +35,7 @@ public:
         playback_control::get()->set_volume(static_cast<float>(std::clamp(db, silence, 0.0)));
     }
 
-    void preferences() override { standard_commands::main_preferences(); }
-    void main_menu(int x, int y, const std::wstring& ours, std::function<void()> chosen) override {
-        // On a later turn: a command can close the window that asked for the menu.
-        fb2k::inMainThread([=] { show_menu(x, y, ours, chosen); });
-    }
+    segno::foobar_menus menus() override;
     void ask(const wchar_t* title, const wchar_t* text, std::function<void()> yes) override {
         const std::string name = segno::utf8(title), words = segno::utf8(text);
         popup_message_v3::query_t question;
@@ -54,45 +50,66 @@ public:
         });
         popup_message_v3::get()->show_query(question);
     }
-
-private:
-    static void show_menu(int x, int y, const std::wstring& ours, const std::function<void()>& ours_chosen) {
-        struct part {
-            const wchar_t* name;
-            const GUID& root;
-            mainmenu_manager::ptr commands;
-        };
-        part parts[] = {{L"&File", mainmenu_groups::file, {}},         {L"&Edit", mainmenu_groups::edit, {}},
-                        {L"&View", mainmenu_groups::view, {}},         {L"&Playback", mainmenu_groups::playback, {}},
-                        {L"&Library", mainmenu_groups::library, {}}, {L"&Help", mainmenu_groups::help, {}}};
-        constexpr UINT ids = 4096; // for each part
-        constexpr UINT id_of_ours = static_cast<UINT>(std::size(parts)) * ids + 1;
-        const HMENU menu = CreatePopupMenu();
-        if (!ours.empty()) {
-            std::wstring text; // a name's "&" is no shortcut
-            for (const wchar_t c : ours) text.append(c == L'&' ? 2 : 1, c);
-            AppendMenuW(menu, MF_STRING, id_of_ours, text.c_str());
-            AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        }
-        UINT first = 1;
-        for (auto& p : parts) {
-            const HMENU popup = CreatePopupMenu();
-            p.commands = mainmenu_manager::get();
-            p.commands->instantiate(p.root);
-            p.commands->generate_menu_win32(popup, first, ids, mainmenu_manager::flag_show_shortcuts);
-            AppendMenuW(menu, MF_POPUP | MF_STRING, reinterpret_cast<UINT_PTR>(popup), p.name);
-            first += ids;
-        }
-        const HWND owner = core_api::get_main_window();
-        SetForegroundWindow(owner); // or a click elsewhere does not close it
-        constexpr UINT how = TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON;
-        const auto chosen = static_cast<UINT>(TrackPopupMenu(menu, how, x, y, 0, owner, nullptr));
-        DestroyMenu(menu);
-        if (chosen == id_of_ours) ours_chosen();
-        else if (chosen) parts[(chosen - 1) / ids].commands->execute_command((chosen - 1) % ids);
-    }
 };
 
+// ---- foobar2000's menus. It makes them whole, with the entries, checks and keys of all components, and each entry can run itself.
+
+segno::menu_item item_of(const menu_tree_item::ptr& from) {
+    if (from->isSeparator()) return {};
+    segno::menu_item made;
+    made.words = segno::wide(from->name());
+    if (const size_t tab = made.words.find(L'\t'); tab != made.words.npos) made.keys = made.words.substr(tab + 1), made.words.resize(tab);
+    if (made.words.empty()) made.words = L" "; // without words it would be a line
+    made.checked = (from->flags() & (menu_flags::checked | menu_flags::radiochecked)) != 0;
+    if (from->flags() & menu_flags::disabled) return made;
+    if (from->isSubmenu())
+        for (size_t i = 0; i < from->childCount(); ++i) made.more.push_back(item_of(from->childAt(i)));
+    else made.run = [from] { fb2k::inMainThread([from] { from->execute(nullptr); }); }; // on a later turn: a command can close the panel
+    return made;
+}
+
+// foobar2000's sign for a menu, in the size that it has there.
+std::vector<uint32_t> own_sign() {
+    const int side = MulDiv(16, static_cast<int>(GetDpiForSystem()), 96);
+    const HICON icon = ui_control::get()->load_main_icon(side, side);
+    if (!icon) return {};
+    BITMAPINFO i{.bmiHeader = {.biSize = sizeof(BITMAPINFOHEADER), .biWidth = side, .biHeight = -side, .biPlanes = 1, .biBitCount = 32}};
+    void* bits = nullptr;
+    std::vector<uint32_t> made;
+    const HDC dc = CreateCompatibleDC(nullptr);
+    if (const HBITMAP picture = CreateDIBSection(dc, &i, DIB_RGB_COLORS, &bits, nullptr, 0)) {
+        const HGDIOBJ before = SelectObject(dc, picture);
+        if (DrawIconEx(dc, 0, 0, icon, side, side, 0, nullptr, DI_NORMAL)) {
+            GdiFlush();
+            made.assign(static_cast<const uint32_t*>(bits), static_cast<const uint32_t*>(bits) + side * side);
+        }
+        SelectObject(dc, before);
+        DeleteObject(picture);
+    }
+    DeleteDC(dc);
+    DestroyIcon(icon);
+    return made;
+}
+
+segno::foobar_menus foobar::menus() {
+    static const std::pair<const wchar_t*, const GUID&> parts[] = {{L"File", mainmenu_groups::file}, {L"Edit", mainmenu_groups::edit}, {L"View", mainmenu_groups::view},
+        {L"Playback", mainmenu_groups::playback}, {L"Library", mainmenu_groups::library}, {L"Help", mainmenu_groups::help}};
+    segno::foobar_menus all;
+    for (const auto& [words, group] : parts) {
+        const auto made = mainmenu_manager_v2::get();
+        made->instantiate(group);
+        const auto tree = made->generate_menu(mainmenu_manager::flag_show_shortcuts);
+        segno::menu_item& part = all.groups.emplace_back(segno::menu_item{.words = words});
+        for (size_t i = 0; i < tree->childCount(); ++i) {
+            const auto one = tree->childAt(i);
+            part.more.push_back(item_of(one));
+            if (one->commandGuid() == standard_commands::guid_main_open) all.open = part.more.back();
+            if (one->commandGuid() == standard_commands::guid_main_preferences) all.preferences = part.more.back();
+        }
+    }
+    all.picture = own_sign();
+    return all;
+}
 std::filesystem::path native(const char* path) {
     pfc::string8 out;
     filesystem::g_get_native_path(path, out);

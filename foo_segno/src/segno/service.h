@@ -1,6 +1,7 @@
 #pragma once
 
 #include "segno/model.h"
+#include "ui/menu.h"
 
 #include <algorithm>
 #include <functional>
@@ -9,6 +10,13 @@
 #include <variant>
 
 namespace segno {
+
+// foobar2000's own menus as they are now, with the entries of all components. Those that are not there have no `run`.
+struct foobar_menus {
+    menu_item open, preferences; // Open and Preferences, with their keys
+    menu groups;                 // File, Edit, View and so on, whole
+    std::vector<uint32_t> picture; // foobar2000's sign, as in menu_item
+};
 
 enum class change {
     connection,
@@ -63,7 +71,9 @@ public:
     // ---- Sign-in
     virtual void sign_in(std::wstring address, std::wstring user, std::wstring password, life, std::function<void(sign_in_fault)>) = 0;
     virtual void cancel_sign_in() = 0; // the function of sign_in() is not called any more
-    virtual void sign_out() = 0; // at once: main_menu() asks the user first
+    virtual void sign_out() = 0; // at once
+    virtual void ask_to_sign_out() = 0; // the user first
+    virtual std::wstring user() const = 0; // who is signed in
     virtual bool signed_out_there() const = 0; // Segno refused the sign-in, the user did not sign out
     virtual void try_again() = 0;
 
@@ -153,8 +163,7 @@ public:
     // ---- foobar2000
     virtual float volume() const = 0; // 0 to 1, as its own slider shows it
     virtual void set_volume(float) = 0;
-    virtual void preferences() = 0;
-    virtual void main_menu(int x, int y) = 0; // at a place on the screen: Sign Out while somebody is signed in, and foobar2000's whole menu
+    virtual segno::foobar_menus foobar_menus() = 0;
 };
 
 } // namespace segno

@@ -106,13 +106,7 @@ struct fake_host : host {
     }
     float volume() const override { return 1; }
     void set_volume(float) override {}
-    void preferences() override {}
-    std::wstring entry;
-    std::function<void()> chosen;
-    void main_menu(int, int, const std::wstring& ours, std::function<void()> f) override {
-        entry = ours;
-        chosen = std::move(f);
-    }
+    foobar_menus menus() override { return {}; }
     std::wstring question;
     std::function<void()> yes;
     void ask(const wchar_t* title, const wchar_t*, std::function<void()> f) override {
@@ -344,25 +338,19 @@ TEST(signing_out_stops_the_sound, "a sign-out stops the song, and a start from b
     CHECK(s.player.starts == 1 && !s.segno->songs().allowed(2));
 }
 
-TEST(the_menu_signs_out, "the menu has Sign Out with the account's name while there is one (REQ-SES-03)") {
+TEST(sign_out_asks, "Sign out asks first, and the menu knows whom it is for (REQ-SES-03)") {
     stage s;
-    s.segno->main_menu(0, 0);
-    CHECK(s.out.entry == L"Sign Out of Segno (Ann on Music)");
-    s.out.chosen();
-    s.out.turn();
+    CHECK(s.segno->user() == L"Ann");
+    s.segno->ask_to_sign_out();
     CHECK(s.out.question == words::sign_out_title && s.segno->connection() == connection::connecting && s.bridge.requests.empty());
     s.out.yes();
     s.out.turn();
     CHECK(s.segno->connection() == connection::signed_out && s.bridge.last().what["ask"] == "signOut");
-    s.segno->main_menu(0, 0);
-    CHECK(s.out.entry.empty());
 }
 
 TEST(a_late_yes_signs_nobody_else_out, "a Yes to Sign Out is for the sign-in that was asked about (REQ-SES-03)") {
     stage s;
-    s.segno->main_menu(0, 0);
-    s.out.chosen();
-    s.out.turn();
+    s.segno->ask_to_sign_out();
     s.update({{"type", "connection"}, {"state", "signedOut"}}); // Segno was faster
     s.answer(segno_ok, {{"revoked", false}});
     s.out.yes();
