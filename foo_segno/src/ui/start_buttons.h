@@ -5,7 +5,7 @@
 
 namespace segno {
 
-// Play with the other ways to play beside it, Shuffle, and on some pages "…": the same on the pages of albums and playlists (design
+// Play with the other ways to play beside it, Shuffle, and on some pages "…": the same on the pages of albums, artists and playlists (design
 // guide §8). UI thread only; a member of its page.
 class start_buttons : public buttons {
 public:

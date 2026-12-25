@@ -4,6 +4,7 @@
 #include "look/measures.h"
 #include "ui/albums_page.h"
 #include "ui/artists_page.h"
+#include "ui/facts.h"
 #include "ui/home_page.h"
 #include "ui/playlist_view.h"
 #include "ui/queues.h"
@@ -31,7 +32,7 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
       m_tools{p, m_covers, s, std::move(box), window, m_memory,
           [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
           [this](question q) { ask(std::move(q)); }, [this](menu m, point at) { show_menu(std::move(m), at); },
-          [this](const std::string& id) { forget_playlist(id); }, m_alive},
+          [this](const std::string& id) { forget_playlist(id); }, [this](bool dislike) { leave_album(dislike); }, m_leaving, m_alive},
       m_pages(make_page(m_tools, section::home), section::home),
       m_now_playing(m_tools, [this] { show_now_playing(false); }), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
           [this](int stop) { set_focus(&m_sign_in, stop); }),
@@ -56,6 +57,7 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
 void frame::changed(change c) {
     if (c == change::connection) {
         m_covers.try_again();
+        take_cover();
         if (const bool in = m_tools.segno.connection() != connection::signed_out; in != m_signed_in) {
             close_flyout();
             close_dialog();
@@ -107,6 +109,7 @@ void frame::take_cover() {
     m_cover = now->cover;
     m_tools.segno.cover(m_cover, cover_colours_side, m_alive, m_tools.answers<std::vector<uint32_t>>(m_alive, [this, of = m_cover](answer<std::vector<uint32_t>> a) {
         if (of != m_cover) return;
+        if (!a.value && !a.gone) m_cover = {}; // no answer: asked again with the connection or the next change
         m_cover_colours = a.value ? cover_colours(*a.value) : standard_now_playing;
         m_playing_colours.go(now_playing_paints(m_cover_colours));
     }));
@@ -237,11 +240,28 @@ void frame::forget_playlist(const std::string& id) {
     take_up(); // while what had the keyboard is still there
 }
 
+// Dislike or Skip Album, which wait for each other wherever they stand (REQ-QUE-07).
+void frame::leave_album(bool dislike) {
+    auto& s = m_tools.segno;
+    const auto& l = s.live();
+    if (m_leaving || !l.dj || !l.now || (dislike && l.now->album_id.empty())) return;
+    left_album(true);
+    const auto went_on = m_tools.arrives<outcome>(m_alive, [this](outcome) { left_album(false); });
+    if (dislike) s.dislike_album(l.now->album_id, m_alive, went_on);
+    else s.skip_album(m_alive, went_on);
+}
+
+void frame::left_album(bool begins) {
+    m_leaving = begins;
+    m_player_bar.changed(change::live);
+    m_now_playing.changed(change::live);
+}
+
 // ---- Search -----------------------------------------------------------------------------------------------------------
 
 void frame::searched() {
     const std::wstring words = m_search.text();
-    const bool none = words.find_first_not_of(L" \t") == std::wstring::npos;
+    const bool none = without_ends(words).empty();
     m_typing = true;
     if (results() && !none) results()->ask(words);
     else if (results() && m_pages.can_go(-1)) turn(-1);
@@ -422,10 +442,12 @@ bool frame::key(const key_press& k) {
 bool frame::command(const key_press& k) {
     const bool alt = k.alt && !k.ctrl && !k.shift, ctrl_alt = k.ctrl && k.alt && !k.shift, ctrl = k.ctrl && !k.alt && !k.shift;
     if (m_dialog.seen()) return false;
+    // Held, these would go through album after album and queue after queue.
+    if (k.again && ((ctrl_alt && k.code == VK_RIGHT) || (ctrl && (k.code == VK_BACK || k.code == 'S')))) return true;
     if (alt && k.code == VK_LEFT) go(-1);
     else if (alt && k.code == VK_RIGHT) go(1);
     else if (ctrl_alt && k.code == 'Q') toggle_queue();
-    else if (ctrl_alt && k.code == VK_RIGHT) m_playing ? m_now_playing.skip_album() : m_player_bar.skip_album();
+    else if (ctrl_alt && k.code == VK_RIGHT) leave_album(false);
     else if (ctrl && k.code == VK_BACK && !m_tools.segno.live().entries.empty()) m_tools.segno.new_queue();
     else if (ctrl && k.code == 'S') save();
     else if (ctrl && k.code == 'F' && m_signed_in) {

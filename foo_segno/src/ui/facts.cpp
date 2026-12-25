@@ -64,6 +64,11 @@ std::wstring album_line(const album& a) {
         a.duration ? long_length(a.duration) : L""});
 }
 
+std::wstring without_ends(const std::wstring& typed) {
+    const auto from = typed.find_first_not_of(L" \t"), to = typed.find_last_not_of(L" \t");
+    return from == std::wstring::npos ? L"" : typed.substr(from, to - from + 1);
+}
+
 std::wstring joined(std::initializer_list<std::wstring> facts) {
     std::wstring all;
     for (const auto& f : facts) {

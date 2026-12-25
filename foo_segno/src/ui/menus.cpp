@@ -29,6 +29,19 @@ void add_queue(menu& m, service& s, const service::music& of, const std::wstring
     m.push_back({append, [&s, of] { s.append(of); }});
 }
 
+std::function<void()> play_artist(const page_tools& t, const artist& a, service::artist_order o, bool mixed = false) {
+    return [&s = t.segno, id = a.id, o, mixed] { s.play_artist(id, o, mixed); };
+}
+void add_best(menu& m, const page_tools& t, const artist& a) {
+    if (a.album_count < 2) return;
+    m.push_back({L"Play newest", play_artist(t, a, service::artist_order::newest)});
+    m.push_back({L"Play best rated", play_artist(t, a, service::artist_order::best)});
+}
+void add_artist_to_queue(menu& m, const page_tools& t, const artist& a) {
+    m.push_back({L"Play next", [&s = t.segno, id = a.id] { s.play_artist_next(id); }});
+    m.push_back({L"Add to queue", [&s = t.segno, id = a.id] { s.append_artist(id); }});
+}
+
 menu_item rating(service& s, const std::string& id, int now) {
     menu_item all{.words = L"Rating"};
     for (int i = 5; i >= 0; --i)
@@ -76,17 +89,17 @@ menu playing_menu(const page_tools& t) {
 }
 
 menu artist_menu(const page_tools& t, const artist& a) {
-    using order = service::artist_order;
-    auto& s = t.segno;
-    const auto play = [&s, id = a.id](order o, bool mixed) { return [&s, id, o, mixed] { s.play_artist(id, o, mixed); }; };
-    menu m{{L"Play", play(order::discography, false)}};
-    if (a.album_count > 1) {
-        m.push_back({L"Play newest", play(order::newest, false)});
-        m.push_back({L"Play best rated", play(order::best, false)});
-    }
-    m.push_back({L"Shuffle", play(order::discography, true)});
-    m.push_back({L"Play next", [&s, id = a.id] { s.play_artist_next(id); }});
-    m.push_back({L"Add to queue", [&s, id = a.id] { s.append_artist(id); }});
+    menu m{{L"Play", play_artist(t, a, service::artist_order::discography)}};
+    add_best(m, t, a);
+    m.push_back({L"Shuffle", play_artist(t, a, service::artist_order::discography, true)});
+    add_artist_to_queue(m, t, a);
+    return m;
+}
+
+menu artist_ways(const page_tools& t, const artist& a) {
+    menu m;
+    add_best(m, t, a);
+    add_artist_to_queue(m, t, a);
     return m;
 }
 
@@ -150,11 +163,13 @@ menu queue_menu(const page_tools& t, const song_list& list, size_t line) {
     const auto edit = t.arrives<outcome>(t.alive, [](outcome) {}); // a line for the user comes by itself
     menu m;
     if (of.is_song()) m.push_back({L"Play", [&s, row = service::queue_row{of.index, of.song_id}] { s.jump_to(row); }});
-    // Right after the playing song, which stays where it is.
-    auto next = rows;
-    const int now = s.live().current;
-    std::erase_if(next, [&](const auto& r) { return static_cast<int>(r.index) == now; });
-    m.push_back({L"Play next", [&s, next, to = index_in_gap(next, static_cast<size_t>(now + 1)), edit, life = t.alive] { if (!next.empty()) s.move_rows(next, to, life, edit); }});
+    // Right after the song that plays by then, which stays where it is.
+    m.push_back({L"Play next", [&s, rows, edit, life = t.alive] {
+        auto next = rows;
+        const int now = s.live().current;
+        std::erase_if(next, [&](const auto& r) { return static_cast<int>(r.index) == now; });
+        if (!next.empty()) s.move_rows(next, index_in_gap(next, static_cast<size_t>(now + 1)), life, edit);
+    }});
     if (!of.is_song()) {
         service::song_ids from_here;
         for (size_t i = line; i < list.lines().size(); ++i)

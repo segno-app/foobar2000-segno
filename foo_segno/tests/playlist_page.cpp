@@ -2,6 +2,7 @@
 #include "choose.h"
 #include "sheet.h"
 #include "ui/album_view.h"
+#include "ui/artist_view.h"
 #include "ui/menus.h"
 #include "ui/playlist_view.h"
 
@@ -23,6 +24,9 @@ struct with_menus {
     template <class K>
     void make(const K& known) {
         page = std::make_unique<P>(tools, known);
+        shown();
+    }
+    void shown() {
         page->place({0, 0, 1400, 800});
         settle();
         b.segno.done.clear();
@@ -181,4 +185,28 @@ TEST(stack_drop, "REQ-BRW-12: pages that are taken out leave the one before in f
     s.go(1);
     CHECK(s.drop([&](const page& p) { return &p == third; }).size() == 1 && &s.top() == second && !s.can_go(1));
     CHECK(s.drop([](const page&) { return true; }).empty() && &s.top() == second);
+}
+
+TEST(artist_starts, "Design guide §8: Play on an artist's page pauses while a song of theirs plays; beside it are the other ways and Shuffle") {
+    with_menus<artist_view> a;
+    const auto artists = [&](const std::string& id) { return std::ranges::count_if(a.b.segno.all, [&](const album& one) { return artist_of(one.by) == id; }); };
+    const auto& all = a.b.segno.all;
+    const auto other = std::ranges::find_if(all, [&](const album& one) { return artist_of(one.by) != a.b.segno.now.now->artist_id && artists(artist_of(one.by)) > 1; });
+    const std::string id = artist_of(other->by);
+    a.page = std::make_unique<artist_view>(a.tools, id, other->artist_name);
+    a.page->place({0, 0, 1400, 800});
+    a.press(0);
+    CHECK(a.b.segno.count("play artist") == 0); // the albums have not come
+    a.shown();
+    CHECK(a.page->first_stop() == 0 && a.page->stops() == 4); // Play, its menu, Shuffle, the albums
+    a.press(0);
+    CHECK(a.b.segno.count("play artist " + id + " 0") == 1);
+    a.press(1);
+    CHECK(words_of(a.opened) == L"Play newest, Play best rated, Play next, Add to queue" && a.where.y > 100);
+    a.press(2);
+    CHECK(a.b.segno.done.back() == "play artist " + id + " 0 mixed");
+    a.b.segno.start(static_cast<size_t>(other - all.begin()), 0, 0, true);
+    a.page->changed(change::live);
+    a.press(0);
+    CHECK(a.b.segno.now.state == live::state::paused && a.b.segno.count("play artist") == 2);
 }

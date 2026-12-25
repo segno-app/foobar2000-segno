@@ -46,7 +46,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-UI-01 | The component draws its pages itself with Direct2D and DirectWrite, in one Columns UI panel. foobar2000 and Columns UI have no controls for covers, pages and movement in the look of the Segno apps. | V |
 | FB-UI-02 | Pages are quiet: nearly black, with one album colour in its fixed jobs. | V |
 | FB-UI-03 | Now Playing is the exception: the whole panel takes the colours of the playing cover, one flat ground with ink and one accent, and the song's waveform is the seek bar. A song without a waveform has a plain bar. | V |
-| FB-UI-04 | The queue's width changes by dragging its edge. Width and visibility are remembered. | V |
+| FB-UI-04 | The queue's width changes by dragging its edge. Width and visibility are remembered, and so are the order of the albums and whether Details is folded. | V |
 | FB-UI-05 | A right click opens a Windows menu for the music under the pointer. | V |
 | FB-UI-06 | Every action can be reached by keyboard, foobar2000's own shortcuts keep working outside text fields, and a screen reader is told names and states. | V, H |
 | FB-UI-07 | Movement leads the eye and holds nobody up. It can be interrupted, and with Windows' animations off everything changes at once. | V |

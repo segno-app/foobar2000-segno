@@ -83,20 +83,17 @@ void queue_list::move(std::vector<service::queue_row> rows, size_t gap) {
     m_tools.segno.move_rows(std::move(rows), to, alive(), answered());
 }
 
-std::optional<size_t> queue_list::gap_beside(size_t line, bool down) const {
+std::optional<size_t> queue_list::gap_beside(const std::vector<service::queue_row>& rows, bool album, bool down) const {
     const auto& lines = m_rows.lines();
-    const auto rows = m_rows.rows_of(line);
-    if (rows.empty()) return {};
     const size_t first = rows.front().index, last = rows.back().index;
-    const bool album = !lines[line].is_song();
     if (down) {
-        size_t next = line;
+        size_t next = 0;
         while (next < lines.size() && (!lines[next].is_song() || lines[next].index <= last)) ++next; // the first song after them
         if (next >= lines.size()) return {};
         if (album && !lines[next - 1].is_song()) return m_rows.rows_of(next - 1).back().index + 1;
         return lines[next].index + 1;
     }
-    size_t before = line;
+    size_t before = lines.size() - 1;
     while (before > 0 && (!lines[before].is_song() || lines[before].index >= first)) --before;
     if (!lines[before].is_song() || lines[before].index >= first) return {};
     while (album && lines[before].of == song_line::kind::song && before > 0) --before; // to its heading
@@ -104,13 +101,17 @@ std::optional<size_t> queue_list::gap_beside(size_t line, bool down) const {
 }
 
 bool queue_list::key(const key_press& k) {
-    const int line = m_rows.focused() < 0 ? -1 : m_rows.chosen();
     const bool moves = k.alt && !k.ctrl && !k.shift && (k.code == VK_UP || k.code == VK_DOWN), removes = k.plain() && k.code == VK_DELETE;
-    if (line < 0 || (!moves && !removes)) return song_scroll::key(k);
-    if (m_waits || (removes && k.again)) return true; // a key that is held would empty the queue
-    const auto at = static_cast<size_t>(line);
-    if (removes) m_tools.segno.remove_rows(m_rows.rows_of(at), alive(), answered());
-    else if (const auto gap = gap_beside(at, k.code == VK_DOWN)) move(m_rows.rows_of(at), *gap);
+    if (m_rows.focused() < 0 || (!moves && !removes)) return song_scroll::key(k);
+    auto rows = m_rows.selected(); // what is highlighted, wherever the keyboard is
+    if (m_waits || rows.empty() || (removes && k.again)) return true; // a key that is held would empty the queue
+    if (removes) {
+        m_tools.segno.remove_rows(std::move(rows), alive(), answered());
+        return true;
+    }
+    const int line = m_rows.chosen();
+    const bool album = line >= 0 && m_rows.lines()[static_cast<size_t>(line)].of == song_line::kind::album && m_rows.rows_of(static_cast<size_t>(line)) == rows;
+    if (const auto gap = gap_beside(rows, album, k.code == VK_DOWN)) move(std::move(rows), *gap);
     return true;
 }
 

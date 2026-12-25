@@ -22,7 +22,6 @@ public:
     void place(const rect& area) override;
     float step(passed t) override;
     void draw_words(painter& p, const paints& c) override;
-    void skip_album() { m_transport.skip_album(); } // while a DJ plays
     point cover() const { return centre(m_cover_place); }
 
 private:

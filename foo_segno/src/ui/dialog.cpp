@@ -1,6 +1,7 @@
 #include "ui/dialog.h"
 
 #include "look/measures.h"
+#include "ui/facts.h"
 
 #include <cmath>
 
@@ -33,11 +34,7 @@ void dialog::close() {
     m_field.close();
 }
 
-std::wstring dialog::words() const {
-    const std::wstring all = m_field.text();
-    const auto from = all.find_first_not_of(L" \t"), to = all.find_last_not_of(L" \t");
-    return from == std::wstring::npos ? L"" : all.substr(from, to - from + 1);
-}
+std::wstring dialog::words() const { return without_ends(m_field.text()); }
 
 void dialog::run() {
     if (!m_open || !can()) return;

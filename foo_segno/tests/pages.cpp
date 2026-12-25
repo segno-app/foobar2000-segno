@@ -208,7 +208,7 @@ TEST(frame_nothing_plays, "FB-UI-06: a link or the stars that have the keyboard 
     }
 }
 
-TEST(frame_enter_opens, "Design guide §10, FB-UI-06: Enter on a cover brings the keyboard to the album's Play, and on an artist to the first album once it is there") {
+TEST(frame_enter_opens, "Design guide §10, FB-UI-06: Enter on a cover brings the keyboard to the album's Play, and on an artist to theirs, which waits for the albums") {
     bench b;
     b.segno.press(service::button::pause);
     tabs(b.f, 10); // the large cover
@@ -219,10 +219,13 @@ TEST(frame_enter_opens, "Design guide §10, FB-UI-06: Enter on a cover brings th
     CHECK(b.segno.count("play ") == 1);
     b.f.tab(true);
     b.f.key({VK_RETURN});
-    CHECK(b.segno.count("artist ") == 1 && !b.f.key({VK_RETURN})); // nothing is there yet
+    b.f.key({VK_RETURN}); // nothing is there yet
+    const auto on_page = [&] { return b.segno.count("artist ") == 1 && b.segno.count("play artist") == 0 && b.segno.now.state == live::state::playing; };
+    CHECK(on_page());
     b.settle();
-    b.f.key({VK_RETURN});
-    CHECK(b.segno.count("album ") == 2);
+    CHECK(on_page());
+    b.f.key({VK_RETURN}); // their album plays
+    CHECK(b.segno.now.state == live::state::paused);
 
     bench clicked;
     clicked.click({100, 200});

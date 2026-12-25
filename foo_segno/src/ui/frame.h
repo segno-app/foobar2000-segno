@@ -79,6 +79,8 @@ private:
     void ask(question q);
     void show_menu(menu m, point at);
     void forget_playlist(const std::string& id);
+    void leave_album(bool dislike);
+    void left_album(bool begins);
     void close_dialog();
     void arrange();             // gives every part its place
     void drag_queue(float wider_by);
@@ -96,6 +98,7 @@ private:
     float m_w = 0, m_h = 0;
     float m_queue_width = 0, m_drag_width = 0; // now, and when a drag began
     bool m_queue_over = false;
+    bool m_leaving = false; // the DJ is on its way to another album, for whichever button or key
 
     album_colours m_album = standard_album; // the window's
     now_playing_colours m_cover_colours = standard_now_playing;

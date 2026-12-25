@@ -40,6 +40,7 @@ public:
     const std::vector<song_line>& lines() const { return m_lines; }
     // The songs that this line stands for: a heading's, all that are selected when it is one of them, or itself.
     std::vector<service::queue_row> rows_of(size_t line) const;
+    std::vector<service::queue_row> selected() const; // all that are highlighted
     std::vector<const song*> songs_from(const std::vector<song>& all, size_t line) const; // the same, when the lines stand for these
     int chosen() const { return m_chosen; } // the line that has the keyboard, or -1
     // Where something dropped at this height lands: before this song of the queue, and where the line stands that says so.
@@ -89,7 +90,7 @@ private:
     std::optional<song_line> m_clicked; // a double click has to be on one song, not on what has come into its place
     int m_select_later = -1;            // pressed among others that are selected: they can be dragged, and a click selects only this one
     drag_start m_drag;
-    bool m_keys = false;                // the keyboard chose the row: only then it has a ring
+    bool m_keys = false;                // the keyboard chose the row: only then it has a ring, or when it is not highlighted
 };
 
 // The same in a place of its own that scrolls and follows the playing song: it stands a third down at first, and goes along later only

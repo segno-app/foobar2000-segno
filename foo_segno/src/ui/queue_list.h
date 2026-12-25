@@ -21,7 +21,8 @@ public:
 private:
     std::string id_at(size_t row) const; // of the queue, as it is shown
     void move(std::vector<service::queue_row> rows, size_t gap);
-    std::optional<size_t> gap_beside(size_t line, bool down) const; // one song further, or one album when it is one
+    // One song further, or one album when they are one.
+    std::optional<size_t> gap_beside(const std::vector<service::queue_row>& rows, bool album, bool down) const;
     told answered();
 
     const page_tools& m_tools;

@@ -24,6 +24,7 @@ player_bar::player_bar(const page_tools& t, std::function<void()> open_now_playi
 }
 
 void player_bar::changed(change c) {
+    m_wave.changed(c);
     if (c != change::live) return;
     m_transport.follow();
     m_output.changed(c);

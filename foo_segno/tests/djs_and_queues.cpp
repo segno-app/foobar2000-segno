@@ -69,8 +69,9 @@ TEST(dj_skips, "REQ-QUE-07, design guide §11: while a DJ plays, Dislike and Ski
     CHECK(tip_at(b, dislike) == L"Dislike: skip this album and never play it on Liked" && tip_at(b, skip) == L"Skip album (Ctrl+Alt+Right)");
     b.click(skip), b.click(skip), b.click(dislike);
     b.f.command({VK_RIGHT, true, true});
-    CHECK(b.segno.count("skip album") == 1 && b.segno.count("dislike") == 0);
+    CHECK(b.segno.count("skip album") == 1 && b.segno.count("dislike") == 0 && tip_at(b, skip).empty());
     b.settle();
+    CHECK(tip_at(b, skip).starts_with(L"Skip album"));
     b.f.command({VK_RIGHT, true, true});
     CHECK(b.segno.count("skip album") == 2);
     b.settle();
@@ -216,6 +217,31 @@ TEST(dj_skips_in_now_playing, "REQ-QUE-07: in Now Playing too the key and the bu
     CHECK(offered());
     b.f.command({VK_RIGHT, true, true});
     CHECK(b.segno.count("skip album") == 2);
+}
+
+TEST(dj_waits_once, "REQ-QUE-07: until the DJ has gone on its two buttons wait in the player bar and in Now Playing alike") {
+    bench b;
+    b.segno.play_dj("liked");
+    b.settle();
+    b.segno.delay = 100;
+    b.f.command({VK_RIGHT, true, true});
+    b.f.show_now_playing(true);
+    b.pass(0.5f);
+    b.f.command({VK_RIGHT, true, true});
+    CHECK(b.segno.count("skip album") == 1);
+}
+
+TEST(command_held, "REQ-QUE-05, REQ-QUE-07: a key that is held skips one album, begins one queue and asks for one name") {
+    bench b;
+    const auto held = [&](key_press k) {
+        k.again = true;
+        return b.f.command(k);
+    };
+    b.segno.play_dj("liked");
+    b.settle();
+    CHECK(held({VK_RIGHT, true, true}) && held({VK_BACK, true}) && held({'S', true}));
+    b.settle();
+    CHECK(b.segno.count("skip album") == 0 && b.segno.count("new queue") == 0 && b.f.command({VK_BACK, true})); // no dialog is open
 }
 
 TEST(news_undo, "REQ-QUE-07: Undo stands for eight seconds, once, and is no Try Again nor the other way round") {

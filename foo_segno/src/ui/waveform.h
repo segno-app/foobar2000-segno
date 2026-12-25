@@ -13,6 +13,7 @@ public:
     enum class look { in_the_bar, on_the_floor };
     waveform(const page_tools& t, look l) : m_tools(t), m_look(l) {}
 
+    void changed(change c);
     int64_t shown_place() const; // where the song is, or where a drag is taking it
 
     float step(passed t) override;
@@ -29,6 +30,7 @@ public:
     static std::vector<float> in_parts(std::span<const float> values, int n);
 
 private:
+    void ask();
     int64_t duration() const;
     int64_t place_at(point at) const;
     int bars() const;
@@ -37,6 +39,7 @@ private:
     const look m_look;
     std::string m_song; // whose values these are, or are asked for
     std::vector<float> m_values;
+    bool m_unanswered = false, m_back = false; // Segno gave no answer; it is there again since the question
     spring m_grown{0, 9};
     std::optional<point> m_pointed;
     std::optional<int64_t> m_drag;

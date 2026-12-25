@@ -16,8 +16,8 @@ void transport::lay(const rect& area, float play_x, float inner, float outer) {
 
 void transport::follow() {
     const auto& l = m_tools.segno.live();
-    m_buttons[shuffle].on = l.dj ? !m_waits && l.now && !l.now->album_id.empty() : !l.entries.empty();
-    m_buttons[repeat].on = l.dj ? !m_waits && l.now.has_value() : !l.entries.empty();
+    m_buttons[shuffle].on = l.dj ? !m_tools.leaving_album && l.now && !l.now->album_id.empty() : !l.entries.empty();
+    m_buttons[repeat].on = l.dj ? !m_tools.leaving_album && l.now.has_value() : !l.entries.empty();
     m_buttons[previous].on = l.can_go_back;
     m_buttons[next].on = l.can_go_next;
     m_buttons[play].on = l.now.has_value() || !l.entries.empty();
@@ -65,26 +65,10 @@ std::wstring transport::words_of(int index) const {
     }
 }
 
-told transport::went_on() {
-    m_waits = true;
-    follow();
-    return m_tools.arrives<outcome>(alive(), [this](outcome) { m_waits = false, follow(); });
-}
-
-void transport::skip_album() {
-    follow();
-    if (m_tools.segno.live().dj && m_buttons[repeat].on) m_tools.segno.skip_album(alive(), went_on());
-}
-
-void transport::dislike() {
-    if (const auto& now = m_tools.segno.live().now) m_tools.segno.dislike_album(now->album_id, alive(), went_on());
-}
-
 void transport::pressed(int index) {
     auto& s = m_tools.segno;
     const auto& l = s.live();
-    if (l.dj && index == shuffle) return dislike();
-    if (l.dj && index == repeat) return skip_album();
+    if (l.dj && (index == shuffle || index == repeat)) return m_tools.leave_album(index == shuffle);
     switch (index) {
     case shuffle: s.shuffle(!l.shuffle); break;
     case previous: s.press(service::button::previous); break;

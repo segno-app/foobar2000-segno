@@ -15,6 +15,7 @@ std::wstring month(int64_t when);           // Nov 2026
 std::wstring gone_by(int64_t when, std::time_t now, bool finer = false); // 3 days ago, in March; finer: 5 minutes ago instead of today
 int year_of(const album& a);                // of its first release
 std::wstring album_line(const album& a);    // 2024 · CD · 11 songs · 51m
+std::wstring without_ends(const std::wstring& typed); // the spaces before and after it
 // With " · " between those that are not empty.
 std::wstring joined(std::initializer_list<std::wstring> facts);
 

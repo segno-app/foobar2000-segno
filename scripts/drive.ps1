@@ -5,8 +5,9 @@
 .DESCRIPTION
   Without -Foobar the test program shows the panel in a window of its own, with invented music in the place of Segno. With it a test
   copy of foobar2000 does: a portable one of its own whose Columns UI layout has the Segno panel.
-  While no screen is connected (a Remote Desktop session that was left), a picture after a change of size can show what was there
-  before: take it again.
+  While no screen is connected (a Remote Desktop session that was left), Windows does not always take up what a panel draws, most of all
+  when the computer is busy: from its start, or after a change of size, every picture is black or shows what was there before. Another
+  change of size helps.
   Steps are separated by ";", places are logical pixels from the panel's upper left corner, keys are numbers (VK_...):
     size W H    m X Y   click X Y   twice X Y   drag X Y X2 Y2   hold X Y X2 Y2 (a drag that is not let go)   wheel X Y NOTCHES   key [ctrl+][alt+][shift+]VK
     wait MS     shot NAME (a picture of the window)     stat [NAME] (frames since the last stat, and the time each took)
@@ -46,6 +47,7 @@ public static class SegnoDrive {
     [DllImport("user32")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
     [DllImport("user32")] public static extern bool GetWindowRect(IntPtr window, out Rect r);
     [DllImport("user32")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, int flags);
+    [DllImport("user32")] public static extern bool ShowWindow(IntPtr window, int how);
     [DllImport("user32")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, int flags);
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr GetProp(IntPtr window, string name);
     [DllImport("user32")] static extern IntPtr GetFocus();
@@ -124,7 +126,8 @@ try {
         $do, $a = $step -split '\s+'
         $a = @($a)
         switch ($do) {
-            size { [void][SegnoDrive]::SetWindowPos($window, [IntPtr]::Zero, 0, 0, [int]([double]$a[0] * $scale), [int]([double]$a[1] * $scale), 0x16) }
+            # 4: shown, also when it was started minimised, and the keyboard stays where it is.
+            size { [void][SegnoDrive]::ShowWindow($window, 4); [void][SegnoDrive]::SetWindowPos($window, [IntPtr]::Zero, 0, 0, [int]([double]$a[0] * $scale), [int]([double]$a[1] * $scale), 0x16) }
             m { Send-Mouse 0x200 $a[0] $a[1] }
             { $_ -in 'click', 'twice' } {
                 Send-Mouse 0x200 $a[0] $a[1]; Send-Mouse 0x201 $a[0] $a[1] 1; Send-Mouse 0x202 $a[0] $a[1]
