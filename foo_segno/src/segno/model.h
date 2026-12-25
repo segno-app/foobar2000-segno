@@ -22,6 +22,9 @@ struct credit_part {
 };
 using credit = std::vector<credit_part>;
 
+// Segno's words for what a device is.
+enum class device_kind { other, phone, tablet, laptop, desktop, car, web };
+
 enum class progress { other, playing, unfinished, finished };
 
 struct album {
@@ -38,6 +41,9 @@ struct album {
     struct resume_at {
         int index;
         int64_t ms;
+        int64_t when = 0;              // since 1970, 0: unknown
+        std::optional<device_kind> by; // where that was; nothing: that device is not known any more
+        std::string device_id;
         std::wstring device;
     };
     std::optional<resume_at> resume;
@@ -127,9 +133,6 @@ struct search_results {
     int artists_total = 0, albums_total = 0, songs_total = 0; // all that Segno found
     std::optional<result_kind> best;                                // the first of this kind is what the words mean most likely
 };
-
-// Segno's words for what a device is.
-enum class device_kind { other, phone, tablet, laptop, desktop, car, web };
 
 // One of Segno's DJs.
 struct dj {

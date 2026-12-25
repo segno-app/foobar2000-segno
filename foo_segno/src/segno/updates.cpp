@@ -68,6 +68,17 @@ progress to_progress(const std::string& name) {
     return progress::other;
 }
 
+device_kind to_device_kind(const json& j) {
+    const std::string kind = id(j, "kind");
+    if (kind == "phone") return device_kind::phone;
+    if (kind == "tablet") return device_kind::tablet;
+    if (kind == "laptop") return device_kind::laptop;
+    if (kind == "desktop") return device_kind::desktop;
+    if (kind == "car") return device_kind::car;
+    if (kind == "web") return device_kind::web;
+    return device_kind::other;
+}
+
 album to_album(const json& j) {
     album a;
     a.id = at(j, "id");
@@ -83,7 +94,13 @@ album to_album(const json& j) {
     a.progress = to_progress(id(j, "progress"));
     if (has(j, "resume")) {
         const auto& r = j["resume"];
-        a.resume = {value(r, "index", 0), value<int64_t>(r, "positionMs"), has(r, "updatedBy") ? text(r["updatedBy"], "deviceName") : L""};
+        a.resume = {.index = value(r, "index", 0), .ms = value<int64_t>(r, "positionMs"), .when = time(r, "updatedAt")};
+        if (has(r, "updatedBy")) {
+            const auto& by = r["updatedBy"];
+            if (has(by, "kind")) a.resume->by = to_device_kind(by);
+            a.resume->device_id = id(by, "deviceId");
+            a.resume->device = text(by, "deviceName");
+        }
         // As the desktop apps: by songs, and the part of the one it stands in.
         const auto length = value<int64_t>(r, "songDurationMs");
         const float song = length > 0 ? std::clamp(static_cast<float>(a.resume->ms) / static_cast<float>(length), 0.f, 1.f) : 0.f;
@@ -151,17 +168,6 @@ playlist to_playlist(const json& j) {
     p.read_only = at(j, "readOnly");
     p.version = value<int64_t>(j, "version");
     return p;
-}
-
-device_kind to_device_kind(const json& j) {
-    const std::string kind = id(j, "kind");
-    if (kind == "phone") return device_kind::phone;
-    if (kind == "tablet") return device_kind::tablet;
-    if (kind == "laptop") return device_kind::laptop;
-    if (kind == "desktop") return device_kind::desktop;
-    if (kind == "car") return device_kind::car;
-    if (kind == "web") return device_kind::web;
-    return device_kind::other;
 }
 
 dj to_dj(const json& j) {

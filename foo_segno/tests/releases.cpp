@@ -151,11 +151,11 @@ TEST(artist_facts_told, "REQ-BRW-05: the facts of an artist stand under the pict
     b.settle();
     page.place({0, 0, 1300, 800});
     const spoken told = page.told(page.stops() - 1);
-    CHECK(told.is == spoken::role::fold && told.name.find(L"Genres ") != std::wstring::npos && told.name.find(L"Songs ") != std::wstring::npos);
+    CHECK(told.is == spoken::role::fold && told.name.find(L"Genres, ") != std::wstring::npos && told.name.find(L"Songs, ") != std::wstring::npos);
     details d(b.f.tools());
     d.show({{L"Genres", L""}, {L"Songs", L"12"}, {L"Plays", L""}}, {});
     d.lay(0, 0, 300);
-    CHECK(d.told(0).name == L"Details · Songs 12");
+    CHECK(d.told(0).name == L"Details · Songs, 12");
     d.show({{L"Genres", L""}}, {});
     CHECK(d.stops() == 0 && d.lay(0, 0, 300) == 0);
     CHECK(plays_line(0, 0).empty() && plays_line(12, 0) == L"12" && plays_line(12, std::time(nullptr) * 1000) == L"12 · last today" && plays_line(1234567, 0) == L"1,234,567" && count_of(1000, L"song") == L"1,000 songs" && number_of(999) == L"999");

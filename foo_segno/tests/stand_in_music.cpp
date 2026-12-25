@@ -65,7 +65,7 @@ const std::vector<album>& invented_albums() {
             if (s.heard) {
                 a.progress = progress::unfinished;
                 a.heard = static_cast<float>(s.heard) / 100;
-                a.resume = album::resume_at{a.song_count * s.heard / 100, 40000, L"Work laptop"};
+                a.resume = album::resume_at{a.song_count * s.heard / 100, 40000, (std::time(nullptr) - 3 * 86400) * 1000, device_kind::laptop, "laptop", L"Work laptop"};
             }
             made.push_back(std::move(a));
         }

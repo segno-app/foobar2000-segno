@@ -79,7 +79,7 @@ constexpr float word_button_side = 18, word_button_end = 14, word_button_gap = 9
 constexpr float pill_side = 15, pill_end = 18, pill_alone = 46, pill_gap = 8; // Shuffle, also with its sign only, and between it and its neighbours
 constexpr float ways_button = 38;                            // beside Play, with the other ways to play
 constexpr float page_caption_line = 18, comment_line = 20;    // over the title of a playlist, and under its picture
-constexpr float page_stars_line = 24, details_gap = 20, details_line = 28, details_label = 92, details_label_narrow = 62, details_label_gap = 12, details_narrow = 240, details_sign = 12, details_row = 20, details_row_gap = 6;
+constexpr float page_stars_line = 24, details_gap = 20, details_line = 28, details_label = 92, details_label_narrow = 62, details_label_gap = 12, details_narrow = 240, details_sign = 14, details_row = 20, details_row_gap = 6;
 
 // Artists
 constexpr float artist_circle = 92, artist_apart = 20, artist_name_out = 6; // in Recently played: at least so far apart, and the name may be so much wider

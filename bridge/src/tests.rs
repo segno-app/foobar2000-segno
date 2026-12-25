@@ -1073,7 +1073,7 @@ fn the_component_reads_what_is_written() {
         "cover": { "id": "cv_1" }, "accent": accent, "createdAt": "2026-12-22T04:00:01Z", "userRating": 3,
         "playCount": 6, "lastListenedAt": "2026-12-22T04:00:02Z", "progress": "unfinished",
         "resume": { "targetId": "al_1", "songId": "so_2", "index": 1, "positionMs": 30000,
-            "songDurationMs": 60000, "updatedBy": phone } });
+            "songDurationMs": 60000, "updatedAt": "2026-12-22T04:00:04Z", "updatedBy": phone } });
     let song = json!({ "id": "so_1", "title": "One", "albumId": "al_1", "albumName": "Blue", "artistName": "Ann",
         "albumArtistName": "Ann and Ben", "credit": by, "track": 7, "disc": 1, "year": 2024,
         "durationMs": 60000, "cover": { "id": "cv_1" }, "file": { "suffix": "flac" } });

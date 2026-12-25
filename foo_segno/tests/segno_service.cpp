@@ -870,7 +870,7 @@ TEST(the_bridges_json, "all that a page shows of an album, and headings in the w
     const auto& a = list.albums.at(0);
     CHECK(a.by.size() == 2 && a.by[0].artist_id == "ar" && a.by[1].artist_id.empty() && a.original_year == 1999);
     CHECK(a.edition == L"Remaster" && a.rating == 4 && a.created == 1797912001000 && a.last_heard == 0);
-    CHECK(near_to(a.heard, 0.375f) && a.resume->device == L"Kitchen" && a.progress == progress::unfinished);
+    CHECK(near_to(a.heard, 0.375f) && a.resume->device == L"Kitchen" && !a.resume->by && a.resume->when == 0 && a.progress == progress::unfinished);
     std::vector<std::wstring> headings;
     for (const auto& h : list.headings) headings.push_back(h.text);
     CHECK((headings == std::vector<std::wstring>{L"This Week", L"Earlier in December", L"Undated", L"B"}));

@@ -12,15 +12,11 @@ namespace segno {
 
 using namespace measure;
 
-static std::vector<details::fact> facts_of(const album& a) {
-    std::wstring stopped;
-    if (a.progress == progress::unfinished && a.resume) {
-        std::wstring when = a.last_heard ? gone_by(a.last_heard, std::time(nullptr), true) : L"";
-        if (when == L"now") when = L"just now";
-        if (!when.empty()) when[0] = static_cast<wchar_t>(towupper(when[0]));
-        stopped = joined({when, a.resume->device});
-    }
-    return {{L"Stopped", stopped}, {L"Genres", genres_in_line(a.genres)}, {L"Edition", a.year != year_of(a) && a.year ? std::to_wstring(a.year) : L""},
+// That it stopped is said only while Play offers to go on there.
+static bool is_left(const album& a, const live& l) { return left_in(a) && !is_playing_album(l, a.id); }
+
+static std::vector<details::fact> facts_of(const album& a, const live& l) {
+    return {is_left(a, l) ? stopped_fact(*a.resume, l, std::time(nullptr)) : details::fact{L"Stopped"}, {L"Genres", genres_in_line(a.genres)}, {L"Edition", a.year != year_of(a) && a.year ? std::to_wstring(a.year) : L""},
         {L"Added", a.created ? month(a.created) : L""}, {L"Label", a.label}, {L"Catalogue", a.catalogue}, {L"Format", a.format}, {L"Plays", plays_line(a.play_count, a.last_heard)}};
 }
 
@@ -70,7 +66,6 @@ void album_view::changed(change c) {
 void album_view::show_album() {
     m_artists.show(m_album.by.empty() ? credit{{m_album.artist_name, {}}} : m_album.by);
     m_stars.show(m_loaded ? m_album.id : std::string(), m_album.rating);
-    if (m_loaded) m_details.show(facts_of(m_album), m_album.genres);
     if (m_failed) consist_of({&m_cover_place, &m_artists, &m_trouble});
     else consist_of({&m_cover_place, &m_artists, &m_starts, &m_stars, &m_list, &m_details});
     follow();
@@ -99,7 +94,15 @@ void album_view::follow() {
             if (m_songs[i].id == l.now->song_id) now = i;
     m_list.playing(now, playing_sign(l));
     m_starts.show(play_word(l, m_album.id, left_in(m_album)), true, false, left_in(m_album));
+    if (m_loaded) m_details.show(facts_of(m_album, l), m_album.genres);
     lay();
+}
+
+float album_view::step(passed t) {
+    const float next = page::step(t);
+    if (!is_left(m_album, m_tools.segno.live())) return next;
+    if ((m_minute -= t.seconds) <= 0) m_minute = 60, follow(); // "5 minutes ago" does not stay true
+    return std::min(next, m_minute);
 }
 
 menu album_view::menu_of(size_t line) const {

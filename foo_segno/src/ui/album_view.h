@@ -22,6 +22,7 @@ public:
     void shown() override { load(); }
     void changed(change c) override;
     void place(const rect& area) override;
+    float step(passed t) override;
     void draw_words(painter& p, const paints& c) override;
     menu menu_at(std::optional<point> at) override; // the album's, beside its songs
     int first_stop() const override { return std::min(m_artists.stops(), stops() - 1); } // Play, or Try Again
@@ -30,7 +31,7 @@ private:
     void load();
     void show_album();
     void show_songs();
-    void follow(); // the live queue
+    void follow(); // the live queue, and the time
     menu menu_of(size_t line) const;
     void lay();
 
@@ -38,6 +39,7 @@ private:
     album m_album;
     std::vector<song> m_songs;
     bool m_loaded = false, m_failed = false;
+    float m_minute = 60; // what is left of it
 
     rect m_title{}, m_line{};
     music_handle m_cover_place;

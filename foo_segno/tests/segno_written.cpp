@@ -31,7 +31,8 @@ void check_all(const album& a) {
     CHECK(a.id == "al_1" && a.name == L"Blue" && a.artist_name == L"Ann" && a.by.at(0).text == L"Ann" && a.by[0].artist_id == "ar_1");
     CHECK(a.year == 2024 && a.original_year == 1999 && a.song_count == 4 && a.duration == 240000 && a.cover == first);
     CHECK(a.rating == 3 && a.progress == progress::unfinished && near_to(a.heard, 0.375f));
-    CHECK(a.resume && a.resume->index == 1 && a.resume->ms == 30000 && a.resume->device == L"Phone");
+    CHECK(a.resume && a.resume->index == 1 && a.resume->ms == 30000 && a.resume->when - a.created == 3000);
+    CHECK(a.resume->by == device_kind::phone && a.resume->device_id == "d-phone" && a.resume->device == L"Phone");
     CHECK(a.genres == std::vector<std::wstring>{L"Folk"} && a.label == L"Label" && a.catalogue == L"C 1" && a.edition == L"Remaster");
     CHECK(a.media == L"CD" && a.format == L"FLAC 16/44.1" && a.play_count == 6 && a.last_heard - a.created == 1000);
     CHECK(a.discs.at(0).number == 1 && a.discs[0].title == L"Side");
