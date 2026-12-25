@@ -3,6 +3,8 @@
 #include "ui/album_view.h"
 #include "ui/artist_view.h"
 #include "ui/discography.h"
+#include "sheet.h"
+#include "ui/facts.h"
 #include "ui/playing.h"
 
 using namespace segno;
@@ -94,8 +96,20 @@ TEST(release_mouse, "REQ-BRW-05, design guide §4: a click on a row opens the al
     CHECK(b.done == std::vector<std::string>{"open first"});
     click({row.left + measure::plate_out + 10, centre(head).y});
     CHECK(b.done.size() == 1);
-    click({row.left + measure::plate_out + measure::release_year + measure::release_gap + measure::release_cover / 2, centre(row).y});
-    CHECK(b.done.size() == 2 && b.done.back() == "play first");
+    const point cover{row.left + measure::plate_out + measure::release_year + measure::release_gap, row.top + 4}; // its corner
+    click({cover.x + 50, cover.y + 10});
+    CHECK(b.done.size() == 2 && b.done.back() == "open first");
+    click({cover.x + 19, cover.y + 45}); // the disc
+    CHECK(b.done.size() == 3 && b.done.back() == "play first" && !b.d.tip().words.empty());
+
+    // The list changes under a mouse that rests: where its row was is a heading now.
+    const auto one = release_of("one", L"One", 2001), two = release_of("two", L"Two", 2002), three = release_of("three", L"Three", 2003);
+    b.d.show({one, two}, {release::albums, release::eps});
+    const point disc{cover.x + 19, b.d.told(1, 3).at.top + 4 + 45};
+    b.d.hover(disc), b.d.step(at_once), b.d.hover(disc);
+    CHECK(!b.d.tip().words.empty());
+    b.d.show({one, two, three}, {release::albums, release::albums, release::eps});
+    CHECK(b.d.tip().words.empty());
     CHECK(!b.d.menu_at(centre(row)).empty() && b.d.menu_at(centre(head)).empty());
 }
 
@@ -144,7 +158,7 @@ TEST(artist_facts_told, "REQ-BRW-05: the facts of an artist stand under the pict
     CHECK(d.told(0).name == L"Details · Songs 12");
     d.show({{L"Genres", L""}}, {});
     CHECK(d.stops() == 0 && d.lay(0, 0, 300) == 0);
-    CHECK(plays_line(0, 0).empty() && plays_line(12, 0) == L"12" && plays_line(12, std::time(nullptr) * 1000) == L"12 · last today");
+    CHECK(plays_line(0, 0).empty() && plays_line(12, 0) == L"12" && plays_line(12, std::time(nullptr) * 1000) == L"12 · last today" && plays_line(1234567, 0) == L"1,234,567" && count_of(1000, L"song") == L"1,000 songs" && number_of(999) == L"999");
 }
 
 TEST(setting_shown, "FB-UI-12: the setting for one list by year applies to the page that is shown at once") {
@@ -170,4 +184,38 @@ TEST(setting_shown, "FB-UI-12: the setting for one list by year applies to the p
     by_year = true;
     f.windows_colours_changed(), settle();
     CHECK(first().starts_with(L"Releases"));
+}
+
+TEST(artist_place_square, "Design guide §4: on an artist's own page the picture's place is square; it is plain until Segno has answered, has the sign of a person where there is none, and shows at once a cover that is known") {
+    bench b;
+    sheet s(1300, 800);
+    b.p.use(s.dc.Get());
+    const auto draw = [&](artist_view& page) {
+        page.place({0, 0, 1300, 800});
+        const auto c = neutral_paints(false);
+        s.draw([&] { b.p.stand_on(c.ground), b.p.ground({0, 0, 1300, 800}), page.draw(b.p, c); });
+    };
+    const int x = 32 + 200, y = 16 + 200;
+    const auto signs = [&] { // pixels in the middle that are not as the plate beside them
+        int n = 0;
+        for (int i = x - 60; i < x + 60; i += 2)
+            for (int k = y - 60; k < y + 60; k += 2) n += std::abs(s.red(i, k) - s.red(x - 150, y - 150)) > 8;
+        return n;
+    };
+    const credit_part without = b.segno.all[2].by.front();
+    for (album& a : b.segno.all)
+        if (a.by.front().artist_id == without.artist_id) a.cover = {};
+    artist_view page(b.f.tools(), without.artist_id, without.text);
+    draw(page);
+    CHECK(s.red(32 + 5, 16 + 5) > s.red(20, 700) + 8 && signs() == 0); // the plate reaches the corner
+    b.settle(), draw(page);
+    CHECK(s.red(32 + 5, 16 + 5) > s.red(20, 700) + 8 && signs() > 0);
+
+    const album& known = *std::ranges::find_if(b.segno.all, [](const album& a) { return !a.cover.id.empty(); });
+    const auto in_list = [&] { s.draw([&] { draw_picture(b.p, neutral_paints(false), {0, 0, 40, 40}, b.f.tools().covers, {.cover = known.cover}); }); };
+    in_list(), b.settle(), in_list();
+    artist_view next(b.f.tools(), known.by.front().artist_id, known.artist_name, known.cover);
+    draw(next);
+    CHECK(signs() > 100); // the picture, before any answer
+    b.p.use(nullptr);
 }

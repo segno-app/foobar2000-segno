@@ -14,7 +14,8 @@ namespace segno {
 // (REQ-BRW-05). The wheel and the keys that scroll reach them from everywhere on the page.
 class artist_view : public page {
 public:
-    artist_view(const page_tools& t, std::string id, std::wstring name);
+    // cover: where it is known already, so that the picture is there at once.
+    artist_view(const page_tools& t, std::string id, std::wstring name, cover_id cover = {});
 
     std::wstring name() const override { return m_artist.name; }
     void shown() override { load(); }

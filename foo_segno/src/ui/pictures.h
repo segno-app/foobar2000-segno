@@ -22,6 +22,7 @@ public:
     struct picture {
         ID2D1Bitmap1* bits = nullptr; // for this drawing only
         float seen = 1;               // on its way in: 0 to 1
+        bool failed = false;          // it could not be had
     };
     picture find(const cover_id& id, float side);
 

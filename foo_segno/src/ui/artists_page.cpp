@@ -27,7 +27,7 @@ artists_page::artists_page(const page_tools& t)
 }
 
 tiles::actions artists_page::actions_of(const std::vector<artist>& these) {
-    return {.open = [this, &these](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, these[i].id, these[i].name)); },
+    return {.open = [this, &these](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, these[i].id, these[i].name, these[i].cover)); },
         .menu_of = [this, &these](size_t i) { return artist_menu(m_tools, these[i]); }, .drag_of = [&these](size_t i) { return dragged_artist(these[i]); }};
 }
 
@@ -88,7 +88,7 @@ void artists_page::draw_words(painter& p, const paints& c) {
     if (m_named.artists.empty()) return;
     p.text(type::shelf_title, all_artists, m_head, c.ink);
     const float wide = std::ceil(p.text_width(type::shelf_title, all_artists));
-    p.text(type::body, std::to_wstring(m_named.artists.size()), {m_head.left + wide + release_count_gap, m_head.top, m_head.right, m_head.bottom}, c.ink_secondary);
+    p.text(type::body, number_of(static_cast<int>(m_named.artists.size())), {m_head.left + wide + release_count_gap, m_head.top, m_head.right, m_head.bottom}, c.ink_secondary);
 }
 
 } // namespace segno

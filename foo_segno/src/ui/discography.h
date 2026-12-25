@@ -9,7 +9,7 @@
 namespace segno {
 
 // An artist's albums as rows under a heading for each kind, or in one list by year: the year, the cover with its marks, the title and
-// the length (REQ-BRW-05). A click opens an album, ▶ on its cover plays it. For the keyboard it is one stop, and the arrow keys go from album to album.
+// the length (REQ-BRW-05). A click opens an album, one on ▶ plays it. For the keyboard it is one stop, and the arrow keys go from album to album.
 //
 // UI thread only; a member of discography.
 class release_rows : public part {

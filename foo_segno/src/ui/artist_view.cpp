@@ -12,8 +12,8 @@ namespace segno {
 
 using namespace measure;
 
-artist_view::artist_view(const page_tools& t, std::string id, std::wstring name)
-    : m_tools(t), m_artist{.id = std::move(id), .name = std::move(name)}, m_picture(t, 0, [this] { return m_loaded ? std::optional(dragged_artist(m_artist)) : std::nullopt; }),
+artist_view::artist_view(const page_tools& t, std::string id, std::wstring name, cover_id cover)
+    : m_tools(t), m_artist{.id = std::move(id), .name = std::move(name), .cover = std::move(cover)}, m_picture(t, 0, [this] { return m_loaded ? std::optional(dragged_artist(m_artist)) : std::nullopt; }),
       m_starts(t, {.play = [this] { play_or_go_on(m_tools.segno, m_artist); }, .shuffle = [this] { m_tools.segno.play_artist(m_artist.id, service::artist_order::discography, true); },
           .ways = [this](const rect& r) { m_tools.show_menu(artist_ways(m_tools, m_artist), on_panel(r)); }, .more = {}}),
       m_releases(t, {.open = [this](const album& a) { m_tools.open(std::make_unique<album_view>(m_tools, a)); },
@@ -27,7 +27,7 @@ static std::vector<details::fact> facts_of(const artist& a) {
     constexpr wchar_t star_sign = 0xE735;
     wchar_t mean[8] = L"";
     if (a.mean_rating > 0) std::swprintf(mean, std::size(mean), L"%.1f", a.mean_rating);
-    return {{L"Genres", genres_in_line(a.genres)}, {L"Songs", a.song_count ? std::to_wstring(a.song_count) : L""}, {L"Plays", plays_line(a.play_count, a.last_played)},
+    return {{L"Genres", genres_in_line(a.genres)}, {L"Songs", a.song_count ? number_of(a.song_count) : L""}, {L"Plays", plays_line(a.play_count, a.last_played)},
         {L"Rating", mean, star_sign}};
 }
 
@@ -95,7 +95,7 @@ void artist_view::draw_words(painter& p, const paints& c) {
     const rect& picture = m_picture.area();
     m_picture.leaned(p, [&] {
         p.shadow(picture, cover_corner(width(picture)), shade_down, shade_soft, c.shade);
-        draw_picture(p, c, picture, m_tools.covers, m_artist.cover.id.empty() ? face_of(m_artist) : cover_face{.cover = m_artist.cover});
+        draw_picture(p, c, picture, m_tools.covers, own_face_of(m_artist, m_loaded));
     });
     m_title.fit(p, m_artist.name, width(m_name), {artist_title, artist_title_least});
     m_title.draw(p, {m_name.left, m_name.top - m_title.rise()}, c.ink);

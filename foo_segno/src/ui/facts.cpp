@@ -29,7 +29,13 @@ std::wstring long_length(int64_t ms) {
     return std::to_wstring(minutes / 60) + L"h " + std::to_wstring(minutes % 60) + L"m";
 }
 
-std::wstring count_of(int n, const wchar_t* one) { return std::to_wstring(n) + L" " + one + (n == 1 ? L"" : L"s"); }
+std::wstring number_of(int n) {
+    std::wstring all = std::to_wstring(n);
+    for (auto i = std::ssize(all) - 3; i > (n < 0 ? 1 : 0); i -= 3) all.insert(static_cast<size_t>(i), 1, L',');
+    return all;
+}
+
+std::wstring count_of(int n, const wchar_t* one) { return number_of(n) + L" " + one + (n == 1 ? L"" : L"s"); }
 
 std::wstring month(int64_t when) {
     const std::tm d = day_of(when / 1000);

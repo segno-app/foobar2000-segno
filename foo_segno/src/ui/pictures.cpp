@@ -30,7 +30,7 @@ pictures::picture pictures::find(const cover_id& id, float side) {
     else ask(id, size, key);
     for (size_t i = sizes.size(); i-- > 0;) // the largest is the best in its place
         if (auto* const bits = m_cache.find(m_paint, key_of(id, sizes[i]))) return {bits};
-    return {};
+    return {.failed = m_questions[key].failed};
 }
 
 void pictures::ask(const cover_id& id, int size, const std::string& key) {

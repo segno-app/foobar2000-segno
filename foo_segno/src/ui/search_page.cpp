@@ -40,7 +40,7 @@ void add_new(std::vector<T>& all, std::vector<T> next) {
 search_page::search_page(const page_tools& t, std::wstring words)
     : m_tools(t), m_words(std::move(words)), m_tabs(t.paint, {std::begin(kinds), std::end(kinds)}, [this](int tab) { choose(tab); }),
       m_headings{kind_heading{*this, 1}, kind_heading{*this, 2}, kind_heading{*this, 3}},
-      m_artists(t, kinds[1], {.open = [this](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, m_found.artists[i].id, m_found.artists[i].name)); },
+      m_artists(t, kinds[1], {.open = [this](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, m_found.artists[i].id, m_found.artists[i].name, m_found.artists[i].cover)); },
                              .menu_of = [this](size_t i) { return artist_menu(m_tools, m_found.artists[i]); }, .drag_of = [this](size_t i) { return dragged_artist(m_found.artists[i]); }}),
       m_albums(t, kinds[2], {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_found.albums[i])); }, .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_found.albums[i]); },
                              .menu_of = [this](size_t i) { return album_menu(m_tools, m_found.albums[i]); }, .drag_of = [this](size_t i) { return dragged_album(m_found.albums[i]); }}),
@@ -149,7 +149,7 @@ void search_page::open_best() {
     if (m_opens && m_failed) load();
     const auto kind = m_opens ? std::nullopt : best();
     if (!kind) return;
-    if (*kind == result_kind::artists) m_tools.open(std::make_unique<artist_view>(m_tools, m_found.artists.front().id, m_found.artists.front().name));
+    if (*kind == result_kind::artists) m_tools.open(std::make_unique<artist_view>(m_tools, m_found.artists.front().id, m_found.artists.front().name, m_found.artists.front().cover));
     else m_tools.open(std::make_unique<album_view>(m_tools, *kind == result_kind::albums ? m_found.albums.front() : album_of(m_found.songs.front())));
 }
 

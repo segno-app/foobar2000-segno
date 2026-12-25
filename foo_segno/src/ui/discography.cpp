@@ -71,7 +71,7 @@ void release_rows::add(const wchar_t* words, const std::vector<int>& these, cons
 float release_rows::lay(float left, float top, float wide) {
     const float high = m_lines.empty() ? 0 : m_lines.back().top + release_row;
     place({left - plate_out, top, left + wide + plate_out, top + high});
-    return high;
+    return m_lines.empty() ? 0 : high + release_end;
 }
 
 rect release_rows::place_of(size_t i) const {
@@ -105,8 +105,8 @@ void release_rows::hover(std::optional<point> at) {
 }
 
 hint release_rows::tip() const {
-    if (m_hover.pointed().index < 0) return {};
     const auto i = static_cast<size_t>(m_hover.pointed().index);
+    if (m_hover.pointed().index < 0 || m_lines[i].album < 0) return {}; // a heading: the list has changed under a mouse that rests
     const auto& l = m_tools.segno.live();
     return m_hover.tip(l, cover_of(l, album_of(i), true), cover_place(i));
 }
@@ -164,7 +164,7 @@ spoken release_rows::told(int, int row) const {
     const auto i = static_cast<size_t>(row);
     const line& one = m_lines[i];
     if (one.album < 0)
-        return {.is = spoken::role::row, .id = "heading " + std::to_string(static_cast<int>(one.of)), .name = joined({one.words, std::to_wstring(one.count)}), .at = place_of(i), .on = false, .place = row + 1, .of = count};
+        return {.is = spoken::role::row, .id = "heading " + std::to_string(static_cast<int>(one.of)), .name = joined({one.words, number_of(one.count)}), .at = place_of(i), .on = false, .place = row + 1, .of = count};
     const album& a = album_of(i);
     const auto& l = m_tools.segno.live();
     return {.is = spoken::role::row, .id = a.id, .name = joined({a.name, year_of(a) ? std::to_wstring(year_of(a)) : L"", second_line(i), words_of_marks(l, cover_of(l, a, true))}),
@@ -194,7 +194,7 @@ void release_rows::draw_row(painter& p, const paints& c, size_t i) const {
     if (one.album < 0) {
         const float wide = p.text_width(type::shelf_title, one.words);
         p.text(type::shelf_title, one.words, in, c.ink);
-        return p.text(type::body, std::to_wstring(one.count), {in.left + std::ceil(wide) + release_count_gap, in.top, in.right, in.bottom}, c.ink_secondary);
+        return p.text(type::body, number_of(one.count), {in.left + std::ceil(wide) + release_count_gap, in.top, in.right, in.bottom}, c.ink_secondary);
     }
     const album& a = album_of(i);
     const auto& l = m_tools.segno.live();

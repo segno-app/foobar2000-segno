@@ -1,6 +1,5 @@
 #include "ui/cover_picture.h"
 
-#include "draw/cover.h"
 #include "look/measures.h"
 
 #include <utility>
@@ -12,11 +11,16 @@ using namespace measure;
 cover_face face_of(const playlist& l) { return {.cover = l.cover, .four = l.cover.id.empty() && l.mosaic.size() >= 4 ? l.mosaic : std::vector<cover_id>{}}; }
 cover_face face_of(const artist& a) { return {.cover = a.cover, .round = true}; }
 
-static void draw_one(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id) {
+cover_face own_face_of(const artist& a, bool known) { return {.cover = a.cover, .without = known ? missing::artist : missing::unknown}; }
+
+static void draw_one(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face) {
+    const cover_id& id = face.cover;
     const auto found = covers.find(id, width(r));
-    if (found.seen < 1 && !id.generated) draw_cover(p, c, r, nullptr, false);
+    const bool on_its_way = !id.id.empty() && !found.failed && face.without != missing::music;
+    const missing without = on_its_way ? missing::unknown : face.without;
+    if (found.seen < 1 && !id.generated) draw_cover(p, c, r, nullptr, false, without);
     const painter::moved coming(p, found.seen, 0, 0);
-    draw_cover(p, c, r, found.bits, id.generated);
+    draw_cover(p, c, r, found.bits, id.generated, without);
 }
 
 // As a picture with corners that make it a circle.
@@ -45,7 +49,7 @@ static void draw_four(painter& p, const paints& c, const rect& r, pictures& cove
 void draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face) {
     if (face.round) draw_round(p, c, r, covers, face.cover);
     else if (face.four.size() >= 4) draw_four(p, c, r, covers, face.four);
-    else draw_one(p, c, r, covers, face.cover);
+    else draw_one(p, c, r, covers, face);
 }
 
 void draw_cover_focus(painter& p, const paints& c, const rect& r, bool round) {

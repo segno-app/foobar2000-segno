@@ -1,5 +1,6 @@
 #pragma once
 
+#include "draw/cover.h"
 #include "ui/pictures.h"
 
 #include <vector>
@@ -14,9 +15,11 @@ struct cover_face {
     cover_id cover;
     std::vector<cover_id> four; // covers in the place of one, for a playlist without its own
     bool round = false;         // an artist's
+    missing without = missing::music; // what stands there when there is none; not while one is on its way
 };
 cover_face face_of(const playlist& l);
 cover_face face_of(const artist& a);
+cover_face own_face_of(const artist& a, bool known); // on the artist's own page: square (design guide §4). known: Segno has answered
 
 // It fades in when it has just come.
 void draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face);

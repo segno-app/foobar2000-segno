@@ -29,9 +29,9 @@ std::wstring play_word(const live& l, const marked_cover& of); // what ▶ does
 void draw_play_sign(painter& p, point middle, float high, bool pause, const colour& c);
 std::wstring words_of_marks(const live& l, const marked_cover& of); // for a screen reader
 
-// Where the mouse is among the covers of a list, and ▶. On a tile it comes in the corner once the mouse has rested there. In a row it is
-// there at once: all of the cover is ▶, and gets dark. Until ▶ is there, a click is for the tile or the row. UI thread only; a member of
-// the list.
+// Where the mouse is among the covers of a list, and ▶. On a cover with marks it is a disc in the corner; all of a smaller one is ▶, and
+// gets dark. On a tile it comes once the mouse has rested there, in a row at once. Until ▶ is there, a click is for the tile or the row.
+// UI thread only; a member of the list.
 class cover_hover {
 public:
     explicit cover_hover(bool in_rows = false) : m_in_rows(in_rows) {}

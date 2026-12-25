@@ -27,7 +27,7 @@ public:
 struct frame_memory {
     bool queue_open = false; // FB-UI-04
     float queue_width = 0;   // 0: the usual width
-    bool details_folded = false;                       // on every album's page
+    bool details_folded = false;                       // on the pages of all albums and artists
     segno::album_order order = album_order::added;     // of all albums (REQ-BRW-03)
     bool newest_first = false;                         // on every artist's page (REQ-BRW-05)
     bool operator==(const frame_memory&) const = default;

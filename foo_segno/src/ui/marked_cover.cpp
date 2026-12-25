@@ -32,7 +32,7 @@ static bool plays_now(const live& l, const marked_cover& of) { return of.now && 
 static bool has_play(const live& l, const marked_cover& of) { return of.plays && (of.pauses || !plays_now(l, of)); }
 
 rect cover_hover::play_place(const rect& cover) const {
-    if (m_in_rows) return cover;
+    if (!is_marked(width(cover))) return cover;
     const bool large = width(cover) >= cover_large;
     const float edge = large ? mark_edge_large : mark_edge, across = large ? play_on_cover_large : play_on_cover;
     return at(cover.left + edge, cover.bottom - edge - across, across, across);
@@ -125,10 +125,10 @@ void draw_play_sign(painter& p, point middle, float high, bool pause, const colo
 
 void cover_hover::draw_play(painter& p, const paints& c, const rect& r, const live& l, const marked_cover& of) const {
     const float side = width(r);
-    const bool large = side >= (m_in_rows ? 48 : cover_large);
+    const bool whole = !is_marked(side), large = side >= (whole ? 48 : cover_large);
     const rect box = play_place(r);
     const point m = centre(box);
-    if (m_in_rows) {
+    if (whole) {
         p.box(box, cover_corner(side), c.cover_dim);
     } else {
         p.disc(m, width(box) / 2, m_pointed.on_play ? c.play_pointed : c.play);
@@ -136,7 +136,7 @@ void cover_hover::draw_play(painter& p, const paints& c, const rect& r, const li
     }
     // Exactly when it resumes, and never empty nor closed.
     if (of.left_in && !of.now) draw_ring(p, m, large ? 30.f : 24.f, large ? 2.5f : 2.f, std::clamp(of.heard, 0.05f, 0.95f), c.mark_ink, c.play_track);
-    const float sign_high = m_in_rows ? std::max(11.f, side * 0.28f) : large ? 14.f : 11.f;
+    const float sign_high = whole ? std::max(11.f, side * 0.28f) : large ? 14.f : 11.f;
     draw_play_sign(p, m, sign_high, plays_now(l, of), c.mark_ink);
 }
 

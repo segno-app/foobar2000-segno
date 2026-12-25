@@ -3,6 +3,8 @@
 #include "look/measures.h"
 #include "ui/facts.h"
 
+#include <cmath>
+
 namespace segno {
 
 using namespace measure;
@@ -14,7 +16,7 @@ std::wstring genres_in_line(const std::vector<std::wstring>& genres) {
 }
 
 std::wstring plays_line(int count, int64_t last) {
-    return count ? joined({std::to_wstring(count), last ? L"last " + gone_by(last, std::time(nullptr)) : L""}) : L"";
+    return count ? joined({number_of(count), last ? L"last " + gone_by(last, std::time(nullptr)) : L""}) : L"";
 }
 
 void details::show(std::vector<fact> facts, const std::vector<std::wstring>& genres) {
@@ -44,7 +46,9 @@ void details::draw(painter& p, const paints& c) {
     p.text(type::strong, L"Details", {left, r.top, right, r.bottom}, c.ink);
     p.icon(is_folded ? closed : open, {right - 9, centre(r).y}, 10, c.ink_secondary);
     if (is_folded) return p.text(type::minor, m_genres, {left, r.bottom, right, r.bottom + details_row}, c.ink_secondary);
-    const float values = left + (right - left < details_narrow ? details_label_narrow : details_label);
+    float label = right - left < details_narrow ? details_label_narrow : details_label;
+    for (const fact& one : m_facts) label = std::max(label, std::ceil(p.text_width(type::facts, one.label)) + details_label_gap);
+    const float values = left + label;
     float y = r.bottom + 8;
     for (const fact& one : m_facts) {
         p.text(type::facts, one.label, {left, y, values, y + details_row}, c.ink_faint);

@@ -121,17 +121,19 @@ TEST(result_cover_plays, "Design guide §4: a click on an album's cover in a sea
     CHECK(played == 1 && opened == 2 && artists.tip().words.empty());
 }
 
-TEST(row_play_at_once, "FB-UI-07: in a row ▶ comes with the next picture and is all of the cover, however large; on a tile the mouse rests first, and it is in the corner") {
+TEST(row_play_at_once, "FB-UI-07, design guide §4: in a row ▶ comes with the next picture, on a tile the mouse rests first; it is all of a cover without marks, and a disc in the corner of one with marks") {
     const live l;
     const marked_cover of;
-    const rect cover{0, 0, 80, 80};
+    const rect small_one{0, 0, 63, 63}, cover{0, 0, 64, 64};
+    const point on_disc{19, 45}, beside{50, 5};
     cover_hover row(true), tile;
-    for (cover_hover* const one : {&row, &tile}) one->hover(one->find(l, of, 0, cover, {70, 5}));
+    for (cover_hover* const one : {&row, &tile}) one->hover(one->find(l, of, 0, cover, beside));
     CHECK(!row.pointed().on_play && row.step({}) == 0 && row.coming(0) == 1 && row.coming(1) == 0 && row.step({}) == never);
-    CHECK(row.find(l, of, 0, cover, {70, 5}).on_play && !row.find(l, of, 1, cover, {70, 5}).on_play);
+    CHECK(row.find(l, of, 0, small_one, beside).on_play && !row.find(l, of, 1, small_one, beside).on_play);
+    CHECK(row.find(l, of, 0, cover, on_disc).on_play && !row.find(l, of, 0, cover, beside).on_play);
     CHECK(tile.step({}) > 0.1f && tile.coming(0) == 0);
     tile.step({measure::hover_rest + 0.01f}), tile.step(at_once);
-    CHECK(tile.coming(0) == 1 && !tile.find(l, of, 0, cover, {70, 5}).on_play && tile.find(l, of, 0, cover, {20, 60}).on_play);
+    CHECK(tile.coming(0) == 1 && !tile.find(l, of, 0, cover, beside).on_play && tile.find(l, of, 0, cover, on_disc).on_play);
 }
 
 TEST(result_playing, "Design guide §5: a found album or artist that plays has the sign before its name, and a screen reader says so") {
