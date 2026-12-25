@@ -25,6 +25,7 @@ public:
 private:
     enum { play, ways, shuffle, more, count };
     void pressed(int index) override;
+    std::wstring name_of(int index) const override; // in full, also when there is no room for it (design guide §8)
     std::wstring words_of(int index) const override { return index == more ? L"More options" : index == shuffle && !m_shuffle_word ? L"Shuffle" : L""; }
 
     const page_tools& m_tools;

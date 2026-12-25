@@ -22,11 +22,13 @@ public:
 
     void draw(painter& p, const paints& c) override;
     bool key(const key_press& k) override;
+    spoken told(int stop, int row = -1) const override;
 
 private:
     enum { shuffle, previous, play, next, repeat };
     void pressed(int index) override;
     std::wstring words_of(int index) const override;
+    std::wstring keys_of(int index) const override;
     const page_tools& m_tools;
     const look m_look;
 };

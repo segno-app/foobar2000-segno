@@ -25,6 +25,8 @@ public:
     void cancel() override { m_drag = {}; }
     int stops() const override { return duration() > 0 ? 1 : 0; }
     bool key(const key_press& k) override;
+    spoken told(int stop, int row = -1) const override; // in seconds
+    void set(int, double seconds) override { m_tools.segno.seek(static_cast<int64_t>(seconds * 1000)); }
 
     // The highest value of each of n parts of the song.
     static std::vector<float> in_parts(std::span<const float> values, int n);

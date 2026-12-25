@@ -19,6 +19,8 @@ public:
     void cancel() override { m_down = -1; }
     int stops() const override { return static_cast<int>(m_buttons.size()); }
     bool key(const key_press& k) override; // Space and Enter
+    spoken told(int stop, int row = -1) const override;
+    void use(int stop, int row = -1) override;
 
 protected:
     explicit buttons(size_t count) : m_buttons(count) {}
@@ -37,7 +39,10 @@ protected:
     // A word in a row of them, one of which is chosen and has the short bar under it.
     void draw_tab(painter& p, const paints& c, int index, const wchar_t* word, bool marked) const;
     virtual void pressed(int index) = 0;
-    virtual std::wstring words_of(int /*index*/) const { return {}; } // for the tooltip
+    virtual std::wstring words_of(int /*index*/) const { return {}; } // for the tooltip, of a button with only a sign
+    virtual std::wstring keys_of(int /*index*/) const { return {}; }  // that do the same
+    virtual std::wstring name_of(int index) const { return words_of(index); } // for a screen reader: every button has one
+    spoken told_tab(int index, bool marked, int place, int of) const;
 
 private:
     int find(point at) const;

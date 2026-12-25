@@ -79,4 +79,9 @@ std::wstring joined(std::initializer_list<std::wstring> facts) {
     return all;
 }
 
+std::wstring aloud(std::wstring facts) {
+    for (size_t at; (at = facts.find(L" · ")) != std::wstring::npos;) facts.replace(at, 3, L", ");
+    return facts;
+}
+
 } // namespace segno

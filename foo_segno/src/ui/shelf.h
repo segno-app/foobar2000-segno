@@ -28,6 +28,7 @@ private:
         void show();
         void pressed(int index) override;
         std::wstring words_of(int index) const override { return index ? L"Next" : L"Previous"; }
+        std::wstring name_of(int index) const override { return words_of(index) + L" in " + of.m_title; }
         shelf& of;
     };
     std::wstring m_title;

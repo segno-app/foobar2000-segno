@@ -59,10 +59,22 @@ std::wstring transport::words_of(int index) const {
     case previous: return L"Previous";
     case next: return L"Next";
     case repeat:
-        if (l.dj) return L"Skip album (Ctrl+Alt+Right)";
+        if (l.dj) return L"Skip album";
         return l.repeat == live::repeat::off ? L"Repeat" : l.repeat == live::repeat::all ? L"Repeat the queue" : L"Repeat this song";
     default: return l.state == live::state::playing ? L"Pause" : L"Play";
     }
+}
+
+std::wstring transport::keys_of(int index) const { return index == repeat && m_tools.segno.live().dj ? L"Ctrl+Alt+Right" : L""; }
+
+// Shuffle and Repeat say by themselves whether they are on (design guide §11).
+spoken transport::told(int stop, int row) const {
+    spoken made = buttons::told(stop, row);
+    const auto& l = m_tools.segno.live();
+    if (l.dj || (stop != shuffle && stop != repeat)) return made;
+    made.is = spoken::role::toggle;
+    made.chosen = stop == shuffle ? l.shuffle : l.repeat != live::repeat::off;
+    return made;
 }
 
 // Held on Dislike or Skip Album, a key would go through album after album (REQ-QUE-07).

@@ -18,6 +18,7 @@ std::optional<other_device> device_of(const live& l);
 wchar_t device_sign(device_kind kind);
 
 wchar_t playing_sign(const live& l);                       // of the song that plays or is paused
+std::wstring playing_words(const live& l);                 // the same for a screen reader: Playing, Paused on Pixel 9
 bool is_playing_album(const live& l, std::string_view album_id); // plays or is paused in the live queue
 int left_in(const album& a);                               // the song, from 1, where Play goes on in an unfinished album; else 0
 std::wstring play_word(const live& l, std::string_view album_id, int left_in); // Play, Pause, Resume, Resume song 4

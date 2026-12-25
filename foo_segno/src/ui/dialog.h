@@ -19,6 +19,8 @@ public:
     void close();
     bool seen() const { return m_open; }
 
+    std::wstring name() const override; // with what it says
+    void said(std::vector<std::wstring>& all) const override { all.push_back(m_fault); }
     void place(const rect& area) override;
     float step(passed t) override;
     void draw_words(painter& p, const paints& c) override;
@@ -32,6 +34,7 @@ private:
         void lay(const rect& foot);
         void draw(painter& p, const paints& c) override;
         void pressed(int index) override { index ? of.m_close() : of.run(); }
+        std::wstring name_of(int index) const override { return index ? L"Cancel" : of.m_asked.button; }
         dialog& of;
     };
     std::wstring words() const; // of the field

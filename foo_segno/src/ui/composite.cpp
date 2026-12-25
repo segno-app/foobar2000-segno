@@ -119,21 +119,22 @@ int composite::stops() const {
     return n;
 }
 
-void composite::focus(int stop) {
-    part* to = nullptr;
+std::pair<part*, int> composite::part_of(int stop) const {
     for (part* p : m_parts) {
         if (stop < 0) break;
-        if (stop < p->stops()) {
-            to = p;
-            break;
-        }
+        if (stop < p->stops()) return {p, stop};
         stop -= p->stops();
     }
+    return {nullptr, -1};
+}
+
+void composite::focus(int stop) {
+    const auto [to, its] = part_of(stop);
     if (m_focused && m_focused != to) m_focused->focus(-1);
     m_focused = to;
     if (!to) return;
     to->show_ring(m_ring);
-    to->focus(stop);
+    to->focus(its);
     show_focus();
 }
 
@@ -180,6 +181,39 @@ bool composite::key(const key_press& k) {
     case VK_END: m_scroll.go(m_scroll.most()); return true;
     default: return false;
     }
+}
+
+// ---- A screen reader --------------------------------------------------------------------------------------------------
+
+spoken composite::told(int stop, int row) const {
+    const auto [of, its] = part_of(stop);
+    if (!of) return {};
+    spoken made = of->told(its, row);
+    rect& r = made.at;
+    r.top -= m_scroll.y(), r.bottom -= m_scroll.y();
+    if (m_scroll.most() > 0) r.top = std::max(r.top, m_scroll.area().top), r.bottom = std::min(r.bottom, m_scroll.area().bottom);
+    if (r.bottom <= r.top) r = {};
+    return made;
+}
+
+void composite::said(std::vector<std::wstring>& all) const {
+    for (const part* p : m_parts) p->said(all);
+}
+
+void composite::use(int stop, int row) {
+    if (const auto [of, its] = part_of(stop); of) of->use(its, row);
+}
+
+void composite::choose(int stop, int row) {
+    const auto [of, its] = part_of(stop);
+    if (!of) return;
+    focus(stop);
+    of->choose(its, row);
+    show_focus();
+}
+
+void composite::set(int stop, double value) {
+    if (const auto [of, its] = part_of(stop); of) of->set(its, value);
 }
 
 } // namespace segno

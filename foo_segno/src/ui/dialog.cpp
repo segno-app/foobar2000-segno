@@ -22,10 +22,16 @@ void dialog::open(question q) {
     if (m_asked.field.empty()) consist_of({&m_answers});
     else {
         consist_of({&m_field, &m_answers});
-        m_field.open();
+        m_field.open(name());
     }
     place(area()); // before the text, so that the field shows its start
     if (!m_asked.field.empty()) m_field.text(m_asked.text), m_field.select_all();
+}
+
+std::wstring dialog::name() const {
+    std::wstring all = m_asked.title;
+    for (const auto& line : m_asked.lines) all = joined({all, line});
+    return all;
 }
 
 void dialog::close() {

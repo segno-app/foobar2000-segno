@@ -26,7 +26,10 @@ void buttons::hover(std::optional<point> at) {
 
 hint buttons::tip() const {
     for (int i = 0; i < stops(); ++i)
-        if (m_buttons[i].hover.to > 0) return {words_of(i), m_buttons[i].at};
+        if (m_buttons[i].hover.to > 0) {
+            const std::wstring words = words_of(i), keys = keys_of(i);
+            return {words.empty() || keys.empty() ? words : words + L" (" + keys + L")", m_buttons[i].at};
+        }
     return {};
 }
 
@@ -44,6 +47,23 @@ bool buttons::key(const key_press& k) {
     if (!k.plain() || (k.code != VK_SPACE && k.code != VK_RETURN) || stop() < 0) return false;
     if (m_buttons[stop()].on) pressed(stop());
     return true;
+}
+
+spoken buttons::told(int stop, int) const {
+    const auto& b = m_buttons[stop];
+    return {.is = spoken::role::button, .name = name_of(stop), .keys = keys_of(stop), .at = b.at, .on = b.on};
+}
+
+spoken buttons::told_tab(int index, bool marked, int place, int of) const {
+    spoken made = buttons::told(index);
+    made.is = spoken::role::tab;
+    made.chosen = marked;
+    made.place = place, made.of = of;
+    return made;
+}
+
+void buttons::use(int stop, int) {
+    if (m_buttons[stop].on) pressed(stop);
 }
 
 void buttons::draw_plate(painter& p, const paints& c, int index, bool chosen) const {

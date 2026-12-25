@@ -58,6 +58,11 @@ void player_bar::draw_words(painter& p, const paints& c) {
     }
 }
 
+std::wstring player_bar::song::name_of(int) const {
+    const auto& now = of.m_tools.segno.live().now;
+    return joined({L"Show Now Playing", now ? now->title : L"", now ? now->artist : L""});
+}
+
 menu player_bar::song::menu_at(std::optional<point>) { return playing_menu(of.m_tools); }
 
 void player_bar::song::draw(painter& p, const paints& c) {

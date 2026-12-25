@@ -15,6 +15,7 @@ public:
     void lie_over_page(bool over) { m_over = over; }
     void place(const rect& area) override;
     void draw(painter& p, const paints& c) override;
+    std::wstring name() const override { return L"Queue"; }
     // As in queue_list.h; an empty queue takes music anywhere in it.
     void carry(std::optional<point> at, const dragged& what);
     void drop(const dragged& what);
@@ -25,6 +26,7 @@ private:
         void lay(const rect& r) { place(r), m_buttons[0].at = r; }
         void draw(painter& p, const paints& c) override;
         void pressed(int) override { open(area()); }
+        std::wstring name_of(int) const override;
         const std::function<void(const rect&)> open;
     };
     rect empty_place() const;
@@ -40,9 +42,13 @@ private:
 // (FB-UI-04).
 class queue_edge : public part {
 public:
+    struct widths {
+        float now, least, most;
+    };
     struct actions {
         std::function<void(float wider_by)> move; // from where the edge was at the start
         std::function<void()> begin, finish, reset;
+        std::function<widths()> width;
     };
     explicit queue_edge(actions a) : m_do(std::move(a)) {}
 
@@ -57,8 +63,11 @@ public:
     void cancel() override;
     int stops() const override { return 1; }
     bool key(const key_press& k) override;
+    spoken told(int stop, int row = -1) const override;
+    void set(int, double width) override { widen(static_cast<float>(width) - m_do.width().now); }
 
 private:
+    void widen(float by);
     actions m_do;
     std::optional<float> m_from; // where the button went down
     bool m_dragged = false;      // and it is more than a click

@@ -184,7 +184,7 @@ void tiles::focus(int stop) {
 
 bool tiles::key(const key_press& k) {
     if (!k.plain() || m_all.empty()) return false;
-    const size_t from = m_look.rows ? m_first : 0, end = m_look.rows ? std::min(m_all.size(), m_first + in_a_page()) : m_all.size();
+    const auto [from, end] = shown();
     const group& g = m_groups[group_of(m_chosen)];
     const size_t column = (m_chosen - g.start) % m_columns;
     size_t to = m_chosen;
@@ -215,6 +215,29 @@ bool tiles::key(const key_press& k) {
     m_chosen = to;
     if (m_do.pointed) m_do.pointed(static_cast<int>(to));
     return true;
+}
+
+spoken tiles::told(int, int row) const {
+    const auto [from, end] = shown();
+    const int count = static_cast<int>(end - from);
+    if (row < 0) return {.is = spoken::role::list, .name = m_look.name, .at = area(), .rows = count, .row = std::clamp(static_cast<int>(m_chosen) - static_cast<int>(from), 0, count - 1)};
+    const size_t index = from + static_cast<size_t>(row);
+    const tile& t = m_all[index];
+    // What the marks on it say (design guide §4).
+    const auto& l = m_tools.segno.live();
+    const bool playing = is_playing_album(l, t.album_id);
+    const std::wstring heard = t.heard >= heard_least ? L"Unfinished, " + std::to_wstring(std::lround(t.heard * 100)) + L" %" : L"";
+    return {.is = spoken::role::row, .name = joined({t.name, t.line, playing ? playing_words(l) : heard, t.rating ? count_of(t.rating, L"star") : L""}),
+        .at = place_of(index), .chosen = index == m_chosen, .place = row + 1, .of = count};
+}
+
+void tiles::use(int, int row) {
+    if (row >= 0) m_do.open(shown().first + static_cast<size_t>(row));
+}
+
+void tiles::choose(int, int row) {
+    m_chosen = shown().first + static_cast<size_t>(row);
+    if (m_do.pointed) m_do.pointed(static_cast<int>(m_chosen));
 }
 
 // ---- Drawing ----------------------------------------------------------------------------------------------------------

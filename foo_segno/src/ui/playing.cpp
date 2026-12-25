@@ -28,6 +28,13 @@ wchar_t playing_sign(const live& l) {
     return l.state == live::state::playing ? speaker_waves : speaker;
 }
 
+std::wstring playing_words(const live& l) {
+    const auto device = device_of(l);
+    if (device && device->offline) return L"Paused, " + device->name + L" is offline";
+    const std::wstring words = l.state == live::state::playing ? L"Playing" : L"Paused";
+    return device ? words + L" on " + device->name : words;
+}
+
 bool is_playing_album(const live& l, std::string_view album_id) { return l.now && !album_id.empty() && l.now->album_id == album_id; }
 
 bool is_playing_playlist(const live& l, std::string_view id) { return l.now && !id.empty() && l.playlist_id == id; }

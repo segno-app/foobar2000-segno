@@ -44,6 +44,11 @@ bool stars::key(const key_press& k) {
     return true;
 }
 
+spoken stars::told(int, int) const {
+    const std::wstring value = m_rating ? std::to_wstring(m_rating) + L" of " + std::to_wstring(count) : L"None";
+    return {.is = spoken::role::slider, .name = L"Album rating", .at = area(), .value = value, .now = static_cast<double>(m_rating), .most = count, .step = 1};
+}
+
 void stars::draw(painter& p, const paints& c) {
     if (m_album.empty()) return;
     constexpr wchar_t full = 0xE735, empty = 0xE734;

@@ -19,6 +19,8 @@ public:
     void begin();       // the first empty field gets the keyboard, when the panel has it
     light_place light() const;
 
+    std::wstring name() const override { return L"Sign in to Segno"; }
+    void said(std::vector<std::wstring>& all) const override { if (m_wrong >= 0) all.push_back(m_fault); }
     void place(const rect& area) override;
     float step(passed t) override;
     void draw(painter& p, const paints& c) override;
@@ -33,6 +35,7 @@ private:
         void draw(painter& p, const paints& c) override;
         void pressed(int index) override { index ? of.cancel() : of.sign_in(); }
         void lay(const rect& r);
+        std::wstring name_of(int index) const override { return index ? L"Cancel" : L"Sign in"; }
         sign_in_page& of;
     };
     struct menu_button : buttons {

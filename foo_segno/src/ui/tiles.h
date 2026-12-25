@@ -32,6 +32,7 @@ public:
         float gap, most;     // between the covers, and their largest side
         bool words = false;  // name and line under each
         int rows = 0;        // of covers; 0: as many as it takes
+        std::wstring name = L"Albums"; // of all of them, for a screen reader
     };
     struct actions {
         std::function<void(size_t)> open, play;
@@ -65,8 +66,12 @@ public:
     void focus(int stop) override;
     rect focus_place() const override { return grown(place_of(m_chosen), measure_ring); }
     bool key(const key_press& k) override;
+    spoken told(int stop, int row = -1) const override; // the rows are the covers, with a number of rows those that are shown
+    void use(int, int row = -1) override;
+    void choose(int, int row) override;
 
 private:
+    std::pair<size_t, size_t> shown() const { return {m_first, m_look.rows ? std::min(m_all.size(), m_first + in_a_page()) : m_all.size()}; } // from and to
     static constexpr float measure_ring = 4; // from the cover to the frame of the keyboard
     struct group {
         size_t start, end;

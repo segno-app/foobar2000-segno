@@ -1,6 +1,8 @@
 #include "ui/song_list.h"
 
 #include "look/measures.h"
+#include "ui/facts.h"
+#include "ui/playing.h"
 #include "ui/result_tiles.h"
 #include "ui/tiles.h"
 
@@ -223,6 +225,21 @@ bool song_list::key(const key_press& k) {
     }
 }
 
+spoken song_list::told(int, int row) const {
+    const int count = static_cast<int>(m_lines.size());
+    if (row < 0) return {.is = spoken::role::list, .name = L"Songs", .at = area(), .rows = count, .row = m_chosen};
+    const auto i = static_cast<size_t>(row);
+    const song_line& l = m_lines[i];
+    spoken made{.is = spoken::role::row, .name = joined({l.title, l.best ? opens_with_enter : L"", l.line, l.length, is_now(l) ? playing_words(m_tools.segno.live()) : L"", l.missing ? L"Not in the library" : L""}),
+        .at = place_of(i), .on = l.of != song_line::kind::disc, .place = row + 1, .of = count};
+    if (made.on) made.chosen = is_selected(i);
+    return made;
+}
+
+void song_list::use(int, int row) {
+    if (row >= 0 && m_lines[static_cast<size_t>(row)].of != song_line::kind::disc) m_do.play(m_lines[static_cast<size_t>(row)]);
+}
+
 // ---- Drawing ----------------------------------------------------------------------------------------------------------
 
 void song_list::draw(painter& p, const paints& c) {
@@ -242,7 +259,7 @@ void song_list::draw_line(painter& p, const paints& c, size_t i) const {
     const painter::moved strength(p, m_now && l.index < *m_now ? m_look.played : 1, 0, 0);
     const rect in{r.left + plate_out, r.top, r.right - plate_out, r.bottom};
     if (l.of == song_line::kind::disc) return p.text(type::strong, l.title, in, c.ink_secondary);
-    const bool now = l.of != song_line::kind::album && m_now == l.index;
+    const bool now = is_now(l);
     const colour& ink = l.missing ? c.ink_off : now ? c.accent_text : c.ink;
     if (l.of == song_line::kind::song) {
         if (now) p.icon(m_sign, {in.left + row_sign / 2, centre(in).y}, row_sign, c.accent_text);

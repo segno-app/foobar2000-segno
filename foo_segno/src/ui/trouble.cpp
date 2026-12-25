@@ -13,6 +13,8 @@ constexpr const wchar_t* try_again = L"Try Again";
 trouble::trouble(const page_tools& t, std::function<void()> again)
     : buttons(1), m_again(std::move(again)), m_button_width(std::ceil(t.paint.text_width(type::strong, try_again)) + 2 * word_button_side) {}
 
+std::wstring trouble::name_of(int) const { return try_again; }
+
 void trouble::failed(bool gone, std::wstring_view what) {
     m_words = gone ? L"This is no longer in the library." : L"Segno could not load " + std::wstring(what) + L".";
     m_buttons[0].on = m_can_try = !gone;

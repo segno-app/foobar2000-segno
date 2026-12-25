@@ -18,7 +18,7 @@ constexpr int shelf_albums = 100; // of each shelf: some pages of them, also in 
 
 home_page::home_page(const page_tools& t)
     : m_tools(t),
-      m_large(t, {.gap = 0, .most = 1e6f, .rows = 1}, [this] {
+      m_large(t, {.gap = 0, .most = 1e6f, .rows = 1, .name = L"Last played"}, [this] {
           auto a = albums_of(recent);
           a.pointed = [this](int index) { m_beside.name(index < 0 ? nullptr : &m_large.all().front()); };
           return a;

@@ -15,9 +15,11 @@ public:
     void lay(float left, float top); // the first word begins at `left`
 
     void draw(painter& p, const paints& c) override;
+    spoken told(int stop, int = -1) const override { return told_tab(stop, stop == m_marked, stop + 1, stops()); }
 
 private:
     void pressed(int index) override { m_choose(index); }
+    std::wstring name_of(int index) const override { return m_words[static_cast<size_t>(index)]; }
     const std::vector<const wchar_t*> m_words;
     const std::function<void(int)> m_choose;
     std::vector<float> m_wide;

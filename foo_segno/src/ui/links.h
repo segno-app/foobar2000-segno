@@ -21,9 +21,12 @@ public:
     void cancel() override { m_down = -1; }
     int stops() const override { return static_cast<int>(m_links.size()); }
     bool key(const key_press& k) override;
+    spoken told(int stop, int = -1) const override;
+    void use(int stop, int = -1) override { m_open(m_names[m_links[static_cast<size_t>(stop)]].of); }
 
 private:
     int find(point at) const;
+    rect place_of(int link) const;
     const page_tools& m_tools;
     const type m_font;
     const std::function<void(const credit_part&)> m_open;

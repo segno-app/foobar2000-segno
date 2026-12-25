@@ -17,10 +17,12 @@ public:
     void hold(std::optional<tool> one) { m_held = one; } // it has its plate while its flyout is open
     void lay(const rect& bar);
     void draw(painter& p, const paints& c) override;
+    spoken told(int stop, int row = -1) const override;
 
 private:
     void pressed(int index) override { m_do(static_cast<tool>(index), m_buttons[index].at); }
     std::wstring words_of(int index) const override;
+    std::wstring keys_of(int index) const override { return static_cast<tool>(index) == tool::show_queue ? L"Ctrl+Alt+Q" : L""; }
 
     const page_tools& m_tools;
     const std::function<void(tool, const rect&)> m_do;

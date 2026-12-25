@@ -38,6 +38,9 @@ public:
     int stops() const override { return m_all.empty() ? 0 : 1; }
     rect focus_place() const override { return place_of(m_chosen); }
     bool key(const key_press& k) override;
+    spoken told(int stop, int row = -1) const override;
+    void use(int, int row = -1) override;
+    void choose(int, int row) override { m_chosen = static_cast<size_t>(row); }
 
 private:
     rect place_of(size_t index) const;
@@ -56,5 +59,6 @@ private:
 
 // What Enter in the search box opens stands in this box.
 void draw_best(painter& p, const paints& c, const rect& r, bool pointed);
+constexpr const wchar_t* opens_with_enter = L"opens with Enter"; // and a screen reader says this (design guide §6)
 
 } // namespace segno

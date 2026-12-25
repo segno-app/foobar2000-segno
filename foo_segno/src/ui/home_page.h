@@ -12,6 +12,7 @@ class home_page : public page {
 public:
     explicit home_page(const page_tools& t);
 
+    std::wstring name() const override { return L"Home"; }
     void shown() override { load(); }
     void changed(change c) override;
     void place(const rect& area) override;

@@ -11,6 +11,7 @@ class albums_page : public page {
 public:
     explicit albums_page(const page_tools& t);
 
+    std::wstring name() const override { return L"Albums"; }
     void shown() override { load(); }
     void changed(change c) override;
     void place(const rect& area) override;

@@ -1,6 +1,7 @@
 #include "ui/result_tiles.h"
 
 #include "look/measures.h"
+#include "ui/facts.h"
 #include "ui/tiles.h"
 
 #include <utility>
@@ -75,6 +76,18 @@ bool result_tiles::key(const key_press& k) {
     case VK_END: m_chosen = last; return true;
     default: return false;
     }
+}
+
+spoken result_tiles::told(int, int row) const {
+    const int count = static_cast<int>(m_all.size());
+    if (row < 0) return {.is = spoken::role::list, .name = m_round ? L"Artists" : L"Albums", .at = area(), .rows = count, .row = static_cast<int>(m_chosen)};
+    const auto index = static_cast<size_t>(row);
+    return {.is = spoken::role::row, .name = joined({m_all[index].name, m_best && row == 0 ? opens_with_enter : L"", m_all[index].line}),
+        .at = place_of(index), .chosen = index == m_chosen, .place = row + 1, .of = count};
+}
+
+void result_tiles::use(int, int row) {
+    if (row >= 0) m_do.open(static_cast<size_t>(row));
 }
 
 void draw_best(painter& p, const paints& c, const rect& r, bool pointed) {

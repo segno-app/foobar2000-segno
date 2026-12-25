@@ -44,9 +44,19 @@ public:
     virtual bool command(const key_press&) { return false; } // the panel's own shortcuts, for keys that foobar2000 has no use for
     virtual void go(int /*by*/) {}                     // the mouse's buttons for back, -1, and forward, 1
 
-protected:
     // Those that can be used now, in reading order. Where two lie over each other, the later one gets the mouse.
     virtual std::vector<part*> parts() = 0;
+    // For a screen reader, as in part.h.
+    struct spot {
+        part* of = nullptr;
+        int stop = -1, row = -1;
+    };
+    spot told_at(point at);
+    part* with_keyboard() const { return has_keyboard() ? m_focused : nullptr; }
+    void go_to(part& to, int stop, int row);
+    void use(part& of, int stop, int row); // with the keyboard, so that it goes along to what opens
+
+protected:
     virtual part* find(point at);
     virtual bool keeps_keyboard() const { return false; } // Tab goes round in what there is
 

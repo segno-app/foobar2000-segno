@@ -42,10 +42,12 @@ public:
     float step(passed t) override;
     void draw(painter& p, const paints& c) override;
     int first_stop() const override; // the one with the check
+    spoken told(int stop, int row = -1) const override;
     rect focus_place() const override;
 
 private:
     std::wstring words_of(int index) const override { return m_rows[static_cast<size_t>(index)].tip; }
+    std::wstring name_of(int index) const override;
     void pressed(int index) override { m_chosen(m_rows[static_cast<size_t>(index)].run); }
 
     const std::function<void(std::function<void()>)> m_chosen;
@@ -68,6 +70,7 @@ public:
     bool seen() const { return static_cast<bool>(m_make); }
     void changed(); // what it shows may be different
 
+    std::wstring name() const override; // with what it says
     void place(const rect& area) override;
     void draw_words(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override;

@@ -62,6 +62,10 @@ void start_buttons::draw(painter& p, const paints& c) {
     p.icon(sign_more, centre(m_buttons[more].at), sign, c.ink_button);
 }
 
+std::wstring start_buttons::name_of(int index) const {
+    return index == play ? m_word : index == ways ? L"More ways to play" : index == shuffle ? L"Shuffle" : words_of(index);
+}
+
 void start_buttons::pressed(int index) {
     switch (index) {
     case play: return m_do.play();

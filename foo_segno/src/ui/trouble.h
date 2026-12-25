@@ -17,9 +17,11 @@ public:
 
     int stops() const override { return m_can_try ? 1 : 0; }
     void draw(painter& p, const paints& c) override;
+    void said(std::vector<std::wstring>& all) const override { all.push_back(m_words); }
 
 private:
     void pressed(int) override { m_again(); }
+    std::wstring name_of(int) const override;
     const std::function<void()> m_again;
     const float m_button_width;
     std::wstring m_words;

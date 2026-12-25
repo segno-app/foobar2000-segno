@@ -21,6 +21,7 @@ public:
 
     queue_list& list() { return m_list; } // for what is dropped there
     light_place light() const; // behind the cover, for the ground
+    std::wstring name() const override { return L"Now Playing"; }
     void shown() override;     // it opens: the list shows the playing song
     void changed(change c) override;
     void place(const rect& area) override;
@@ -34,7 +35,8 @@ private:
         void lay(const rect& r) { place(r), m_buttons[0].at = r; }
         void draw(painter& p, const paints& c) override;
         void pressed(int) override { of.m_close(); }
-        std::wstring words_of(int) const override { return L"Close Now Playing (Esc)"; }
+        std::wstring words_of(int) const override { return L"Close Now Playing"; }
+        std::wstring keys_of(int) const override { return L"Esc"; }
         now_playing& of;
         steady_cover cover;
     };
@@ -67,7 +69,8 @@ private:
         void lay(const rect& r) { place(r), m_buttons[0].at = r; }
         void draw(painter& p, const paints& c) override;
         void pressed(int) override { close(); }
-        std::wstring words_of(int) const override { return L"Close Now Playing (Esc)"; }
+        std::wstring words_of(int) const override { return L"Close Now Playing"; }
+        std::wstring keys_of(int) const override { return L"Esc"; }
         const std::function<void()> close;
     };
     const page_tools& m_tools;

@@ -18,6 +18,7 @@ public:
     void ask(std::wstring words); // the results before stay until there is an answer
     void open_best();             // Enter in the search box. Before the answer is there it waits for it
 
+    std::wstring name() const override { return L"Search results"; }
     void shown() override;
     void changed(change c) override;
     void place(const rect& area) override;
@@ -34,6 +35,7 @@ private:
         int stops() const override { return m_buttons[0].on ? 1 : 0; }
         void draw(painter& p, const paints& c) override;
         void pressed(int) override { of.choose(tab); }
+        std::wstring name_of(int) const override;
         search_page& of;
         const int tab;
         int total = 0;

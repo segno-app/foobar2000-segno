@@ -66,6 +66,9 @@ public:
     rect focus_place() const override { return place_of(m_chosen < 0 ? 0 : static_cast<size_t>(m_chosen)); }
     void focus(int stop) override;
     bool key(const key_press& k) override;
+    spoken told(int stop, int row = -1) const override; // the rows are the lines
+    void use(int, int row = -1) override;
+    void choose(int, int row) override { choose(row, 1, false); }
 
 private:
     float height_of(const song_line& l) const;
@@ -77,6 +80,7 @@ private:
     bool is_selected(size_t line) const; // a heading, when all its songs are
     bool forget_selection(); // false: there was none
     void keep_selection(const std::vector<song_line>& next);
+    bool is_now(const song_line& l) const { return l.is_song() && m_now == l.index; }
     void draw_line(painter& p, const paints& c, size_t i) const;
 
     const page_tools& m_tools;

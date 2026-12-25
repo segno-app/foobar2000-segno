@@ -15,6 +15,7 @@ public:
     playlist_view(const page_tools& t, playlist known);
     const std::string& id() const { return m_playlist.id; }
 
+    std::wstring name() const override { return m_playlist.name; }
     page_colour colour() const override;
     void shown() override { load(); }
     void changed(change c) override;

@@ -2,6 +2,8 @@
 
 #include "look/measures.h"
 
+#include <cmath>
+
 namespace segno {
 
 using namespace measure;
@@ -17,6 +19,11 @@ bool volume::key(const key_press& k) {
     if (!k.plain() || (k.code != VK_LEFT && k.code != VK_RIGHT)) return false;
     by(k.code == VK_RIGHT ? 0.05f : -0.05f);
     return true;
+}
+
+spoken volume::told(int, int) const {
+    const int percent = static_cast<int>(std::lround(m_tools.segno.volume() * 100));
+    return {.is = spoken::role::slider, .name = L"Volume", .at = area(), .value = std::to_wstring(percent) + L" %", .now = static_cast<double>(percent), .most = 100, .step = 5};
 }
 
 void volume::draw(painter& p, const paints& c) {

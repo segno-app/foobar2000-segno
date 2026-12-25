@@ -14,6 +14,8 @@ public:
     void wheel(float notches) override { by(notches * 0.05f); }
     int stops() const override { return 1; }
     bool key(const key_press& k) override;
+    spoken told(int stop, int row = -1) const override;
+    void set(int, double percent) override { m_tools.segno.set_volume(static_cast<float>(percent / 100)); }
 
 private:
     void by(float more) { m_tools.segno.set_volume(std::clamp(m_tools.segno.volume() + more, 0.f, 1.f)); }

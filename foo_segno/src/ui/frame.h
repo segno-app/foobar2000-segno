@@ -51,8 +51,9 @@ public:
     bool key(const key_press& k) override; // also Esc and the keys that scroll
     bool command(const key_press& k) override;
 
-private:
     std::vector<part*> parts() override;
+
+private:
     part* find(point at) override;
     bool keeps_keyboard() const override { return m_flyout.seen() || m_dialog.seen(); }
     part& front_page();

@@ -13,6 +13,7 @@ class artist_view : public page {
 public:
     artist_view(const page_tools& t, std::string id, std::wstring name);
 
+    std::wstring name() const override { return m_artist.name; }
     page_colour colour() const override;
     void shown() override { load(); }
     void changed(change c) override;

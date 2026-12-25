@@ -25,7 +25,7 @@ private:
     void move(std::vector<service::queue_row> rows, size_t gap);
     // One song further, or one album when they are one.
     std::optional<size_t> gap_beside(const std::vector<service::queue_row>& rows, bool album, bool down) const;
-    told answered();
+    segno::told answered();
 
     const page_tools& m_tools;
     std::optional<point> m_over;

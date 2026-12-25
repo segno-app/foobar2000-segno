@@ -18,11 +18,13 @@ public:
     void show(const album& a);
     float lay(float left, float top, float width); // gives its height
     int stops() const override { return m_facts.empty() ? 0 : 1; }
+    spoken told(int stop, int row = -1) const override;
     void draw(painter& p, const paints& c) override;
     std::function<void()> folded; // its height is another now
 
 private:
     void pressed(int) override;
+    std::wstring name_of(int) const override { return L"Details"; }
     const page_tools& m_tools;
     std::vector<std::pair<const wchar_t*, std::wstring>> m_facts;
     std::wstring m_genres;
@@ -34,6 +36,7 @@ class album_view : public page {
 public:
     album_view(const page_tools& t, album known);
 
+    std::wstring name() const override { return m_album.name; }
     page_colour colour() const override;
     void shown() override { load(); }
     void changed(change c) override;

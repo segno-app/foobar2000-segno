@@ -22,6 +22,12 @@ constexpr const wchar_t* show_all = L"Show all";
 constexpr size_t tile_rows = 2, first_songs = 20; // of each kind while all are shown
 constexpr int more = 100;
 
+// Within a sentence.
+std::wstring lower(std::wstring kind) {
+    kind.front() = static_cast<wchar_t>(std::towlower(kind.front()));
+    return kind;
+}
+
 // Equal matches come by their plays, so a play between two answers can bring one again.
 template <class T>
 void add_new(std::vector<T>& all, std::vector<T> next) {
@@ -202,9 +208,7 @@ void search_page::show() {
         all.push_back(lists[i]);
     }
     if (all.size() == 1) { // the tab stays: other words may find some of its kind
-        std::wstring none = kinds[tab];
-        none.front() = static_cast<wchar_t>(std::towlower(none.front()));
-        m_trouble.say(L"No " + none + L" found.");
+        m_trouble.say(L"No " + lower(kinds[tab]) + L" found.");
         all.push_back(&m_trouble);
     }
     consist_of(std::move(all));
@@ -234,6 +238,8 @@ void search_page::lay() {
     }
     m_scroll.place({left, r.top, left + wide, r.bottom}, y + margin - r.top);
 }
+
+std::wstring search_page::kind_heading::name_of(int) const { return show_all + (L" " + lower(kinds[tab])); }
 
 void search_page::kind_heading::lay(float left, float top, float wide) {
     place({left, top, left + wide, top + heading_line});

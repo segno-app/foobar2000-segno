@@ -81,6 +81,12 @@ bool waveform::key(const key_press& k) {
     return true;
 }
 
+spoken waveform::told(int, int) const {
+    const auto seconds = [](int64_t ms) { return static_cast<double>(ms) / 1000; };
+    return {.is = spoken::role::slider, .name = L"Seek", .at = area(), .value = place_in_song(shown_place()) + L" of " + song_length(duration()),
+        .now = seconds(shown_place()), .most = seconds(duration()), .step = seconds(seek_step)};
+}
+
 std::vector<float> waveform::in_parts(std::span<const float> values, int n) {
     std::vector<float> all(static_cast<size_t>(n), 0.f);
     if (values.empty()) return all;

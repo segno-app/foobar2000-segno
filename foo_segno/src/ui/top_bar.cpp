@@ -33,6 +33,13 @@ void top_bar::draw(painter& p, const paints& c) {
     for (int i = 0; i < section_count; ++i) draw_tab(p, c, first_section + i, names[i], static_cast<int>(m_marked) == i);
 }
 
+std::wstring top_bar::name_of(int index) const { return index == back ? words_of(back) : names[index - first_section]; }
+
+spoken top_bar::told(int stop, int row) const {
+    if (stop == back) return buttons::told(back, row);
+    return told_tab(stop, stop - first_section == static_cast<int>(m_marked), stop - first_section + 1, section_count);
+}
+
 void top_bar::pressed(int index) { index == back ? m_do.back() : m_do.open(static_cast<section>(index - first_section)); }
 
 } // namespace segno

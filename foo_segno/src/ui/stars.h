@@ -20,6 +20,8 @@ public:
     void cancel() override { m_down = 0; }
     int stops() const override { return m_album.empty() ? 0 : 1; }
     bool key(const key_press& k) override;
+    spoken told(int stop, int row = -1) const override;
+    void set(int, double rating) override { rate(static_cast<int>(rating + 0.5)); }
 
 private:
     int star_at(point at) const; // 1 to 5

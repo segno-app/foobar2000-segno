@@ -70,6 +70,16 @@ void details::draw(painter& p, const paints& c) {
     }
 }
 
+// Open, it says all the facts: they are no stops of their own.
+spoken details::told(int stop, int row) const {
+    spoken made = buttons::told(stop, row);
+    made.is = spoken::role::fold;
+    made.chosen = !m_tools.memory.details_folded;
+    if (*made.chosen)
+        for (const auto& [label, value] : m_facts) made.name = joined({made.name, label + (L" " + value)});
+    return made;
+}
+
 void details::pressed(int) {
     auto memory = m_tools.memory;
     memory.details_folded = !memory.details_folded;

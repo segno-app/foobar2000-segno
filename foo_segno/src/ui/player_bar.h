@@ -19,6 +19,7 @@ public:
     player_bar(const page_tools& t, std::function<void()> open_now_playing, std::function<void(const rect&)> open_play_on);
     void changed(change c);
 
+    std::wstring name() const override { return L"Player"; }
     void place(const rect& area) override;
     float step(passed t) override;
     void draw_words(painter& p, const paints& c) override;
@@ -34,6 +35,8 @@ private:
         void hover(std::optional<point> at) override { buttons::hover(at), on_cover = at && inside(of.m_cover_place, *at); }
         menu menu_at(std::optional<point>) override;
         hint tip() const override { return on_cover ? hint{L"Show Now Playing (Ctrl+Alt+N)", of.m_cover_place} : hint{}; }
+        std::wstring name_of(int) const override; // with the song
+        std::wstring keys_of(int) const override { return L"Ctrl+Alt+N"; }
         player_bar& of;
         bool on_cover = false;
     };

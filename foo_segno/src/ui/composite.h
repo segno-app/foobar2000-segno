@@ -3,6 +3,7 @@
 #include "draw/scroller.h"
 #include "ui/part.h"
 
+#include <utility>
 #include <vector>
 
 namespace segno {
@@ -30,6 +31,12 @@ public:
     void show_ring(bool on) override;
     bool key(const key_press& k) override; // the part that has the keyboard first, then the keys that scroll
 
+    spoken told(int stop, int row = -1) const override;
+    void said(std::vector<std::wstring>& all) const override;
+    void use(int stop, int row = -1) override;
+    void choose(int stop, int row) override;
+    void set(int stop, double value) override;
+
 protected:
     point below(const rect& r) const { return {r.left, r.bottom - m_scroll.y()}; } // where a menu of this button opens, on the panel
     // In reading order. Not while one of them is being pressed: what replaces them comes with an answer or a change.
@@ -42,6 +49,7 @@ protected:
 
 private:
     point inside_point(point at) const { return {at.x, at.y + m_scroll.y()}; }
+    std::pair<part*, int> part_of(int stop) const; // and which of its stops it is; no part for -1
     void show_focus();
     void take_focus(part& over); // it has taken the keyboard itself
 

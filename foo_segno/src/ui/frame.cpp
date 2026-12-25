@@ -44,7 +44,8 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
       m_player_bar(m_tools, [this] { show_now_playing(true); }, [this](const rect& at) { open_flyout(at, true, devices_look(), [this] { return devices_of(m_tools.segno); }); }),
       m_queue(m_tools, [this](const rect& at) { open_djs(at); }),
       m_edge({.move = [this](float wider_by) { drag_queue(wider_by); }, .begin = [this] { m_drag_width = m_queue_width; },
-          .finish = [this] { m_remember(m_memory); }, .reset = [this] { m_drag_width = 0, drag_queue(0), m_remember(m_memory); }}), m_news(m_tools), m_flyout([this] { close_flyout(); }), m_djs(m_tools),
+          .finish = [this] { m_remember(m_memory); }, .reset = [this] { m_drag_width = 0, drag_queue(0), m_remember(m_memory); },
+          .width = [this] { return queue_edge::widths{m_queue_width, measure::queue_least, queue_width(measure::queue_most, m_w)}; }}), m_news(m_tools), m_flyout([this] { close_flyout(); }), m_djs(m_tools),
       m_dialog(m_tools, [this] { close_dialog(); }, [this](int stop) { set_focus(&m_dialog, stop); }) {
     m_queue_way.jump(memory.queue_open ? 1.f : 0.f);
     s.listen(m_alive, m_tools.arrives<change>(m_alive, [this](change c) { changed(c); }));

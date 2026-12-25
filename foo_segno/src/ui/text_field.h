@@ -22,7 +22,8 @@ public:
         : m_tools(t), m_name(std::move(name)), m_hint(std::move(hint)), m_secret(secret), m_do(std::move(a)) {}
     ~text_field() { close(); }
 
-    void open();
+    // what: said before its name by a screen reader, because Windows knows nothing of what is drawn around it (FB-UI-06).
+    void open(const std::wstring& what = {});
     void close();
     std::wstring text() const;
     void text(const std::wstring& t);
@@ -33,6 +34,7 @@ public:
     void draw(painter& p, const paints& c) override;
     bool press(point at, mouse_press c) override; // beside the letters, on the frame
     int stops() const override { return 1; }
+    spoken told(int, int = -1) const override { return {.is = spoken::role::field, .name = m_name, .at = area()}; }
     // The letters go in here only while the panel has the keyboard: a page that wants them must not take them from elsewhere.
     void focus(int stop) override;
     void show_ring(bool on) override;
@@ -47,6 +49,7 @@ private:
     LRESULT message(UINT m, WPARAM wp, LPARAM lp);
     LRESULT coloured(HDC dc);
     void draw_hint();
+    void name_window(const std::wstring* name) const; // nothing: it is about to go
     void take();                                           // the letters, when it is its turn
     void later(const std::function<void()>& f) const { m_tools.box->post(alive(), f); } // in a message of the panel, not of this window
 

@@ -180,4 +180,34 @@ bool root::tab(bool back) {
 
 bool root::key(const key_press& k) { return has_keyboard() && m_focused->key(k); }
 
+// ---- A screen reader --------------------------------------------------------------------------------------------------
+
+// Of two that lie over each other the later one, as for the mouse.
+root::spot root::told_at(point at) {
+    const auto all = parts();
+    for (part* of : all | std::views::reverse) {
+        if (!inside(of->area(), at)) continue;
+        for (int stop = of->stops(); stop-- > 0;) {
+            const spoken s = of->told(stop);
+            if (!s.is_told() || !inside(s.at, at)) continue;
+            for (int row = 0; row < s.rows; ++row)
+                if (inside(of->told(stop, row).at, at)) return {of, stop, row};
+            return {of, stop};
+        }
+        return {of};
+    }
+    return {};
+}
+
+void root::go_to(part& to, int stop, int row) {
+    cancel_press();
+    set_focus(&to, stop);
+    if (row >= 0) to.choose(stop, row);
+}
+
+void root::use(part& of, int stop, int row) {
+    go_to(of, stop, row);
+    of.use(stop, row);
+}
+
 } // namespace segno

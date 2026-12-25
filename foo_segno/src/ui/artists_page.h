@@ -10,6 +10,7 @@ class artists_page : public page {
 public:
     explicit artists_page(const page_tools& t);
 
+    std::wstring name() const override { return L"Artists"; }
     void shown() override { load(); }
     void changed(change c) override;
     void place(const rect& area) override;

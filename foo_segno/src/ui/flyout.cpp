@@ -1,6 +1,7 @@
 #include "ui/flyout.h"
 
 #include "look/measures.h"
+#include "ui/facts.h"
 
 #include <cmath>
 
@@ -37,6 +38,20 @@ float flyout_rows::step(passed t) {
 int flyout_rows::first_stop() const {
     const auto chosen = std::ranges::find(m_rows, true, &flyout_row::checked);
     return chosen == m_rows.end() ? 0 : static_cast<int>(chosen - m_rows.begin());
+}
+
+// A command has only its words, and its keys at its end.
+std::wstring flyout_rows::name_of(int index) const {
+    const flyout_row& r = m_rows[static_cast<size_t>(index)];
+    return m_aside_at_end ? r.words : joined({r.words, r.aside, without_ends(r.below), r.tip, r.waits ? L"Starting" : L""});
+}
+
+spoken flyout_rows::told(int stop, int row) const {
+    spoken made = buttons::told(stop, row);
+    const flyout_row& r = m_rows[static_cast<size_t>(stop)];
+    if (m_aside_at_end) made.keys = r.aside;
+    else made.is = spoken::role::row, made.chosen = r.checked || r.lit, made.place = stop + 1, made.of = stops();
+    return made;
 }
 
 rect flyout_rows::focus_place() const { return focused() < 0 ? area() : m_buttons[static_cast<size_t>(focused())].at; }
@@ -80,6 +95,8 @@ flyout::flyout(std::function<void()> close)
     : m_close(std::move(close)), m_list([this](std::function<void()> run) { choose(std::move(run)); }), m_commands([this](std::function<void()> run) { choose(std::move(run)); }) {
     m_commands.asides_at_end();
 }
+
+std::wstring flyout::name() const { return joined({m_look.head, m_look.below, m_note}); }
 
 void flyout::choose(std::function<void()> run) {
     m_close();

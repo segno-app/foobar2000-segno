@@ -41,9 +41,17 @@ void links::release(point at) {
 
 bool links::key(const key_press& k) {
     if (!k.plain() || (k.code != VK_RETURN && k.code != VK_SPACE)) return false;
-    m_open(m_names[m_links[static_cast<size_t>(focused())]].of);
+    use(focused());
     return true;
 }
+
+rect links::place_of(int link) const {
+    const rect& r = area();
+    const auto& n = m_names[m_links[static_cast<size_t>(link)]];
+    return {r.left + n.left, r.top, std::min(r.right, r.left + n.right), r.bottom};
+}
+
+spoken links::told(int stop, int) const { return {.is = spoken::role::link, .name = m_names[m_links[static_cast<size_t>(stop)]].of.text, .at = place_of(stop)}; }
 
 void links::draw(painter& p, const paints& c) {
     const rect& r = area();
@@ -52,15 +60,11 @@ void links::draw(painter& p, const paints& c) {
         const float left = r.left + n.left;
         if (left < r.right) p.text(m_font, n.of.text, {left, r.top, std::min(r.right, left + n.right - n.left + 1), r.bottom}, words);
     }
-    const auto place = [&](int i) {
-        const auto& n = m_names[m_links[static_cast<size_t>(i)]];
-        return rect{r.left + n.left, r.top, std::min(r.right, r.left + n.right), r.bottom};
-    };
     if (m_pointed >= 0) {
-        const rect at = place(m_pointed);
+        const rect at = place_of(m_pointed);
         p.box({at.left, at.bottom - 4, at.right, at.bottom - 3}, 0, words);
     }
-    if (stop() >= 0) p.edge(grown(place(stop()), 3), measure::corner, measure::focus_line, c.ink);
+    if (stop() >= 0) p.edge(grown(place_of(stop()), 3), measure::corner, measure::focus_line, c.ink);
 }
 
 } // namespace segno

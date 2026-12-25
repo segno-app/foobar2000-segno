@@ -1,9 +1,13 @@
 #include "ui/text_field.h"
 
 #include "look/measures.h"
+#include "ui/facts.h"
 #include "ui/keys.h"
 
+#include <initguid.h>
+
 #include <commctrl.h>
+#include <oleacc.h>
 
 #include <cmath>
 
@@ -15,12 +19,14 @@ using namespace measure;
 
 constexpr WPARAM ctrl_f = 6, ctrl_backspace = 0x7F; // as letters
 
-void text_field::open() {
+void text_field::open(const std::wstring& what) {
     if (m_edit || !m_tools.window) return;
     const auto instance = reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(m_tools.window, GWLP_HINSTANCE));
     const DWORD style = WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL | (m_secret ? ES_PASSWORD : 0);
     m_edit = CreateWindowExW(0, L"EDIT", L"", style, 0, 0, 0, 0, m_tools.window, nullptr, instance, nullptr);
     if (!m_edit) return;
+    const std::wstring name = aloud(joined({what, m_name}));
+    name_window(&name);
     if (m_secret) SendMessageW(m_edit, EM_SETPASSWORDCHAR, 0x25CF, 0);
     SetWindowSubclass(m_edit, procedure, 0, reinterpret_cast<DWORD_PTR>(this));
     m_place = {};
@@ -32,10 +38,19 @@ void text_field::close() {
     if (m_edit) {
         if (here()) SetFocus(m_tools.window);
         RemoveWindowSubclass(m_edit, procedure, 0);
+        name_window(nullptr);
         DestroyWindow(std::exchange(m_edit, nullptr));
     }
     if (m_font) DeleteObject(std::exchange(m_font, nullptr));
     if (m_brush) DeleteObject(std::exchange(m_brush, nullptr));
+}
+
+// Without COM, as in most tests, it has no name.
+void text_field::name_window(const std::wstring* name) const {
+    ComPtr<IAccPropServices> names;
+    if (FAILED(CoCreateInstance(CLSID_AccPropServices, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&names)))) return;
+    if (name) names->SetHwndPropStr(m_edit, static_cast<DWORD>(OBJID_CLIENT), CHILDID_SELF, PROPID_ACC_NAME, name->c_str());
+    else names->ClearHwndProps(m_edit, static_cast<DWORD>(OBJID_CLIENT), CHILDID_SELF, &PROPID_ACC_NAME, 1);
 }
 
 std::wstring text_field::text() const {

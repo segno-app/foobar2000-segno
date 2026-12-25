@@ -41,6 +41,8 @@ rect queue_column::empty_place() const {
     return at(r.left + queue_side, std::max(top + 12, std::round((top + r.bottom - queue_empty) / 2)), width(r) - 2 * queue_side, queue_empty);
 }
 
+std::wstring queue_column::start::name_of(int) const { return start_word; }
+
 void queue_column::start::draw(painter& p, const paints& c) {
     p.box(area(), corner, c.plate);
     draw_plate(p, c, 0, false);
@@ -135,10 +137,20 @@ void queue_edge::cancel() {
 
 bool queue_edge::key(const key_press& k) {
     if (!k.plain() || (k.code != VK_LEFT && k.code != VK_RIGHT)) return false;
-    m_do.begin();
-    m_do.move(k.code == VK_LEFT ? queue_edge_step : -queue_edge_step);
-    m_do.finish();
+    widen(k.code == VK_LEFT ? queue_edge_step : -queue_edge_step);
     return true;
+}
+
+void queue_edge::widen(float by) {
+    m_do.begin();
+    m_do.move(by);
+    m_do.finish();
+}
+
+spoken queue_edge::told(int, int) const {
+    const widths w = m_do.width();
+    return {.is = spoken::role::slider, .name = L"Resize queue", .at = area(), .value = std::to_wstring(std::lround(w.now)),
+        .least = w.least, .now = w.now, .most = w.most, .step = queue_edge_step};
 }
 
 } // namespace segno

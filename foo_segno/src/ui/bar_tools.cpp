@@ -21,8 +21,14 @@ std::wstring bar_tools::words_of(int index) const {
         return now && !now->name.empty() ? L"DJ: " + now->name : L"DJ";
     }
     case tool::queues: return L"Queues";
-    default: return L"Queue (Ctrl+Alt+Q)";
+    default: return L"Queue";
     }
+}
+
+spoken bar_tools::told(int stop, int row) const {
+    spoken made = buttons::told(stop, row);
+    if (static_cast<tool>(stop) == tool::show_queue) made.is = spoken::role::toggle, made.chosen = m_queue_open;
+    return made;
 }
 
 void bar_tools::draw(painter& p, const paints& c) {

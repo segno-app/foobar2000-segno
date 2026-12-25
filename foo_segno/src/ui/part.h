@@ -2,10 +2,12 @@
 
 #include "draw/painter.h"
 #include "ui/menu.h"
+#include "ui/spoken.h"
 
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace segno {
 
@@ -68,6 +70,16 @@ public:
     virtual void show_ring(bool on) { m_ring = on; } // off while the window does not have the keyboard
     virtual bool key(const key_press&) { return false; } // true: used
 
+    // A screen reader (FB-UI-06). It is told of every stop what it is, and of a list also its rows: without a row, or with -1, the stop
+    // itself is meant. What it does with them is what mouse and keyboard can do too.
+    virtual std::wstring name() const { return {}; } // of all of it, where it is more than its stops
+    virtual spoken told(int /*stop*/, int /*row*/ = -1) const { return {}; }
+    virtual void said(std::vector<std::wstring>& /*all*/) const {} // what went wrong or was done: words that are no stop
+    virtual void use(int /*stop*/, int /*row*/ = -1) {}            // as a click, or Enter on a row
+    virtual void choose(int /*stop*/, int /*row*/) {}              // the row gets the keyboard, once its list has it
+    virtual void set(int /*stop*/, double /*value*/) {}            // of a slider
+    int number() const { return m_number; }                        // no other part had it or gets it
+
     // For post_box::post(): what arrives for a part that is gone by then is dropped.
     std::weak_ptr<const void> alive() const { return m_alive; }
 
@@ -78,6 +90,8 @@ private:
     rect m_area{};
     int m_stop = -1;
     bool m_ring = true;
+    static inline int s_parts = 0;
+    const int m_number = ++s_parts;
     std::shared_ptr<const void> m_alive = std::make_shared<char>();
 };
 
