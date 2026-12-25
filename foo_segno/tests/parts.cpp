@@ -225,6 +225,55 @@ TEST(waveform_once, "FB-UI-03: the values of a song are asked for once, and agai
     CHECK(b.segno.count("waveform") == 2);
 }
 
+TEST(waveform_again, "FB-UI-03: values that Segno gave no answer for are asked for again once it is back, however late that comes out, and not without end") {
+    bench b;
+    b.segno.waveforms = stand_in::mood::fails;
+    waveform w(b.f.tools(), waveform::look::in_the_bar);
+    w.place({100, 0, 300, 32});
+    const auto pass = [&] { b.settle(), w.step(at_once); };
+    const auto back = [&] {
+        b.segno.state = connection::online;
+        w.changed(change::connection);
+    };
+    b.segno.done.clear();
+    w.step(at_once), pass(), pass();
+    CHECK(b.segno.count("waveform a-red-4") == 1);
+    b.segno.state = connection::reconnecting;
+    w.changed(change::connection), pass();
+    CHECK(b.segno.count("waveform a-red-4") == 1);
+    w.press({150, 10}, false);
+    back(), w.step(at_once);
+    CHECK(b.segno.count("waveform a-red-4") == 2 && w.shown_place() == 73000); // the drag goes on
+    back(); // before the answer
+    pass(), pass();
+    CHECK(b.segno.count("waveform a-red-4") == 3);
+    b.segno.waveforms = stand_in::mood::gone; // it has none
+    back(), pass(), back(), pass();
+    CHECK(b.segno.count("waveform a-red-4") == 4);
+}
+
+TEST(waveforms_again_in_frame, "FB-UI-03: the player bar and Now Playing, and its colours, take up what was missing once Segno is back") {
+    bench b;
+    b.segno.waveforms = b.segno.pictures = stand_in::mood::fails;
+    b.segno.jump(4);
+    b.segno.start(1, 0, 0, true); // another cover
+    b.settle();
+    b.f.show_now_playing(true);
+    b.settle();
+    const auto ground = b.f.caption().ground;
+    b.segno.waveforms = b.segno.pictures = stand_in::mood::answers;
+    b.segno.done.clear();
+    b.segno.tell(change::connection);
+    b.settle();
+    CHECK(b.segno.count("waveform") == 1 && b.f.caption().ground != ground);
+    b.f.show_now_playing(false);
+    b.settle();
+    CHECK(b.segno.count("waveform") == 2);
+    b.segno.tell(change::connection);
+    b.settle();
+    CHECK(b.segno.count("waveform") == 2);
+}
+
 TEST(time_goes_on, "FB-Q-01: the time beside the waveform needs a frame each second, and none while the song is paused") {
     live l;
     l.state = live::state::playing;

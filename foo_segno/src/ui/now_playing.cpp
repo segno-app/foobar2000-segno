@@ -44,6 +44,7 @@ void now_playing::show_list(bool other_music) {
 }
 
 void now_playing::changed(change c) {
+    m_wave.changed(c);
     if (c == change::rating && m_tools.segno.live().now && m_tools.segno.rated().id == m_tools.segno.live().now->album_id)
         m_stars.show(m_tools.segno.rated().id, m_tools.segno.rated().rating);
     if (c != change::live) return;

@@ -19,6 +19,22 @@ int64_t waveform::shown_place() const { return m_drag ? *m_drag : std::clamp<int
 
 int waveform::bars() const { return m_look == look::on_the_floor ? wave_values : std::max(1, static_cast<int>(width(area()) / wave_pitch)); }
 
+void waveform::changed(change c) {
+    if (c == change::connection && m_tools.segno.connection() == connection::online) m_back = true;
+}
+
+void waveform::ask() {
+    m_unanswered = m_back = false;
+    if (m_song.empty()) return;
+    m_tools.segno.waveform(m_song, alive(), m_tools.answers<std::vector<float>>(alive(), [this, song = m_song](answer<std::vector<float>> a) {
+        if (song != m_song) return;
+        m_unanswered = !a.value && !a.gone;
+        if (!a.value) return;
+        m_values = std::move(*a.value);
+        m_grown.to = 1;
+    }));
+}
+
 float waveform::step(passed t) {
     const auto& l = m_tools.segno.live();
     if (const std::string song = l.now ? l.now->song_id : ""; song != m_song) {
@@ -26,13 +42,8 @@ float waveform::step(passed t) {
         m_values.clear();
         m_grown.jump(0);
         m_drag = {};
-        if (!song.empty())
-            m_tools.segno.waveform(song, alive(), m_tools.answers<std::vector<float>>(alive(), [this, song](answer<std::vector<float>> a) {
-                if (song != m_song || !a.value) return;
-                m_values = std::move(*a.value);
-                m_grown.to = 1;
-            }));
-    }
+        ask();
+    } else if (m_unanswered && m_back) ask();
     float next = next_step(m_grown.step(t));
     if (l.state == live::state::playing && duration() > 0 && !m_drag) {
         // When the next bar is reached.

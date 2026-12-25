@@ -56,6 +56,7 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
 void frame::changed(change c) {
     if (c == change::connection) {
         m_covers.try_again();
+        take_cover();
         if (const bool in = m_tools.segno.connection() != connection::signed_out; in != m_signed_in) {
             close_flyout();
             close_dialog();
@@ -107,6 +108,7 @@ void frame::take_cover() {
     m_cover = now->cover;
     m_tools.segno.cover(m_cover, cover_colours_side, m_alive, m_tools.answers<std::vector<uint32_t>>(m_alive, [this, of = m_cover](answer<std::vector<uint32_t>> a) {
         if (of != m_cover) return;
+        if (!a.value && !a.gone) m_cover = {}; // no answer: asked again with the connection or the next change
         m_cover_colours = a.value ? cover_colours(*a.value) : standard_now_playing;
         m_playing_colours.go(now_playing_paints(m_cover_colours));
     }));
