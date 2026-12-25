@@ -21,6 +21,7 @@ wchar_t device_sign(device_kind kind);
 wchar_t playing_sign(const live& l);                       // of the song that plays or is paused
 const colour& playing_ink(const live& l, const paints& c); // of that sign beside words: another device's is quieter
 std::wstring playing_words(const live& l);                 // the same for a screen reader: Playing, Paused on Pixel 9
+const live::entry* next_in(const live& l);                 // what comes after the song that plays; null: nothing
 bool is_playing_album(const live& l, std::string_view album_id); // plays or is paused in the live queue
 int left_in(const album& a);                               // the song, from 1, where Play goes on in an unfinished album; else 0
 std::wstring word_of_live(const live& l);                  // what Play does with it: Pause, Resume

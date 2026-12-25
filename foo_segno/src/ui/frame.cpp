@@ -28,7 +28,7 @@ std::unique_ptr<page> make_page(const page_tools& t, section s) {
 frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window, frame_memory memory, std::function<void(const frame_memory&)> remember,
     std::function<bool()> light)
     : root(p), m_remember(std::move(remember)), m_light(std::move(light)), m_memory(memory), m_signed_in(s.connection() != connection::signed_out),
-      m_page_colours(neutral_paints(m_light())), m_playing_colours(now_playing_paints(standard_playing)), m_covers(p, s, box),
+      m_page_colours(neutral_paints(m_light())), m_covers(p, s, box),
       m_tools{p, m_covers, s, std::move(box), window, m_memory,
           [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
           [this](question q) { ask(std::move(q)); }, [this](menu m, rect at) { show_menu(std::move(m), at, opens::by_left); },
@@ -92,7 +92,7 @@ void frame::take_colours() {
     paints now = page ? page_paints(*page) : neutral_paints(m_light());
     put_tile(now, playing);
     m_page_colours.go(now);
-    m_playing_colours.go(now_playing_paints(playing.value_or(standard_playing)));
+    m_now_playing.wear(now_playing_paints(playing.value_or(standard_playing)), m_playing_cover.answered);
 }
 
 void frame::follow_page() {
@@ -103,17 +103,29 @@ void frame::follow_page() {
     ask_colours(&frame::m_page_cover);
 }
 
-// The last colours stay until there are others, also while nothing plays.
+// The last colours stay until there are others, also while nothing plays. The next song's are asked for ahead: Now Playing changes to them.
 void frame::follow_cover() {
-    const auto& now = m_tools.segno.live().now;
-    if (!now || now->cover == m_playing_cover.cover) return;
-    m_playing_cover.cover = now->cover;
-    ask_colours(&frame::m_playing_cover);
+    const auto& l = m_tools.segno.live();
+    if (l.now && l.now->cover != m_playing_cover.cover) {
+        if (l.now->cover == m_next_cover.cover && m_next_cover.answered) {
+            m_playing_cover = m_next_cover;
+            take_colours();
+        } else {
+            m_playing_cover.cover = l.now->cover;
+            ask_colours(&frame::m_playing_cover);
+            take_colours(); // Now Playing hears that it has to wait
+        }
+    }
+    const auto* const next = next_in(l);
+    if (!next || !next->song || next->song->cover == m_next_cover.cover) return;
+    m_next_cover = {next->song->cover, {}};
+    ask_colours(&frame::m_next_cover);
 }
 
 // Without an answer they are asked for again when the connection changes.
 void frame::ask_colours(cover_colours_of frame::*of) {
     const cover_id cover = (this->*of).cover;
+    (this->*of).answered = cover.id.empty();
     if (cover.id.empty()) {
         (this->*of).known = {};
         return take_colours();
@@ -121,6 +133,7 @@ void frame::ask_colours(cover_colours_of frame::*of) {
     m_tools.segno.cover(cover, cover_colours_side, m_alive, m_tools.answers<std::vector<uint32_t>>(m_alive, [this, of, cover](answer<std::vector<uint32_t>> a) {
         if (cover != (this->*of).cover) return;
         (this->*of).known = a.value ? std::optional(cover_colours(*a.value)) : std::nullopt;
+        (this->*of).answered = true;
         take_colours();
     }));
 }
@@ -145,7 +158,7 @@ void frame::open_menu(const rect& button) {
     show_menu(main_menu(m_tools), button, m_playing ? opens::above : opens::by_middle);
 }
 
-const paints& frame::colours() const { return (m_playing_way.x > 0.5f ? m_playing_colours : m_page_colours).to(); }
+const paints& frame::colours() const { return m_playing_way.x > 0.5f ? m_now_playing.colours() : m_page_colours.to(); }
 
 // ---- What is shown ----------------------------------------------------------------------------------------------------
 
@@ -439,9 +452,9 @@ void frame::arrange() {
 float frame::step(passed t) {
     follow_page();
     bool moving = m_page_colours.step(t);
-    moving |= m_playing_colours.step(t);
     moving |= m_page_way.step(t);
     moving |= m_playing_way.step(t);
+    m_now_playing.still(m_playing_way.x < 1);
     if (const float was = m_queue_way.x; m_queue_way.step(t) || m_queue_way.x != was) {
         moving = true;
         arrange();
@@ -496,7 +509,7 @@ void frame::draw() {
     if (m_playing_way.x < 1) draw_pages();
     if (m_playing_way.x > 0) draw_now_playing();
     else m_playing_ground = {}; // a picture of the whole panel is not kept for nothing
-    const paints c = on_over((m_playing_way.x > 0.5f ? m_playing_colours : m_page_colours).now());
+    const paints c = on_over(m_playing_way.x > 0.5f ? m_now_playing.colours() : m_page_colours.now());
     m_painter.stand_on(c.ground);
     m_news.draw(m_painter, c);
     if (m_flyout.seen()) m_flyout.draw(m_painter, c);
@@ -526,7 +539,7 @@ void frame::draw_pages() {
 // Its ground grows from the cover in the player bar. Cut by a circle's own shape: a layer as large as the window costs more.
 void frame::draw_now_playing() {
     auto& p = m_painter;
-    const paints& c = m_playing_colours.now();
+    const paints& c = m_now_playing.ground_colours();
     m_playing_ground.lay(p, c, m_w, m_h, m_now_playing.shaded());
     const float t = m_playing_way.x;
     if (t < 1) {

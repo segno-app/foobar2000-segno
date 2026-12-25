@@ -85,6 +85,13 @@ painter::moved::~moved() {
     m_p.m_dc->SetTransform(m_place);
 }
 
+painter::within_circle::within_circle(painter& p, point middle, float radius) : m_p(p) {
+    ComPtr<ID2D1EllipseGeometry> shape;
+    p.m_factory->CreateEllipseGeometry({middle, radius, radius}, &shape);
+    p.m_dc->PushLayer(D2D1::LayerParameters1(D2D1::InfiniteRect(), shape.Get()), nullptr);
+}
+painter::within_circle::~within_circle() { m_p.m_dc->PopLayer(); }
+
 ID2D1SolidColorBrush* painter::ink(const colour& c) {
     m_ink->SetColor(c.d2d(m_opacity));
     return m_ink.Get();
@@ -271,6 +278,12 @@ void painter::picture(const std::vector<uint32_t>& square, const rect& r) {
     if (SUCCEEDED(m_dc->CreateBitmap({side, side}, square.data(), side * 4,
             D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)), &bits)))
         picture(bits.Get(), r, 0);
+}
+
+void painter::turned(ID2D1Bitmap1* bits, const rect& r, point about, float degrees, float away) {
+    using space = D2D1::Matrix4x4F;
+    const auto seen = space::Translation(-about.x, -about.y, 0) * space::RotationY(degrees) * space::PerspectiveProjection(away) * space::Translation(about.x, about.y, 0);
+    m_dc->DrawBitmap(bits, &r, m_opacity, D2D1_INTERPOLATION_MODE_ANISOTROPIC, nullptr, &seen);
 }
 
 void painter::cut(const rect& area) {

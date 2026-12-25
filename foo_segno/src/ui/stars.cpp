@@ -49,14 +49,19 @@ spoken stars::told(int, int) const {
     return {.is = spoken::role::slider, .id = m_album, .name = L"Album rating", .at = area(), .value = value, .now = static_cast<double>(m_rating), .most = count, .step = 1};
 }
 
+static void draw_stars(painter& p, const paints& c, const rect& r, int shown, const colour& rest) {
+    constexpr wchar_t full = 0xE735, empty = 0xE734;
+    for (int i = 0; i < count; ++i) {
+        const point m{r.left + star / 2 + static_cast<float>(i) * (star + star_gap), centre(r).y};
+        p.icon(i < shown ? full : empty, m, star, i < shown ? c.accent : rest);
+    }
+}
+
+void stars::draw_rating(painter& p, const paints& c, const rect& r, int rating) { draw_stars(p, c, r, rating, c.star); }
+
 void stars::draw(painter& p, const paints& c) {
     if (m_album.empty()) return;
-    constexpr wchar_t full = 0xE735, empty = 0xE734;
-    const int shown = m_pointed ? m_pointed : m_rating;
-    for (int i = 0; i < count; ++i) {
-        const point m{area().left + star / 2 + static_cast<float>(i) * (star + star_gap), centre(area()).y};
-        p.icon(i < shown ? full : empty, m, star, i < shown ? c.accent : m_pointed ? c.ink_secondary : c.star);
-    }
+    draw_stars(p, c, area(), m_pointed ? m_pointed : m_rating, m_pointed ? c.ink_secondary : c.star);
     if (stop() == 0) p.edge(grown(area(), 4), corner, focus_line, c.ink);
 }
 

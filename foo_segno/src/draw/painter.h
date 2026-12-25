@@ -48,6 +48,18 @@ public:
         D2D1_MATRIX_3X2_F m_place{};
     };
 
+    // Until it goes, everything is drawn only within a circle. A layer as large as the panel: only while something moves.
+    class within_circle {
+    public:
+        within_circle(painter& p, point middle, float radius);
+        ~within_circle();
+        within_circle(const within_circle&) = delete;
+        within_circle& operator=(const within_circle&) = delete;
+
+    private:
+        painter& m_p;
+    };
+
     void box(const rect& r, float corner, const colour& c);
     // A line inside the box's edge.
     void edge(const rect& r, float corner, float thick, const colour& c);
@@ -77,6 +89,8 @@ public:
     // A square picture that fills the box, with round corners. part_of: it is a piece of this box, and only that has the corners.
     void picture(ID2D1Bitmap1* bits, const rect& r, float corner, std::optional<rect> part_of = {});
     void picture(const std::vector<uint32_t>& square, const rect& r); // a small one, made anew each time
+    // One turned in space round the upright axis through this point. away: how far off the eye is.
+    void turned(ID2D1Bitmap1* bits, const rect& r, point about, float degrees, float away);
 
     // Between the two only what lies in the area shows. in_sight() is that area at the place where things are drawn now, so that a
     // long list can leave out the rest.

@@ -27,7 +27,7 @@ static song_list::look waiting(song_list::look l) {
 }
 
 queue_list::queue_list(const page_tools& t, song_list::look l)
-    : song_scroll(t, waiting(l), {.play = [&t](const song_line& line) { t.segno.jump_to({line.index, line.song_id}); },
+    : song_scroll(t, waiting(l), {.play = [&t, this](const song_line& line) { if (m_on_play) m_on_play(); t.segno.jump_to({line.index, line.song_id}); },
                             .menu_of = [&t, this](size_t line) { return queue_menu(t, m_rows, line); },
                             .drag_of = [&t, this](size_t line) { return dragged_rows(t, m_rows, line); }}),
       m_tools(t) {}

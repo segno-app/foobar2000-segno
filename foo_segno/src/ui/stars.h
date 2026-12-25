@@ -10,7 +10,9 @@ public:
     explicit stars(const page_tools& t) : m_tools(t) {}
     // Of which album. While nothing is known there are none.
     void show(std::string album_id, int rating);
+    int rating() const { return m_rating; }
     static float wide();
+    static void draw_rating(painter& p, const paints& c, const rect& r, int rating); // only shown
 
     float step(passed) override { return never; }
     void draw(painter& p, const paints& c) override;

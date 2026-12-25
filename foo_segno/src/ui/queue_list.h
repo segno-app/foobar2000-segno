@@ -9,6 +9,7 @@ namespace segno {
 class queue_list : public song_scroll {
 public:
     queue_list(const page_tools& t, song_list::look l);
+    void on_play(std::function<void()> f) { m_on_play = std::move(f); } // before a song of it is started
 
     void show(std::vector<song_line> lines, std::optional<size_t> now, wchar_t sign, bool other_music);
 
@@ -28,6 +29,7 @@ private:
     segno::told answered();
 
     const page_tools& m_tools;
+    std::function<void()> m_on_play;
     std::optional<point> m_over;
     std::optional<song_list::gap> m_gap;
     std::string m_before, m_after; // beside it

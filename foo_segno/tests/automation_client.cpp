@@ -330,6 +330,14 @@ TEST(client_keeps, "FB-UI-06: what a screen reader still holds does nothing once
     const std::string album = segno.now.now->album_id;
     segno.start(0, 1, 0, true), segno.tell(change::live), h.w.settle();
     CHECK(segno.now.now->album_id != album);
+    const auto rated = [&] {
+        const part& page = *h.w.f->parts()[0];
+        for (int i = 0; i < page.stops(); ++i)
+            if (const spoken s = page.told(i); s.name == L"Album rating") return s.id;
+        return std::string();
+    };
+    for (int i = 0; i < 200 && rated() == album; ++i) MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT), h.w.settle(); // until then the stars are still the last album's
+    CHECK(rated() != album);
     h.ask([&] { CHECK(FAILED(value->SetValue(1))); }); // UI Automation has a word of its own for it
     h.w.f->show_now_playing(false), h.w.settle();
 

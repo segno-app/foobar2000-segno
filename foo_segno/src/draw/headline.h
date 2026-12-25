@@ -16,6 +16,7 @@ public:
     };
     void fit(const painter& p, std::wstring words, float wide, const sizes& in);
 
+    const std::wstring& words() const { return m_words; }
     float size() const { return m_size; }
     int lines() const { return m_lines; }
     static float line(float size); // how high one is

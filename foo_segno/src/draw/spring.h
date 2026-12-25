@@ -18,6 +18,9 @@ struct passed {
 constexpr float never = std::numeric_limits<float>::infinity();
 constexpr float next_step(bool moving) { return moving ? 0 : never; }
 
+// Slow at both ends, t from 0 to 1.
+constexpr float ease_in_out(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (2 - 2 * t) * (2 - 2 * t) * (2 - 2 * t) / 2; }
+
 // A value that moves to its target like a damped spring. It keeps its speed when the target changes, so a movement can be
 // redirected at any time without a jump.
 struct spring {

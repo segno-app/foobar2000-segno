@@ -110,10 +110,11 @@ private:
     struct cover_colours_of {
         cover_id cover; // whose they are, or will be
         std::optional<cover_palette> known;
+        bool answered = false; // also when there are none
     };
-    cover_colours_of m_page_cover, m_playing_cover;
+    cover_colours_of m_page_cover, m_playing_cover, m_next_cover;
     void ask_colours(cover_colours_of frame::*of);
-    colour_fade m_page_colours, m_playing_colours;
+    colour_fade m_page_colours;
     ground m_playing_ground;
     spring m_queue_way{0, 22}, m_playing_way{0, 9}, m_page_way{1, 24};
     float m_page_side = 0;

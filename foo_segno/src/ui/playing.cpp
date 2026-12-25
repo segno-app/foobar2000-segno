@@ -37,6 +37,11 @@ std::wstring playing_words(const live& l) {
     return device ? words + L" on " + device->name : words;
 }
 
+const live::entry* next_in(const live& l) {
+    const auto next = static_cast<size_t>(l.current + 1);
+    return l.current >= 0 && next < l.entries.size() ? &l.entries[next] : nullptr;
+}
+
 bool is_playing_album(const live& l, std::string_view album_id) { return l.now && !album_id.empty() && l.now->album_id == album_id; }
 
 bool is_playing_playlist(const live& l, std::string_view id) { return l.now && !id.empty() && l.playlist_id == id; }

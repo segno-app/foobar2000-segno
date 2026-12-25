@@ -14,6 +14,7 @@ public:
     waveform(const page_tools& t, look l) : m_tools(t), m_look(l) {}
 
     void changed(change c);
+    void hold(bool on) { m_held = on; } // the last song's stays until this ends
     int64_t shown_place() const; // where the song is, or where a drag is taking it
 
     float step(passed t) override;
@@ -30,9 +31,14 @@ public:
 
     // The highest value of each of n parts of the song.
     static std::vector<float> in_parts(std::span<const float> values, int n);
+    // How high each bar stands now, from 0 to 1. In Now Playing they go over from the last song's to this one's, from left to right.
+    std::vector<float> heights() const;
 
 private:
     void ask();
+    void ask_ahead(); // the next song's, so that they are there when it begins
+    void take(std::vector<float> values);
+    void go_over(); // from what is shown now
     int64_t duration() const;
     int64_t place_at(point at) const;
     int bars() const;
@@ -41,6 +47,11 @@ private:
     const look m_look;
     std::string m_song; // whose values these are, or are asked for
     std::vector<float> m_values;
+    std::string m_next_song;
+    std::vector<float> m_next;
+    std::vector<float> m_before; // the heights that the bars come from, in Now Playing
+    float m_way = 1;             // how far they are, 0 to 1
+    bool m_held = false;
     bool m_unanswered = false, m_back = false; // Segno gave no answer; it is there again since the question
     spring m_grown{0, 9};
     std::optional<point> m_pointed;

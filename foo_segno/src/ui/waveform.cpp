@@ -2,6 +2,7 @@
 
 #include "look/measures.h"
 #include "ui/facts.h"
+#include "ui/playing.h"
 
 #include <cmath>
 #include <utility>
@@ -29,22 +30,65 @@ void waveform::ask() {
     m_tools.segno.waveform(m_song, alive(), m_tools.answers<std::vector<float>>(alive(), [this, song = m_song](answer<std::vector<float>> a) {
         if (song != m_song) return;
         m_unanswered = !a.value && !a.gone;
-        if (!a.value) return;
-        m_values = std::move(*a.value);
-        m_grown.to = 1;
+        if (a.value) take(std::move(*a.value));
     }));
+}
+
+void waveform::ask_ahead() {
+    const auto* const next = next_in(m_tools.segno.live());
+    const std::string song = next ? next->song_id : "";
+    if (song == m_next_song) return;
+    m_next_song = song;
+    m_next.clear();
+    if (song.empty()) return;
+    m_tools.segno.waveform(song, alive(), m_tools.answers<std::vector<float>>(alive(), [this, song](answer<std::vector<float>> a) {
+        if (song == m_next_song && a.value) m_next = std::move(*a.value);
+    }));
+}
+
+void waveform::take(std::vector<float> values) {
+    if (m_way > 0.05f) go_over(); // the bars have been on their way down meanwhile
+    m_values = std::move(values);
+    m_grown.to = 1;
+}
+
+void waveform::go_over() {
+    if (m_look != look::on_the_floor) return;
+    m_before = heights();
+    m_way = 0;
+}
+
+std::vector<float> waveform::heights() const {
+    auto all = in_parts(m_values, bars());
+    for (float& v : all) v = v * v * v; // loud and quiet parts stand apart
+    if (m_look != look::on_the_floor) {
+        for (float& v : all) v *= m_grown.x;
+        return all;
+    }
+    for (size_t k = 0; m_way < 1 && k < all.size(); ++k) {
+        const float t = ease_in_out(std::clamp(m_way * 1.9f - static_cast<float>(k) / static_cast<float>(all.size() - 1) * 0.9f, 0.f, 1.f));
+        all[k] = std::lerp(m_before.empty() ? 0.f : m_before[k], all[k], t);
+    }
+    return all;
 }
 
 float waveform::step(passed t) {
     const auto& l = m_tools.segno.live();
-    if (const std::string song = l.now ? l.now->song_id : ""; song != m_song) {
+    if (const std::string song = l.now ? l.now->song_id : ""; song != m_song && !m_held) {
+        go_over();
         m_song = song;
         m_values.clear();
         m_grown.jump(0);
         m_drag = {};
-        ask();
-    } else if (m_unanswered && m_back) ask();
-    float next = next_step(m_grown.step(t));
+        if (song == m_next_song && !m_next.empty()) take(std::exchange(m_next, {}));
+        else ask();
+        if (t.at_once) m_way = 1;
+    } else {
+        if (m_unanswered && m_back) ask();
+        m_way = t.at_once ? 1 : std::min(1.f, m_way + t.seconds / song_wave);
+    }
+    if (m_look == look::on_the_floor && !m_held) ask_ahead();
+    float next = std::min(next_step(m_grown.step(t)), next_step(m_way < 1));
     if (l.state == live::state::playing && duration() > 0 && !m_drag) {
         // When the next bar is reached.
         const double each = static_cast<double>(duration()) / bars(), at = static_cast<double>(shown_place()) / each + 0.5;
@@ -106,14 +150,13 @@ void waveform::draw(painter& p, const paints& c) {
     const int n = bars();
     const float pitch = floor ? width(r) / static_cast<float>(n) : wave_pitch, wide = floor ? pitch * wave_floor_bar : wave_bar;
     const float least = wide; // round, so never lower than wide
-    const auto parts = in_parts(m_values, n);
+    const auto parts = heights();
     const float played = duration() > 0 ? static_cast<float>(shown_place()) / static_cast<float>(duration()) : 0;
     const bool pointed = m_pointed && duration() > 0 && (m_drag || inside(r, *m_pointed));
     const int under = pointed ? std::clamp(static_cast<int>((m_pointed->x - r.left) / pitch), 0, n - 1) : -1;
     float top = r.top; // of the bar under the mouse
     for (int k = 0; k < n; ++k) {
-        const float v = parts[static_cast<size_t>(k)];
-        const float high = std::max(least, v * v * v * height(r) * m_grown.x);
+        const float high = std::max(least, parts[static_cast<size_t>(k)] * height(r));
         const float x = r.left + static_cast<float>(k) * pitch + (pitch - wide) / 2;
         // On the floor the round ends below are under the window's edge.
         const rect box = floor ? rect{x, r.bottom - high, x + wide, r.bottom + wide} : at(x, centre(r).y - high / 2, wide, high);
