@@ -146,6 +146,10 @@ paints now_playing_paints(const now_playing_colours& c) {
     p.accent = p.accent_text = p.chosen = c.accent;
     p.round = c.ink;
     p.over = mixer::over(c.ground, clear(c.ink, 0.1f));
+    p.field = p.field_here = c.ground; // in a dialog, which is lighter or darker
+    p.field_edge = clear(c.ink, 0.12f);
+    p.field_line = clear(c.ink, 0.5f);
+    p.fault = c.ink;
     p.device = clear(c.accent, 0.14f);
     p.device_edge = clear(c.accent, 0.28f);
     return p;

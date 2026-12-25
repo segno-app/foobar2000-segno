@@ -149,7 +149,7 @@ TEST(playlist_delete, "REQ-BRW-12: a playlist is deleted after a question, as th
     choose(playlist_menu(b.f.tools(), l), L"Delete playlist…");
     b.settle();
     say_yes(b);
-    CHECK(b.segno.count("delete p1 7") == 1 && b.f.can_go(-1) && !b.f.can_go(1) && b.segno.count("album " + b.segno.all[3].id) > 0);
+    CHECK(b.segno.count("delete p1 7") == 1 && b.f.can_go(-1) && !b.f.can_go(1) && b.segno.count("album " + b.segno.all[3].id) == 2); // shown again, and the library is another
     b.f.go(-1);
     CHECK(!b.f.can_go(-1) && b.f.can_go(1)); // only Home and the album are left
 }

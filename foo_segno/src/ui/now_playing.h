@@ -20,6 +20,7 @@ public:
     now_playing(const page_tools& t, std::function<void()> close);
 
     queue_list& list() { return m_list; } // for what is dropped there
+    void skip_album() { m_transport.skip_album(); }
     light_place light() const; // behind the cover, for the ground
     void shown() override;     // it opens: the list shows the playing song
     void changed(change c) override;

@@ -425,7 +425,7 @@ bool frame::command(const key_press& k) {
     if (alt && k.code == VK_LEFT) go(-1);
     else if (alt && k.code == VK_RIGHT) go(1);
     else if (ctrl_alt && k.code == 'Q') toggle_queue();
-    else if (ctrl_alt && k.code == VK_RIGHT) m_player_bar.skip_album();
+    else if (ctrl_alt && k.code == VK_RIGHT) m_playing ? m_now_playing.skip_album() : m_player_bar.skip_album();
     else if (ctrl && k.code == VK_BACK && !m_tools.segno.live().entries.empty()) m_tools.segno.new_queue();
     else if (ctrl && k.code == 'S') save();
     else if (ctrl && k.code == 'F' && m_signed_in) {

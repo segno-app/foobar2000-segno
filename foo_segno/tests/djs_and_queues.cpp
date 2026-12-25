@@ -200,6 +200,23 @@ TEST(dialog_alone, "Design guide §7: while a question is open nothing behind it
     CHECK(!b.f.key({VK_ESCAPE}) && b.segno.count("album ") == 0);
 }
 
+TEST(dj_skips_in_now_playing, "REQ-QUE-07: in Now Playing too the key and the button are one press until the DJ has gone on") {
+    bench b;
+    b.segno.play_dj("liked");
+    b.f.show_now_playing(true);
+    b.settle();
+    b.f.command({VK_RIGHT, true, true});
+    for (int x = 100; x < 1400; x += 20) // whatever stands in the line of Play
+        for (int y = 600; y < 900; y += 20) {
+            b.f.pointer(point{static_cast<float>(x), static_cast<float>(y)}), b.f.step(at_once);
+            CHECK(!b.f.tip().words.starts_with(L"Skip album"));
+        }
+    CHECK(b.segno.count("skip album") == 1);
+    b.settle();
+    b.f.command({VK_RIGHT, true, true});
+    CHECK(b.segno.count("skip album") == 2);
+}
+
 TEST(news_undo, "REQ-QUE-07: Undo stands for eight seconds, once, and is no Try Again nor the other way round") {
     bench b;
     b.segno.play_dj("liked");
