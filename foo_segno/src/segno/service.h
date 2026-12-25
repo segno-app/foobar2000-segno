@@ -71,6 +71,8 @@ public:
     virtual void album(std::string id, life, done<album_page>) = 0;
     virtual void artist(std::string id, life, done<artist_page>) = 0;
     virtual void search(std::wstring text, life, done<search_results>) = 0;
+    // More of one kind, from this one on; 100 at most.
+    virtual void search_more(std::wstring /*text*/, result_kind, int /*offset*/, int /*count*/, life, done<search_results>) {}
 
     // The picture's pixels, square (BGRA, premultiplied), `side` wide: read, decoded and scaled on a worker.
     virtual void cover(const cover_id&, int side, life, done<std::vector<uint32_t>>) = 0;

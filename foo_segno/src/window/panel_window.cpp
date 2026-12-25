@@ -1,5 +1,6 @@
 #include "window/panel_window.h"
 
+#include "ui/keys.h"
 #include "window/popup_menu.h"
 
 #include <windowsx.h>
@@ -26,7 +27,6 @@ LARGE_INTEGER ticks() {
     QueryPerformanceCounter(&t);
     return t;
 }
-bool held(int key) { return GetKeyState(key) < 0; }
 
 } // namespace
 
@@ -189,7 +189,10 @@ std::optional<LRESULT> panel_window::message(UINT msg, WPARAM wp, LPARAM lp) {
 
     case WM_CONTEXTMENU: return open_menu(lp == -1 ? std::nullopt : std::optional(lp)) ? std::optional<LRESULT>(0) : std::nullopt;
 
-    case WM_COMMAND: wake(); return {}; // letters came into a text field
+    case WM_COMMAND: // letters came into a text field
+        if (lp) SendMessageW(reinterpret_cast<HWND>(lp), msg, wp, lp); // it does with them what it has to
+        wake();
+        return {};
     case WM_CTLCOLOREDIT:
     case WM_CTLCOLORSTATIC: return SendMessageW(reinterpret_cast<HWND>(lp), msg, wp, lp); // a text field knows its own colours
 
@@ -241,7 +244,8 @@ void panel_window::mouse_moved(point at) {
 
 // First what has the keyboard, then foobar2000's shortcuts, then the panel's own (FB-UI-06).
 bool panel_window::key(WPARAM code) {
-    const key_press k{static_cast<unsigned>(code), held(VK_CONTROL), held(VK_MENU), held(VK_SHIFT)};
+    if (alt_gr()) return false;
+    const key_press k = key_now(code);
     wake();
     if (code == VK_TAB && !k.ctrl && !k.alt) {
         // At the last stop the next panel gets it; without one it goes round.

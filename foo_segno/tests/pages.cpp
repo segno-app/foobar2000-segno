@@ -169,7 +169,7 @@ TEST(frame_keys, "FB-UI-06: Space works what Tab chose, and stays foobar2000's a
     bench b;
     b.click(show_queue_button);
     CHECK(b.times == 1 && !b.f.key({VK_SPACE}));
-    for (int i = 0; i < 6; ++i) b.f.tab(false); // Back, three sections, the menu, Show Queue
+    b.f.tab(false), b.f.tab(false); // from what was clicked on: the menu, Show Queue
     CHECK(b.f.key({VK_SPACE}) && b.times == 2);
     CHECK(!b.f.key({VK_SPACE, true})); // Ctrl+Space is not the button's
 }
@@ -178,9 +178,9 @@ TEST(frame_tab_out, "FB-UI-06: Tab leaves the panel after its last stop and come
     bench b;
     int stops = 0;
     while (b.f.tab(false)) ++stops;
-    // Back, three sections, the menu, Show Queue; the large cover, two shelves with arrows, one that fits, the playlists; the song,
+    // Back, three sections, the search, the menu, Show Queue; the large cover, two shelves with arrows, one that fits, the playlists; the song,
     // five buttons, the waveform, the volume.
-    CHECK(stops == 6 + 9 + 8);
+    CHECK(stops == 7 + 9 + 8);
     CHECK(b.f.tab(false) && b.f.tab(false) && b.f.key({VK_RETURN})); // Home is shown already
     CHECK(!b.f.can_go(-1));
     CHECK(b.f.tab(false) && b.f.key({VK_RETURN}) && b.f.can_go(-1));
@@ -211,7 +211,7 @@ TEST(frame_nothing_plays, "FB-UI-06: a link or the stars that have the keyboard 
 TEST(frame_enter_opens, "Design guide §10, FB-UI-06: Enter on a cover brings the keyboard to the album's Play, and on an artist to the first album once it is there") {
     bench b;
     b.segno.press(service::button::pause);
-    tabs(b.f, 7); // the large cover
+    tabs(b.f, 8); // the large cover
     b.f.key({VK_RETURN});
     CHECK(b.segno.count("album ") == 1);
     b.settle(); // now the artist is a link before Play
@@ -232,7 +232,7 @@ TEST(frame_enter_opens, "Design guide §10, FB-UI-06: Enter on a cover brings th
 
 TEST(frame_signed_out_keys, "FB-SES-01: a sign-out while the page has the keyboard brings it to the sign-in page") {
     bench b;
-    tabs(b.f, 7);
+    tabs(b.f, 8);
     b.segno.sign_out();
     b.settle();
     CHECK(!b.f.key({VK_RETURN}) && b.f.tab(false) && b.f.tab(false) && b.f.tab(false) && b.f.tab(false)); // name, password, Sign in, the menu

@@ -148,7 +148,7 @@ TEST(menu_places, "FB-UI-05: the menu of what the mouse is on, of what has the k
     CHECK(at(700, 870).empty() && at(700, 20).empty());
     std::optional<point> keys;
     CHECK(b.f.menu_at(keys).empty()); // nothing has the keyboard
-    for (int i = 0; i < 7; ++i) b.f.tab(false);
+    for (int i = 0; i < 8; ++i) b.f.tab(false);
     keys.reset();
     CHECK(words_of(b.f.menu_at(keys)).ends_with(L"Show artist") && keys && inside({0, 48, 1400, 836}, *keys));
     b.f.show_now_playing(true);

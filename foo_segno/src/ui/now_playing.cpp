@@ -116,40 +116,27 @@ void now_playing::large_cover::draw(painter& p, const paints& c) {
 
 // ---- The bar over it --------------------------------------------------------------------------------------------------
 
-now_playing_bar::now_playing_bar(const page_tools& t, actions a) : m_tools(t), m_signs(std::move(a)), m_volume(t) { changed(change::live); }
+now_playing_bar::now_playing_bar(const page_tools& t, std::function<void()> close) : m_tools(t), m_close(std::move(close)), m_volume(t) { changed(change::live); }
 
 void now_playing_bar::changed(change c) {
     if (c != change::live) return;
-    if (m_tools.segno.live().elsewhere.empty()) consist_of({&m_signs, &m_volume}); // the volume is this computer's
-    else consist_of({&m_signs});
+    if (m_tools.segno.live().elsewhere.empty()) consist_of({&m_close, &m_volume}); // the volume is this computer's
+    else consist_of({&m_close});
 }
 
 void now_playing_bar::place(const rect& r) {
     part::place(r);
-    m_signs.place(r);
     const auto l = lay_out_bar(r, {});
+    m_close.lay(l.lead);
     m_volume.place(at(l.tools[static_cast<size_t>(tool::menu)].left - playing_volume_gap - player_volume, centre(r).y - 12, player_volume, 24));
 }
 
 void now_playing_bar::draw_words(painter& p, const paints& c) { draw_where_it_plays(p, c, m_tools.segno.live(), m_volume.area()); }
 
-void now_playing_bar::signs::place(const rect& r) {
-    part::place(r);
-    const auto l = lay_out_bar(r, {});
-    m_buttons[0].at = l.lead;
-    m_buttons[1].at = l.tools[static_cast<size_t>(tool::menu)];
-    m_buttons[2].at = l.tools[static_cast<size_t>(tool::show_queue)];
+void now_playing_bar::close_button::draw(painter& p, const paints& c) {
+    constexpr wchar_t sign_down = 0xE70D;
+    draw_plate(p, c, 0, false);
+    p.icon(sign_down, centre(area()), sign_back, c.ink_button);
 }
-
-void now_playing_bar::signs::draw(painter& p, const paints& c) {
-    constexpr wchar_t sign_down = 0xE70D, sign_menu = 0xE700, sign_queue = 0xE90D;
-    const std::pair<wchar_t, float> all[] = {{sign_down, sign_back}, {sign_menu, sign}, {sign_queue, sign}};
-    for (int i = 0; i < stops(); ++i) {
-        draw_plate(p, c, i, false);
-        p.icon(all[i].first, centre(m_buttons[i].at), all[i].second, i == 2 ? c.ink_quiet : c.ink_button);
-    }
-}
-
-void now_playing_bar::signs::pressed(int index) { index == 0 ? what.close() : index == 1 ? what.menu() : what.show_queue(); }
 
 } // namespace segno

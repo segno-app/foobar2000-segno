@@ -114,10 +114,13 @@ struct artist_page {
     segno::artist artist;
     std::vector<album> albums;
 };
+enum class result_kind { artists, albums, songs };
 struct search_results {
     std::vector<artist> artists;
     std::vector<album> albums;
     std::vector<song> songs;
+    int artists_total = 0, albums_total = 0, songs_total = 0; // all that Segno found
+    std::optional<result_kind> best;                                // the first of this kind is what the words mean most likely
 };
 
 enum class connection { signed_out, connecting, online, reconnecting, no_answer, server_error };

@@ -50,7 +50,9 @@ public:
     void playlists(life, segno::done<std::vector<segno::playlist>>) override;
     void album(std::string id, life, segno::done<segno::album_page>) override;
     void artist(std::string id, life, segno::done<segno::artist_page>) override;
-    void search(std::wstring, life, segno::done<segno::search_results>) override {}
+    // Names that hold the words. best: the first kind that has any.
+    void search(std::wstring, life, segno::done<segno::search_results>) override;
+    void search_more(std::wstring, segno::result_kind, int offset, int count, life, segno::done<segno::search_results>) override;
     void cover(const segno::cover_id&, int side, life, segno::done<std::vector<uint32_t>>) override;
     void waveform(std::string song_id, life, segno::done<std::vector<float>>) override;
 
@@ -95,6 +97,8 @@ private:
     std::vector<segno::song> songs_of(const music& m);
     void put(std::vector<segno::song> songs, size_t at);
     std::vector<segno::album> sorted(segno::album_order o) const;
+    std::vector<segno::artist> all_artists() const;
+    segno::search_results find_all(const std::wstring& words) const;
 
     double m_time = 0, m_place = 0;
     std::deque<letter> m_letters;

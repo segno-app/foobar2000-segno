@@ -15,6 +15,8 @@ public:
     struct actions {
         std::function<void()> entered, escaped;
         std::function<void()> clicked; // it got the keyboard by itself: the page has to know
+        std::function<void()> changed; // by the user
+        std::function<bool(const key_press&)> key; // for keys that are no letters; true: used
     };
     text_field(const page_tools& t, std::wstring name, std::wstring hint, bool secret, actions a)
         : m_tools(t), m_name(std::move(name)), m_hint(std::move(hint)), m_secret(secret), m_do(std::move(a)) {}
@@ -24,6 +26,7 @@ public:
     void close();
     std::wstring text() const;
     void text(const std::wstring& t);
+    void select_all();
     void lock(bool on); // while the sign-in runs
     void show(const rect& area, float scrolled); // the frame's place, and how far the page has scrolled
 
@@ -34,20 +37,26 @@ public:
     void focus(int stop) override;
     void show_ring(bool on) override;
 
+protected:
+    bool here() const { return m_edit && GetFocus() == m_edit; } // the letters come in here
+    void take_colours(const paints& c);
+    float m_letters_from = 0; // from the left edge; 0: as in a form
+
 private:
     static LRESULT CALLBACK procedure(HWND w, UINT m, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR self);
     LRESULT message(UINT m, WPARAM wp, LPARAM lp);
     LRESULT coloured(HDC dc);
     void draw_hint();
     void take();                                           // the letters, when it is its turn
-    bool here() const { return m_edit && GetFocus() == m_edit; } // they come in here
     void later(const std::function<void()>& f) const { m_tools.box->post(alive(), f); } // in a message of the panel, not of this window
 
     const page_tools& m_tools;
     const std::wstring m_name, m_hint;
     const bool m_secret;
     const actions m_do;
+    std::wstring m_text; // while there is no window
     HWND m_edit = nullptr;
+    bool m_setting = false; // text() changes it, not the user
     RECT m_place{};
     int m_height = 0; // of the letters
     HFONT m_font = nullptr;

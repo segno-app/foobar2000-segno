@@ -53,6 +53,8 @@ protected:
     void let_go();
     void take_up(part& front);
     void set_focus(part* to, int stop);
+    void go_into(part& to); // its first stop has the keyboard, as soon as it has any
+    bool has_keyboard(const part& p) const { return &p == m_focused && has_keyboard(); }
 
     // Time for all of these. A part can move under a mouse that rests, so what the mouse is on is worked out again.
     float step_parts(passed t, std::span<part* const> all);

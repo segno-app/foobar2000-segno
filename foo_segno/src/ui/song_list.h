@@ -13,6 +13,7 @@ struct song_line {
     std::string song_id; // for an album its first song's, and so is index
     size_t index = 0;    // the song's place in the queue or on the album
     bool missing = false;
+    bool best = false; // what Enter in the search box opens
     bool operator==(const song_line&) const = default;
     bool is_song() const { return of == kind::song || of == kind::single; }
 };
@@ -26,6 +27,7 @@ public:
         type title, title_now, fine;    // fine: number and length
         float number, length;           // widths of their columns
         float played = 1;               // how strong the songs before the playing one are
+        float cover = 36;               // of a single song
     };
     struct actions {
         std::function<void(const song_line&)> play;

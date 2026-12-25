@@ -219,7 +219,8 @@ TEST(sign_in_way, "FB-SES-01, FB-SES-03: Enter goes on to the next empty field, 
     s.key(2, VK_RETURN); // it runs already
     CHECK(s.segno.count("sign in") == 1);
     s.settle();
-    CHECK(!GetWindow(s.window, GW_CHILD));
+    s.find();
+    CHECK(s.fields.size() == 1 && s.in(0).empty()); // the search
 }
 
 TEST(sign_in_waits, "FB-SES-01, FB-UI-06: the first empty field gets the letters with the panel, and never takes them from elsewhere") {

@@ -28,12 +28,13 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
       m_tools{p, m_covers, s, std::move(box), window, m_memory,
           [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, m_alive},
       m_pages(make_page(m_tools, section::home), section::home),
-      m_now_playing(m_tools, [this] { show_now_playing(false); }), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools[static_cast<size_t>(tool::show_queue)]); },
+      m_now_playing(m_tools, [this] { show_now_playing(false); }), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
           [this](int stop) { set_focus(&m_sign_in, stop); }),
-      m_top_bar(p, {.back = [this] { go(-1); }, .open = [this](section s) { open(s); }, .menu = [this] { open_menu(lay_out_bar(m_top_bar.area(), {}).tools[0]); },
-          .toggle_queue = [this] { show_queue(!m_memory.queue_open); }}),
-      m_playing_bar(m_tools, {.close = [this] { show_now_playing(false); }, .menu = [this] { open_menu(lay_out_bar(m_top_bar.area(), {}).tools[0]); },
-          .show_queue = [this] { show_now_playing(false), show_queue(true); }}),
+      m_top_bar(p, {.back = [this] { go(-1); }, .open = [this](section s) { open(s); }}),
+      m_search(m_tools, {.entered = [this] { if (results()) results()->open_best(); }, .escaped = [this] { leave_search(); }, .clicked = [this] { set_focus(&m_search, 0); },
+                            .changed = [this] { searched(); }, .key = [this](const key_press& k) { return search_key(k); }}),
+      m_bar_tools({.menu = [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.front()); }, .toggle_queue = [this] { toggle_queue(); }}),
+      m_playing_bar(m_tools, [this] { show_now_playing(false); }),
       m_player_bar(m_tools, [this] { show_now_playing(true); }), m_queue(m_tools),
       m_edge({.move = [this](float wider_by) { drag_queue(wider_by); }, .begin = [this] { m_drag_width = m_queue_width; },
           .finish = [this] { m_remember(m_memory); }, .reset = [this] { m_drag_width = 0, drag_queue(0), m_remember(m_memory); }}), m_news(m_tools) {
@@ -124,9 +125,9 @@ part& frame::front_page() { return !m_signed_in ? m_sign_in : m_playing ? static
 std::vector<part*> frame::parts() {
     std::vector<part*> all;
     if (!m_signed_in) all = {&m_sign_in};
-    else if (m_playing) all = {&m_playing_bar, &m_now_playing};
-    else if (!m_memory.queue_open) all = {&m_top_bar, &m_pages.top(), &m_player_bar};
-    else all = {&m_top_bar, &m_pages.top(), &m_edge, &m_queue, &m_player_bar};
+    else if (m_playing) all = {&m_playing_bar, &m_bar_tools, &m_now_playing};
+    else if (!m_memory.queue_open) all = {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_player_bar};
+    else all = {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_edge, &m_queue, &m_player_bar};
     if (m_news.seen()) all.push_back(&m_news);
     return all;
 }
@@ -136,7 +137,12 @@ part* frame::find(point at) {
 }
 
 void frame::take_up() {
-    m_top_bar.show(m_pages.from(), m_pages.can_go(-1), m_memory.queue_open);
+    m_top_bar.show(m_pages.from(), m_pages.can_go(-1));
+    m_bar_tools.show(m_memory.queue_open && !m_playing);
+    // A window of its own lies over all that is drawn, so it is there only while the pages are. It shows what the results are for.
+    if (m_signed_in && !m_playing) m_search.open();
+    else m_search.close();
+    if (const std::wstring words = results() ? results()->words() : L""; words != m_search.text() && !m_typing) m_search.text(words);
     arrange();
     root::take_up(front_page());
 }
@@ -156,6 +162,12 @@ void frame::open(section s) {
 }
 
 void frame::open(std::unique_ptr<page> p) {
+    const bool out_of_search = has_keyboard(m_search);
+    push(std::move(p));
+    if (out_of_search) go_into(m_pages.top());
+}
+
+void frame::push(std::unique_ptr<page> p) {
     show_now_playing(false);
     let_go();
     m_pages.open(std::move(p));
@@ -172,12 +184,48 @@ bool frame::close_over_page() {
 
 void frame::go(int by) {
     if (!m_signed_in || (by < 0 && close_over_page()) || m_playing || !m_pages.can_go(by)) return;
+    turn(by);
+}
+
+void frame::turn(int by) {
     let_go();
     m_pages.go(by);
     m_pages.top().shown();
     come_from(static_cast<float>(by));
     take_up();
 }
+
+// ---- Search -----------------------------------------------------------------------------------------------------------
+
+void frame::searched() {
+    const std::wstring words = m_search.text();
+    const bool none = words.find_first_not_of(L" \t") == std::wstring::npos;
+    m_typing = true;
+    if (results() && !none) results()->ask(words);
+    else if (results() && m_pages.can_go(-1)) turn(-1);
+    else if (!none) push(std::make_unique<search_page>(m_tools, words));
+    m_typing = false;
+}
+
+void frame::leave_search() {
+    m_search.text(L"");
+    searched();
+    set_focus(&m_pages.top(), -1);
+}
+
+bool frame::search_key(const key_press& k) {
+    if (k.code == VK_DOWN && k.plain()) m_tools.box->post(m_alive, [this] { go_into(m_pages.top()); });
+    else if ((k.ctrl && !k.alt && k.code == 'F') || (k.alt && !k.ctrl && (k.code == VK_LEFT || k.code == VK_RIGHT))) m_tools.box->post(m_alive, [this, k] { command(k); });
+    else return false;
+    return true;
+}
+
+void frame::toggle_queue() {
+    if (m_playing) show_now_playing(false), show_queue(true);
+    else show_queue(!m_memory.queue_open);
+}
+
+// ---- What lies over the page or beside it -----------------------------------------------------------------------------
 
 void frame::show_now_playing(bool on) {
     if (on == m_playing || !m_signed_in) return;
@@ -215,7 +263,8 @@ void frame::arrange() {
     m_queue_width = queue_width(m_memory.queue_width, m_w);
     const frame_layout l = lay_out(m_w, m_h, m_queue_width, m_queue_way.x);
     m_queue_over = l.queue_over;
-    m_top_bar.place(l.top_bar);
+    m_search.show(m_top_bar.lay(l.top_bar), 0);
+    m_bar_tools.lay(l.top_bar);
     m_playing_bar.place(l.top_bar);
     m_pages.top().place(l.page);
     m_queue.lie_over_page(l.queue_over);
@@ -238,9 +287,9 @@ float frame::step(passed t) {
         arrange();
     }
     // Also what is just being covered: its movements end too. What is covered whole does nothing.
-    std::vector<part*> all{&m_news};
+    std::vector<part*> all{&m_news, &m_bar_tools};
     if (!m_signed_in) all.push_back(&m_sign_in);
-    if (m_signed_in && m_playing_way.x < 1) all.insert(all.end(), {&m_top_bar, &m_pages.top(), &m_edge, &m_queue, &m_player_bar});
+    if (m_signed_in && m_playing_way.x < 1) all.insert(all.end(), {&m_top_bar, &m_search, &m_pages.top(), &m_edge, &m_queue, &m_player_bar});
     if (m_playing_way.x > 0) all.insert(all.end(), {&m_playing_bar, &m_now_playing});
     return std::min({next_step(moving), m_covers.step(t), step_parts(t, all)});
 }
@@ -257,7 +306,12 @@ bool frame::command(const key_press& k) {
     const bool alt = k.alt && !k.ctrl && !k.shift, ctrl_alt = k.ctrl && k.alt && !k.shift;
     if (alt && k.code == VK_LEFT) go(-1);
     else if (alt && k.code == VK_RIGHT) go(1);
-    else if (ctrl_alt && k.code == 'Q') m_playing ? (show_now_playing(false), show_queue(true)) : show_queue(!m_memory.queue_open);
+    else if (ctrl_alt && k.code == 'Q') toggle_queue();
+    else if (k.ctrl && !k.alt && !k.shift && k.code == 'F' && m_signed_in) {
+        show_now_playing(false);
+        if (m_search.stops()) set_focus(&m_search, 0);
+        m_search.select_all();
+    }
     else if (ctrl_alt && k.code == 'N') show_now_playing(!m_playing);
     else return false;
     return true;
@@ -286,6 +340,8 @@ void frame::draw_pages() {
     if (m_queue_way.x > 0) m_queue.draw(p, c);
     if (m_memory.queue_open) m_edge.draw(p, c);
     m_top_bar.draw(p, c);
+    m_search.draw(p, c);
+    m_bar_tools.draw(p, c);
     m_player_bar.draw(p, c);
 }
 
@@ -302,6 +358,7 @@ void frame::draw_now_playing() {
     // Its words come when the ground has reached them.
     const painter::moved coming(p, std::clamp(2 * t - 1, 0.f, 1.f), 0, 0);
     m_playing_bar.draw(p, c);
+    m_bar_tools.draw(p, c);
     m_now_playing.draw(p, c);
 }
 

@@ -15,8 +15,8 @@ struct bench {
     int times = 0;
     segno::frame f;
 
-    explicit bench(segno::frame_memory m = {}, bool signed_in = true, float w = 1400, float h = 900)
-        : segno(27, signed_in), f(p, segno, box, nullptr, m, [this](const segno::frame_memory& now) { remembered = now, ++times; }) {
+    explicit bench(segno::frame_memory m = {}, bool signed_in = true, float w = 1400, float h = 900, int albums = 27)
+        : segno(albums, signed_in), f(p, segno, box, nullptr, m, [this](const segno::frame_memory& now) { remembered = now, ++times; }) {
         f.resize(w, h);
         settle();
     }

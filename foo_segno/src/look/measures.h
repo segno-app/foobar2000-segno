@@ -14,6 +14,7 @@ constexpr float sections_gap = 8; // between Back and the sections
 constexpr float section_side = 14; // left and right of a section's word
 constexpr float mark_width = 16, mark_height = 3, mark_up = 1; // the short bar under the section that is shown
 constexpr float search_width = 240, search_least = 100, search_height = 32, search_gap = 24;
+constexpr float search_letters = 34; // from the box's edge, right of its sign
 
 // The page
 constexpr float margin = 32;
@@ -32,7 +33,7 @@ constexpr float queue_edge_rest = 0.15f; // seconds until the edge shows its lin
 constexpr float queue_corner = 8;
 constexpr float queue_side = 24, queue_top = 18, queue_title_line = 28;
 constexpr float queue_row = 32, queue_album = 56, queue_album_above = 12, queue_cover = 44, queue_cover_gap = 12;
-constexpr float queue_single = 48, queue_single_cover = 36;
+constexpr float queue_single = 48;
 
 // Rows of songs
 constexpr float plate_out = 12; // a row's plate stands out of the words' edges
@@ -47,6 +48,11 @@ constexpr float player_song = 352, player_song_narrow = 190;
 constexpr float player_narrow = 1300;  // in a narrower panel song, waveform and volume give way
 constexpr float player_others = 752;   // what all but the waveform takes then
 constexpr float player_volume = 100, player_volume_narrow = 64, player_device = 147;
+
+// The results of a search
+constexpr float result_high = 64, result_least = 280, result_picture = 52, result_side = 12, result_gap = 16, result_row_gap = 4;
+constexpr float results_apart = 20, results_top = 8; // between the kinds, and below the tabs when there is one kind
+constexpr float result_song_cover = 40, return_sign = 14;
 
 // An album's page
 constexpr float page_cover_share = 0.42f, page_cover_most = 400, page_gap = 40; // of the width between the margins

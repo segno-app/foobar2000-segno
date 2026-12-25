@@ -1,6 +1,7 @@
 #include "ui/song_list.h"
 
 #include "look/measures.h"
+#include "ui/result_tiles.h"
 #include "ui/tiles.h"
 
 #include <algorithm>
@@ -193,6 +194,7 @@ void song_list::draw_line(painter& p, const paints& c, size_t i) const {
     const song_line& l = m_lines[i];
     const rect r = place_of(i);
     if (l.of != song_line::kind::disc && is_selected(i)) p.box(r, corner, c.plate_on);
+    else if (l.best) draw_best(p, c, r, m_pointed == static_cast<int>(i));
     else if (m_pointed == static_cast<int>(i)) p.box(r, corner, c.row);
     if (m_chosen == static_cast<int>(i) && m_keys && stop() == 0) p.edge(r, corner, focus_line, c.ink);
 
@@ -209,10 +211,11 @@ void song_list::draw_line(painter& p, const paints& c, size_t i) const {
         return;
     }
     const bool album = l.of == song_line::kind::album;
-    const float side = album ? queue_cover : queue_single_cover, middle = centre(in).y;
+    const float side = album ? queue_cover : m_look.cover, middle = centre(in).y;
     draw_picture(p, c, at(in.left, middle - side / 2, side, side), m_tools.covers, l.cover);
     float left = in.left + side + queue_cover_gap;
-    const float right = album ? in.right : in.right - m_look.length;
+    const float end = in.right - (l.best ? return_sign + result_side : 0);
+    const float right = album ? in.right : end - m_look.length;
     const float words = left;
     if (now) {
         p.icon(m_sign, {left + row_sign / 2, middle - 9}, row_sign, c.accent_text);
@@ -220,7 +223,7 @@ void song_list::draw_line(painter& p, const paints& c, size_t i) const {
     }
     p.text(album ? type::strong : type::body, l.title, {left, middle - 18, right, middle + 1}, ink);
     p.text(type::minor, l.line, {words, middle + 1, right, middle + 17}, c.ink_secondary);
-    if (!album) p.text(m_look.fine, l.length, {right, in.top, in.right, in.bottom}, c.ink_faint, side::right);
+    if (!album) p.text(m_look.fine, l.length, {right, in.top, end, in.bottom}, c.ink_faint, side::right);
 }
 
 // ---- With a place of its own ------------------------------------------------------------------------------------------

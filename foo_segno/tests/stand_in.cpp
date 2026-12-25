@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cwctype>
 #include <utility>
 
 using namespace segno;
@@ -286,21 +287,77 @@ void stand_in::shelf(album_order o, int most, life to, segno::done<album_list> f
     });
 }
 
-void stand_in::artists(life to, segno::done<std::vector<segno::artist>> f) {
-    give(library, std::move(to), std::move(f), [this] {
-        std::map<std::wstring, segno::artist> found;
-        for (const auto& a : all) {
-            auto& r = found[a.artist_name];
-            if (r.album_count++) continue;
-            r.id = a.by.front().artist_id;
-            r.name = a.artist_name;
-            r.letter = a.artist_name.substr(0, 1);
-            if (found.size() % 4) r.cover = a.cover; // some have no picture
-        }
-        std::vector<segno::artist> list;
-        for (auto& [name, r] : found) list.push_back(std::move(r));
-        return list;
+// ---- Search -----------------------------------------------------------------------------------------------------------
+
+static bool has(std::wstring name, std::wstring words) {
+    for (auto* const one : {&name, &words}) std::ranges::transform(*one, one->begin(), [](wchar_t c) { return static_cast<wchar_t>(std::towlower(c)); });
+    return name.find(words) != std::wstring::npos;
+}
+
+search_results stand_in::find_all(const std::wstring& words) const {
+    search_results r;
+    for (const auto& a : all_artists())
+        if (has(a.name, words)) r.artists.push_back(a);
+    for (const auto& a : all) {
+        if (has(a.name, words)) r.albums.push_back(a);
+        for (auto& s : invented_songs(a))
+            if (has(s.title, words)) r.songs.push_back(std::move(s));
+    }
+    r.artists_total = static_cast<int>(r.artists.size());
+    r.albums_total = static_cast<int>(r.albums.size());
+    r.songs_total = static_cast<int>(r.songs.size());
+    if (r.artists_total) r.best = result_kind::artists;
+    else if (r.albums_total) r.best = result_kind::albums;
+    else if (r.songs_total) r.best = result_kind::songs;
+    return r;
+}
+
+template <class T>
+static void keep(std::vector<T>& all, size_t from, size_t count) {
+    all.erase(all.begin(), all.begin() + static_cast<ptrdiff_t>(std::min(from, all.size())));
+    if (all.size() > count) all.resize(count);
+}
+
+void stand_in::search(std::wstring words, life to, segno::done<search_results> f) {
+    std::string plain;
+    for (const wchar_t c : words) plain += static_cast<char>(c);
+    done.push_back("search " + plain);
+    give(library, std::move(to), std::move(f), [this, words] {
+        auto r = find_all(words);
+        keep(r.artists, 0, 20), keep(r.albums, 0, 20), keep(r.songs, 0, 20);
+        return r;
     });
+}
+
+void stand_in::search_more(std::wstring words, result_kind kind, int offset, int count, life to, segno::done<search_results> f) {
+    done.push_back("more " + std::to_string(static_cast<int>(kind)) + " " + std::to_string(offset));
+    give(library, std::move(to), std::move(f), [this, words, kind, offset, count] {
+        auto r = find_all(words);
+        const auto from = static_cast<size_t>(offset), most = static_cast<size_t>(count);
+        keep(r.artists, from, kind == result_kind::artists ? most : 0), keep(r.albums, from, kind == result_kind::albums ? most : 0), keep(r.songs, from, kind == result_kind::songs ? most : 0);
+        return r;
+    });
+}
+
+// ---- Artists and playlists --------------------------------------------------------------------------------------------
+
+std::vector<segno::artist> stand_in::all_artists() const {
+    std::map<std::wstring, segno::artist> found;
+    for (const auto& a : all) {
+        auto& r = found[a.artist_name];
+        if (r.album_count++) continue;
+        r.id = a.by.front().artist_id;
+        r.name = a.artist_name;
+        r.letter = a.artist_name.substr(0, 1);
+        if (found.size() % 4) r.cover = a.cover; // some have no picture
+    }
+    std::vector<segno::artist> list;
+    for (auto& [name, r] : found) list.push_back(std::move(r));
+    return list;
+}
+
+void stand_in::artists(life to, segno::done<std::vector<segno::artist>> f) {
+    give(library, std::move(to), std::move(f), [this] { return all_artists(); });
 }
 
 void stand_in::playlists(life to, segno::done<std::vector<playlist>> f) {

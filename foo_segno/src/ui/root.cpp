@@ -18,13 +18,15 @@ void root::take_up(part& front) {
     if (const auto now = parts(); std::ranges::find(now, m_focused) == now.end()) {
         const bool had = has_keyboard() || m_waits;
         set_focus(nullptr, -1);
-        if (had) {
-            set_focus(&front, -1);
-            m_waits = true;
-            go_to_first();
-        }
+        if (had) go_into(front);
     }
     pointer(m_pointer);
+}
+
+void root::go_into(part& to) {
+    set_focus(&to, -1);
+    m_waits = true;
+    go_to_first();
 }
 
 void root::go_to_first() {
