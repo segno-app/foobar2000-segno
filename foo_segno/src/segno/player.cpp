@@ -90,10 +90,11 @@ void player::let_go() {
 
 void player::starting(start_by how) {
     m_starting = how;
+    // FB-PLY-03: Segno pauses at its place, however long the file takes to open, and a start that was pressed before it does not come.
+    if (users_start_waits()) m_core.press(press::pause_here, 0);
     if (!m_ours) return;
     if (how != start_by::next && how != start_by::previous) { // plays() says what it is
         m_starts.allow(0, 0);
-        if (m_start && users_start_waits()) m_core.press(press::pause_here, 0); // FB-PLY-03: at its place, however long the file takes
         return;
     }
     // foobar2000's Next and Previous are Segno's (FB-PLY-02), and it says which song comes.

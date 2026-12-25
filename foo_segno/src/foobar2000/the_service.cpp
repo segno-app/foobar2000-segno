@@ -10,6 +10,8 @@
 
 #include <foobar2000/SDK/foobar2000.h>
 
+#include <fstream>
+
 #include <iphlpapi.h>
 #include <powrprof.h>
 
@@ -104,6 +106,14 @@ std::string from_registry(const wchar_t* name) {
     return segno::utf8(text);
 }
 
+std::filesystem::path folder() { return native(core_api::pathInProfile("foo_segno")); }
+
+// Into segno.log, in the form of its other lines: foobar2000's console goes with it, so nobody can read there what is said at the end.
+void to_log(const std::string& line) {
+    const auto now = std::chrono::floor<std::chrono::microseconds>(std::chrono::system_clock::now());
+    std::ofstream(folder() / "segno.log", std::ios::app | std::ios::binary) << std::format("{:%FT%TZ}  INFO foo_segno: {}\n", now, line);
+}
+
 segno::component_facts facts() {
     segno::component_facts f;
     f.version = segno_version;
@@ -114,7 +124,7 @@ segno::component_facts facts() {
     SYSTEM_POWER_STATUS power{};
     constexpr BYTE no_battery = 128, unknown = 255;
     f.laptop = GetSystemPowerStatus(&power) && power.BatteryFlag != unknown && !(power.BatteryFlag & no_battery);
-    f.folder = native(core_api::pathInProfile("foo_segno"));
+    f.folder = folder();
     return f;
 }
 
@@ -154,7 +164,7 @@ public:
         const auto over = clock::now();
         const auto ms = [](clock::duration d) { return std::chrono::duration_cast<std::chrono::milliseconds>(d).count(); };
         if (over - begin > std::chrono::seconds(1))
-            console::print(std::format("Segno: the end took {} ms for the sound and {} ms for Segno", ms(left - begin), ms(over - left)).c_str());
+            to_log(std::format("the end took {} ms for the sound and {} ms for Segno", ms(left - begin), ms(over - left)));
     }
 };
 FB2K_SERVICE_FACTORY(life);

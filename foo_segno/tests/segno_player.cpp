@@ -178,6 +178,12 @@ TEST(player_pauses_and_resumes_the_open_song, "a pause keeps the song open but s
     s.clear();
     s.load(3, 0, 5000);
     CHECK((s.out.said == stage::list{"start 3 5000", "follow 0"}));
+    // Its Play, and before Segno's start comes the music goes to another device.
+    s.sounds(4);
+    s.command(player_command::does::fade_out);
+    s.play.paused(false);
+    s.command(player_command::does::stop);
+    CHECK(s.out.said.back() == "stop" && !s.play.plays_segno());
 }
 
 TEST(player_takes_foobars_commands_to_segno, "Next, Previous, Stop and a seek in foobar2000 control the live queue (FB-PLY-02)") {
@@ -239,7 +245,7 @@ TEST(player_own_file_ends_by_itself, "no song of Segno's waits behind the user's
     CHECK(s.out.said.empty() && s.pressed.empty());
     s.play.starting(player::start_by::user); // the user starts our playlist while the file plays
     s.play.refused(2);
-    CHECK((s.pressed == stage::list{"play here"}));
+    CHECK((s.pressed == stage::list{"pause here", "play here"}));
 }
 
 TEST(player_skips_a_next_song_that_does_not_open, "a next song that cannot be opened is told as unplayable at its turn (REQ-SND-07)") {
@@ -317,10 +323,11 @@ TEST(player_waits_for_a_slow_own_file, "an own file that is still opening is as 
 TEST(player_takes_back_a_press_before_an_own_file, "a file that the user starts is not cut short by what was pressed before it (FB-PLY-03)") {
     stage s;
     s.play.starting(player::start_by::user);
+    CHECK((s.pressed == stage::list{"pause here"})); // at once: the start may arrive while the file still opens
     s.play.plays(0);
-    CHECK((s.pressed == stage::list{"pause here"}));
+    CHECK((s.pressed == stage::list{"pause here", "pause here"}));
     s.play.plays(0); // foobar2000 goes on with the next file by itself: what was pressed since then counts
-    CHECK(s.pressed.size() == 1);
+    CHECK(s.pressed.size() == 2);
 }
 TEST(player_starts_only_what_the_user_wants, "our playlist started by hand plays here, foobar2000's own resume nothing (REQ-CON-04)") {
     stage s;
@@ -329,7 +336,7 @@ TEST(player_starts_only_what_the_user_wants, "our playlist started by hand plays
     CHECK(s.pressed.empty() && (s.out.said == stage::list{"stop"}));
     s.play.starting(player::start_by::user);
     s.play.refused(7);
-    CHECK((s.pressed == stage::list{"play here"}));
+    CHECK((s.pressed == stage::list{"pause here", "play here"}));
     s.sounds(8);
     s.command(player_command::does::fade_out);
     s.clear();
