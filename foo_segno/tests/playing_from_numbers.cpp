@@ -131,7 +131,7 @@ TEST(number_drawn, "Design guide §6: ▶ takes the place of the number and of t
 
 TEST(queue_row_plays, "REQ-P-05: in the queue ▶ goes to that song, by the number in an album and on the cover of a single song; an album's heading has none") {
     queue_bench b;
-    const float left = 1400 - 340 + measure::queue_side; // of the numbers and covers
+    const float left = 1400 - measure::queue + measure::queue_side; // of the numbers and covers
     const auto rest_and_click = [&](point at) {
         b.f.pointer(at), b.f.step({measure::hover_rest + 0.01f}), b.f.step(at_once);
         b.click(at);
@@ -155,7 +155,7 @@ TEST(queue_cover_first_seen, "REQ-P-05: in the queue a click on a single song's 
     b.segno.play(service::song_ids{{"a-red-1", "a-23-1", "a-red-2"}}, 0, 0);
     b.settle();
     b.f.pointer({}); // so that it has not rested there before
-    b.click({1400 - 340 + measure::queue_side + 5, b.top + 1.5f * measure::queue_single});
+    b.click({1400 - measure::queue + measure::queue_side + 5, b.top + 1.5f * measure::queue_single});
     CHECK(b.segno.count("jump") == 0);
     b.f.key({VK_DELETE});
     b.settle();

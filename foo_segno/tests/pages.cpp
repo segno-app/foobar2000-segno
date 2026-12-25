@@ -61,13 +61,14 @@ TEST(stack_forgets, "Opening a page forgets what Forward led to, and the way bac
     CHECK(counted_page::alive == 0);
 }
 
+constexpr float queue_from = 1400 - measure::queue;
 constexpr point show_queue_button{1360, 24}, player_cover{52, 868}, back_button{40, 24};
 
 TEST(frame_drag, "FB-UI-04: the queue's edge can be dragged between its limits, and the width is remembered when it is let go") {
     bench b({.queue_open = true});
-    b.f.pointer(point{1060, 400});
+    b.f.pointer(point{queue_from, 400});
     CHECK(b.f.resizing());
-    b.f.press({1060, 400}, false);
+    b.f.press({queue_from, 400}, false);
     b.f.pointer(point{1000, 400});
     CHECK(b.times == 0);
     b.f.release({1000, 400});
@@ -105,7 +106,7 @@ TEST(edge_rest, "FB-UI-07: without Windows' animations the queue's edge still wa
 
 TEST(frame_drag_taken, "A drag that Windows takes away ends where it is") {
     bench b({.queue_open = true});
-    b.f.press({1060, 400}, false);
+    b.f.press({queue_from, 400}, false);
     b.f.pointer(point{1020, 400});
     b.f.cancel_press();
     CHECK(b.remembered.queue_width == 380);
@@ -285,7 +286,7 @@ TEST(frame_edge_keys, "FB-UI-04, FB-UI-06: the arrow keys move the queue's edge"
     b.f.press({1200, 400}, false); // in the queue; the edge comes before it
     b.f.release({1200, 400});
     CHECK(b.f.tab(true) && b.f.key({VK_LEFT}));
-    CHECK(b.remembered.queue_width == 356);
+    CHECK(b.remembered.queue_width == measure::queue + measure::queue_edge_step);
 }
 
 TEST(frame_signed_out, "Without a sign-in there is only the sign-in page") {

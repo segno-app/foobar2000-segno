@@ -114,3 +114,20 @@ TEST(list_whole_lines, "Design guide §6: a list that goes to the playing song b
     list.press({200, measure::song_row - 1}, false);
     CHECK(list.rows().chosen() == 7);
 }
+
+TEST(waveform_height, "FB-UI-03: Now Playing's waveform is lower in a low window, and the cover gets the room") {
+    bench b;
+    const auto in = [&](float w, float h) {
+        now_playing page(b.f.tools(), {});
+        page.place({0, 0, w, h});
+        rect cover{}, wave{};
+        for (int i = 0; i < page.stops(); ++i) {
+            const spoken s = page.told(i);
+            if (s.name == L"Close Now Playing" && width(s.at) > 100) cover = s.at;
+            if (s.at.bottom == h) wave = s.at;
+        }
+        return std::pair(height(wave), height(cover));
+    };
+    CHECK(in(900, 608).first == 48 && in(1200, 768).first == 88 && in(1600, 960).first == 136 && in(1600, 1400).first == 136);
+    CHECK(in(1600, 608).second == 608 - measure::playing_top - measure::playing_row - 48);
+}

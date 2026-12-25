@@ -8,7 +8,7 @@
 using namespace segno;
 
 TEST(queue_limits, "FB-UI-04: the queue's width stays between its limits, and the page beside it keeps its least width") {
-    CHECK(queue_width(0, 1920) == 340);
+    CHECK(queue_width(0, 1920) == 280);
     CHECK(queue_width(400, 1920) == 400);
     CHECK(queue_width(100, 1920) == 260);
     CHECK(queue_width(900, 1920) == 480);
@@ -20,7 +20,7 @@ TEST(queue_beside, "REQ-QUE-01, FB-UI-08: from 900 on the queue stands beside th
     for (float w = 900; w <= 1400; w += 10) {
         const auto l = lay_out(w, 608, queue_width(0, w), 1);
         CHECK(!l.queue_over && l.page.right == l.queue.left && width(l.page) >= 640);
-        CHECK(width(l.queue) == std::min(w - 640, 340.f));
+        CHECK(width(l.queue) == std::min(w - 640, 280.f));
     }
     CHECK(lay_out(899, 608, queue_width(0, 899), 1).queue_over);
 }

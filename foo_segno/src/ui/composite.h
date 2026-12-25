@@ -15,6 +15,9 @@ public:
     float step(passed t) override;
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override;
+    void menu_opened() override {
+        if (m_hovered) m_hovered->menu_opened();
+    }
     bool press(point at, mouse_press c) override;
     void drag(point at) override;
     void release(point at) override;

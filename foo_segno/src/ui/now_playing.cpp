@@ -171,7 +171,7 @@ void now_playing::lay() {
     const rect& r = area();
     if (width(r) <= 0) return;
     const float w = width(r), high = height(r);
-    const float wave = std::clamp(std::round(high * playing_wave_share), playing_wave_least, playing_wave_most), room = high - playing_top - playing_row - wave;
+    const float wave = std::clamp(std::round((high - playing_wave_from) * playing_wave_share), playing_wave_least, playing_wave_most), room = high - playing_top - playing_row - wave;
     const float gap = w < playing_narrow ? playing_gap_narrow : playing_gap, sides = 2 * playing_side;
     const float side = std::max(playing_cover_least, std::min({playing_cover_most, room, w - sides - gap - playing_words_least}));
     const float words = std::clamp(w - sides - gap - side, 0.f, playing_words_most);

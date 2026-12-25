@@ -250,3 +250,28 @@ TEST(cover_of_four, "Design guide §4: four covers in the place of one have its 
         for (const int y : {0, 199}) CHECK(s.green(x, y) == 0);
     CHECK(s.green(50, 100) > 8 && s.green(100, 50) > 8);
 }
+
+TEST(tile_under_menu, "FB-UI-05: a cover keeps its mark while its menu is open, wherever the mouse goes meanwhile") {
+    bench b;
+    sheet s(1400, 900);
+    b.p.use(s.dc.Get());
+    const auto picture = [&] {
+        b.f.step(at_once);
+        s.draw([&] { b.f.draw(); });
+        std::vector<int> all;
+        for (int y = 60; y < 400; y += 2)
+            for (int x = 0; x < 400; x += 2) all.push_back(s.red(x, y));
+        return all;
+    };
+    b.f.open(section::albums), b.settle(), picture(), b.settle();
+    const auto plain = picture();
+    b.f.pointer(point{100, 200}), b.pass(1);
+    const auto marked = picture();
+    CHECK(marked != plain);
+    b.f.menu_open(true);
+    CHECK(picture() == marked);
+    b.f.pointer(point{700, 700});
+    CHECK(picture() == marked);
+    b.f.menu_open(false);
+    CHECK(picture() == plain);
+}

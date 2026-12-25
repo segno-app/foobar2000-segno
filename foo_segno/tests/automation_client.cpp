@@ -337,7 +337,7 @@ TEST(client_keeps, "FB-UI-06: what a screen reader still holds does nothing once
     CHECK(h.comes([&] { return rated() == album; })); // until its colours are there the stars are the last album's
     keep(L"Album rating", UIA_SliderControlTypeId);
     h.ask([&] { value = h.pattern<IUIAutomationRangeValuePattern>(kept.Get(), UIA_RangeValuePatternId); });
-    segno.start(0, 1, 0, true), segno.tell(change::live), h.w.settle();
+    segno.start(segno.all[0].id == album ? 1 : 0, 1, 0, true), segno.tell(change::live), h.w.settle();
     CHECK(segno.now.now->album_id != album);
     CHECK(h.comes([&] { return rated() != album; }));
     h.ask([&] { CHECK(FAILED(value->SetValue(1))); }); // UI Automation has a word of its own for it

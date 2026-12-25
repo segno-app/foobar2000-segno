@@ -28,7 +28,7 @@ constexpr float page_shift = 16; // a new page comes from this far beside its pl
 constexpr float tabs_top = 10;   // the same for a line of tabs
 
 // The queue
-constexpr float queue = 340, queue_least = 260, queue_most = 480;
+constexpr float queue = 280, queue_least = 260, queue_most = 480;
 constexpr float page_least = 640;      // the page beside it always has this much
 constexpr float queue_over = page_least + queue_least; // in a narrower panel the queue lies over the page (REQ-QUE-01)
 constexpr float queue_edge = 8;        // what can be dragged; invisible
@@ -100,7 +100,7 @@ constexpr float playing_row = 84;          // times, buttons and tools, between 
 constexpr float playing_play = 58, playing_inner = 60, playing_outer = 112; // from Play to Previous and Next, to Shuffle and Repeat
 constexpr float playing_tool = 40, playing_tool_narrow = 32;               // from one to the next
 constexpr float playing_volume = 100, playing_volume_narrow = 56, playing_volume_gap = 36, playing_volume_gap_narrow = 24;
-constexpr float playing_wave_share = 0.14f, playing_wave_least = 72, playing_wave_most = 136;
+constexpr float playing_wave_from = 416, playing_wave_share = 0.25f, playing_wave_least = 48, playing_wave_most = 136; // the share of what the panel is higher
 
 // The sign-in page: a form in the middle, its top a little above that of an equal share
 constexpr float sign_in_wide = 360, sign_in_high = 530, sign_in_least = 84, sign_in_share = 0.36f;

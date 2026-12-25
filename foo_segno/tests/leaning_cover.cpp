@@ -2,7 +2,9 @@
 #include "draw/lean.h"
 #include "sheet.h"
 #include "ui/album_view.h"
+#include "ui/artist_view.h"
 #include "ui/now_playing.h"
+#include "ui/playlist_view.h"
 
 using namespace segno;
 
@@ -41,7 +43,7 @@ TEST(lean_drawn, "FB-UI-07: the side of a cover under the mouse goes back, at ev
     p.use(nullptr);
 }
 
-TEST(lean_on_pages, "FB-UI-07: covers lean on an album's page and in Now Playing, and stand flat while a menu is open and while the music is dragged") {
+TEST(lean_on_pages, "FB-UI-07: covers lean on an album's, an artist's and a playlist's page and in Now Playing, and stand flat while a menu is open and while the music is dragged") {
     bench b;
     sheet s(1400, 900);
     b.p.use(s.dc.Get());
@@ -52,9 +54,24 @@ TEST(lean_on_pages, "FB-UI-07: covers lean on an album's page and in Now Playing
             for (int x = 0; x < 700; x += 3) all.push_back(s.red(x, y));
         return all;
     };
-    b.f.tools().open(std::make_unique<album_view>(b.f.tools(), b.segno.all[3])), b.settle();
-    b.f.pointer(point{700, 700}), b.f.step(at_once), picture(), b.settle();
-    const auto flat = picture();
+    const auto open = [&](std::unique_ptr<page> one) {
+        b.f.tools().open(std::move(one)), b.settle();
+        b.f.pointer(point{700, 700}), b.f.step(at_once), picture(), b.settle();
+        return picture();
+    };
+    // The middle of a leaning cover stays where it is, and its shadow is still below it.
+    const auto leans = [&](std::unique_ptr<page> one, int side, bool shaded) {
+        const auto flat = open(std::move(one));
+        const int x = 24 + side / 2, y = 64 + side / 2, middle = s.red(x, y), ground = s.red(600, 700);
+        b.f.pointer(point{40, 80}), b.f.step(at_once);
+        CHECK(picture() != flat && std::abs(middle - ground) > 8 && std::abs(s.red(x, y) - middle) < 8);
+        CHECK(!shaded || s.red(x, 64 + side + 8) < ground - 1);
+    };
+    const auto& by = b.segno.all.front().by.front();
+    leans(std::make_unique<artist_view>(b.f.tools(), by.artist_id, b.segno.all.front().artist_name), 120, false);
+    leans(std::make_unique<playlist_view>(b.f.tools(), b.segno.lists[0]), 400, false);
+    leans(std::make_unique<album_view>(b.f.tools(), b.segno.all[4]), 400, true);
+    const auto flat = open(std::make_unique<album_view>(b.f.tools(), b.segno.all[3]));
     const point on_cover{120, 120};
     b.f.pointer(on_cover), b.f.step(at_once);
     CHECK(picture() != flat);
@@ -70,18 +87,18 @@ TEST(lean_on_pages, "FB-UI-07: covers lean on an album's page and in Now Playing
 
     b.f.resize(1190, 620); // so low that the list scrolls, and so narrow that the shadow reaches it
     b.f.show_now_playing(true), b.settle();
-    auto& page = static_cast<now_playing&>(*b.f.parts()[0]);
+    auto& playing = static_cast<now_playing&>(*b.f.parts()[0]);
     b.f.pointer(point{1180, 100}), b.f.step(at_once);
-    const rect cover = page.shaded();
+    const rect cover = playing.shaded();
     CHECK(width(cover) > 300);
     b.f.pointer(point{cover.left + 20, cover.top + 20}), b.f.step(at_once);
-    CHECK(width(page.shaded()) == 0); // its shadow leans along, so it is not in the ground
+    CHECK(width(playing.shaded()) == 0); // its shadow leans along, so it is not in the ground
     picture();
-    const rect list = page.list().area();
-    const int edge = static_cast<int>(list.left), below = static_cast<int>(list.top) + 2;
+    const rect list = playing.list().area();
+    const int edge = static_cast<int>(list.left), below = static_cast<int>(list.bottom) - 3; // where the list goes on below
     CHECK(s.red(edge - 3, below) < s.red(edge + 60, below) - 3); // the shadow reaches it,
     const int ground = s.red(edge + 60, below);
     CHECK(ground - s.red(edge + 3, below) > (ground - s.red(edge - 3, below)) / 2); // and goes on over it, getting weaker
     b.f.pointer(point{1180, 100}), b.f.step(at_once);
-    CHECK(width(page.shaded()) == width(cover));
+    CHECK(width(playing.shaded()) == width(cover));
 }

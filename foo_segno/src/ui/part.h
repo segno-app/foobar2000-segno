@@ -46,6 +46,7 @@ public:
     // The mouse. hover: where it is, or nothing when it is elsewhere. A press that is taken belongs to this part until release
     // or cancel, wherever the mouse goes meanwhile.
     virtual void hover(std::optional<point>) {}
+    virtual void menu_opened() {} // hover() comes again when it has closed
     virtual bool press(point, mouse_press) { return false; }
     virtual void drag(point) {}
     virtual void release(point) {}
