@@ -26,8 +26,8 @@ DisableDirPage=yes
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0
-ArchiveExtraction=full
+; The first long-lived Windows 10 whose own tar unpacks a .zip
+MinVersion=10.0.17763
 Compression=lzma2/ultra64
 SolidCompression=yes
 OutputBaseFilename=segno-foobar2000-{#AppVersion}-x64-setup
@@ -51,6 +51,8 @@ Name: "{userprograms}\Segno for foobar2000"; Filename: "{app}\foobar2000.exe"; I
 Filename: "{app}\foobar2000.exe"; Description: "Start foobar2000 with Segno"; Flags: nowait postinstall skipifsilent
 
 [Code]
+function SetEnvironmentVariable(Name, Value: String): Boolean; external 'SetEnvironmentVariableW@kernel32.dll stdcall setuponly';
+
 function Foobar: String;
 begin
   Result := ExpandConstant('{app}\foobar2000.exe');
@@ -149,15 +151,18 @@ begin
   if FileExists(Folder + '\foobar2000-setup.exe') then
   begin
     // As the user, whatever rights it would like: a portable copy needs none. /D has to be the last and takes no quotes.
-    if not Exec(ExpandConstant('{cmd}'), '/C "set __COMPAT_LAYER=RunAsInvoker&& "' + Folder + '\foobar2000-setup.exe" /S /PORTABLE /D='
-      + ExpandConstant('{app}') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) or not FileExists(Foobar) then
+    SetEnvironmentVariable('__COMPAT_LAYER', 'RunAsInvoker');
+    if not Exec(Folder + '\foobar2000-setup.exe', '/S /PORTABLE /D=' + ExpandConstant('{app}'), '', SW_HIDE, ewWaitUntilTerminated, Code)
+      or (Code <> 0) or not FileExists(Foobar) then
       RaiseException('foobar2000 could not be installed (' + IntToStr(Code) + ')');
   end;
   if FileExists(Folder + '\columns-ui.zip') then
   begin
-    ExtractArchive(Folder + '\columns-ui.zip', Folder + '\columns-ui', '', True, nil);
+    // Windows' own tar: Inno Setup's for .zip would put 7-Zip into this file, which has a licence to follow.
     ForceDirectories(ExtractFileDir(ColumnsUI));
-    if not CopyFile(Folder + '\columns-ui\x64\foo_ui_columns.dll', ColumnsUI, False) then
+    // It runs in the folder, because it doesn't take every letter in a path.
+    if not Exec(ExpandConstant('{sys}\tar.exe'), '-xf columns-ui.zip x64/foo_ui_columns.dll', Folder, SW_HIDE,
+      ewWaitUntilTerminated, Code) or (Code <> 0) or not CopyFile(Folder + '\x64\foo_ui_columns.dll', ColumnsUI, False) then
       RaiseException('Columns UI could not be installed');
   end;
 end;
@@ -179,7 +184,9 @@ begin
   if CurUninstallStep <> usPostUninstall then Exit;
   Dir := ExpandConstant('{app}');
   All := SuppressibleMsgBox('Remove the settings, playlists and the sign-in too?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
-  DelTree(Dir + '\profile\user-components-x64', True, True, True);
+  // Not the components that the user added
+  DelTree(Dir + '\profile\user-components-x64\foo_segno', True, True, True);
+  DelTree(Dir + '\profile\user-components-x64\foo_ui_columns', True, True, True);
   if FindFirst(Dir + '\*', Find) then
   try
     repeat

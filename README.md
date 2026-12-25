@@ -10,7 +10,7 @@ has Segno's DJs. It gives screen readers names and states, but has not been trie
 
 ## Install
 
-You need Windows 10 or later on an Intel or AMD computer, a server with Segno 0.42.0 or newer, and an account on it. The
+You need Windows 10 version 1809 or later on an Intel or AMD computer, a server with Segno 0.42.0 or newer, and an account on it. The
 [latest release](../../releases/latest) has two ways:
 
 | You have | Take | It does |
