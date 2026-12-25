@@ -18,20 +18,16 @@ public:
     transport(const page_tools& t, look l) : buttons(5), m_tools(t), m_look(l) {}
     // Where the middle of each stands.
     void lay(const rect& area, float play_x, float inner, float outer);
-    void follow(); // the live queue has changed
+    void follow(); // the live queue has changed, or whether a DJ goes on
 
     void draw(painter& p, const paints& c) override;
-    void skip_album();
 
 private:
-    void dislike();
-    told went_on();
     enum { shuffle, previous, play, next, repeat };
     void pressed(int index) override;
     std::wstring words_of(int index) const override;
     const page_tools& m_tools;
     const look m_look;
-    bool m_waits = false; // the DJ is on its way to another album
 };
 
 } // namespace segno
