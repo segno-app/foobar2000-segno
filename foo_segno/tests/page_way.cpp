@@ -215,6 +215,14 @@ TEST(playing_unfolds, "FB-UI-07: Now Playing grows from the cover in the player 
     CHECK(!b.way().moves());
 }
 
+TEST(playing_from_the_bar, "FB-UI-07: Now Playing grows from the cover's place in the player bar, also when another cover stands there and none can fly") {
+    way_bench b;
+    b.segno.jump(12); // the bar has the new cover at once, Now Playing waits for its colours
+    b.draw();
+    b.f.show_now_playing(true);
+    CHECK(b.all().size() == 1 && !b.f.flight().flies() && b.all()[0].from.x < 80 && b.all()[0].from.y > 836);
+}
+
 TEST(pieces_come, "FB-UI-07: a piece comes when the circle's edge has reached all of it, from a little nearer to the middle, and costs nothing before") {
     painter p;
     sheet s(200, 100);
