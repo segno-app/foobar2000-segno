@@ -1,4 +1,4 @@
-#include "bench.h"
+#include "frame_window.h"
 #include "look/measures.h"
 #include "sheet.h"
 #include "ui/album_view.h"
@@ -291,4 +291,30 @@ TEST(sign_in_cancel, "FB-SES-02: Esc ends a sign-in that takes long; what was ty
     CHECK(s.in(2) == L"wrong");
     s.key(0, VK_RETURN);
     CHECK(s.segno.count("sign in") == 2);
+}
+
+TEST(sign_in_keys, "FB-SES-01, FB-SES-03: Tab and Shift+Tab go from field to field, Enter goes on and Esc cancels, also from foobar2000's message loop") {
+    frame_window w(false, false);
+    w.settle();
+    std::vector<HWND> fields; // address, name, password
+    for (HWND one = w.box(); one; one = GetWindow(one, GW_HWNDNEXT)) fields.push_back(one);
+    std::ranges::sort(fields, {}, [](HWND one) { RECT r{}; GetWindowRect(one, &r); return r.top; });
+    CHECK(fields.size() == 3);
+    const auto at = [&](size_t field) { return GetFocus() == fields[field]; };
+    SetFocus(fields[0]), w.settle();
+    w.key(VK_TAB);
+    CHECK(at(1));
+    w.key(VK_TAB);
+    CHECK(at(2));
+    w.key(VK_TAB, {VK_SHIFT});
+    CHECK(at(1));
+    for (const HWND one : fields) SetWindowTextW(one, one == fields[2] ? L"" : L"x");
+    w.key(VK_RETURN);
+    CHECK(at(2));
+    SetWindowTextW(fields[2], L"x");
+    w.segno.delay = 9;
+    w.key(VK_RETURN);
+    CHECK(w.segno.count("sign in") == 1);
+    w.key(VK_ESCAPE);
+    CHECK(w.segno.count("cancel") == 1);
 }

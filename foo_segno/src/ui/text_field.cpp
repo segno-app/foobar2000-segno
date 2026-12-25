@@ -148,6 +148,7 @@ LRESULT CALLBACK text_field::procedure(HWND w, UINT m, WPARAM wp, LPARAM lp, UIN
 LRESULT text_field::message(UINT m, WPARAM wp, LPARAM lp) {
     const HWND w = m_edit;
     switch (m) {
+    case WM_GETDLGCODE: return DefSubclassProc(w, m, wp, lp) | DLGC_WANTALLKEYS; // else foobar2000's message loop keeps Tab, Enter and Esc
     case WM_COMMAND: // from this window itself, by way of the panel's
         if (HIWORD(wp) == EN_CHANGE && m_do.changed) later(m_do.changed);
         return 0;
