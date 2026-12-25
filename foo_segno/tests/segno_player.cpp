@@ -300,9 +300,13 @@ TEST(player_waits_for_a_slow_own_file, "an own file that is still opening is as 
     for (const auto end : {stop, fade_out}) { // of the song before it, which is silent already
         s.sounds(3);
         s.play.starting(player::start_by::user);
+        s.clear();
         s.command(end);
         CHECK(s.out.said.empty() && !s.all.allowed(3));
+        s.play.stopped(player::stop_by::other);
+        s.clear();
     }
+    s.play.starting(player::start_by::user);
     s.load(4, 0, 0, true);
     CHECK((s.out.said == stage::list{"start 4 0", "follow 0"}));
     s.play.plays(4);

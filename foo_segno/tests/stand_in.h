@@ -66,21 +66,15 @@ public:
     void press(button) override;
     void play_here() override { done.push_back("play here"); }
     void seek(int64_t ms) override;
-    void jump(size_t index) override;
+    void jump(size_t index);
+    void jump_to(queue_row row) override;
     void play(music, size_t index, int64_t ms) override;
     void play_next(music m) override;
     void append(music m) override;
-    void insert(music m, size_t at) override;
     void insert_at(source of, queue_gap gap, life, segno::told) override; // also an artist
-    void move_rows(std::vector<queue_row> rows, size_t to, life l, segno::told then) override {
-        service::move_rows(std::move(rows), to, std::move(l), [&](segno::outcome o) {
-            if (o != segno::outcome::done) done.push_back("refused");
-            then(o);
-        });
-    }
+    void remove_rows(std::vector<queue_row> rows, life, segno::told) override;
+    void move_rows(std::vector<queue_row> rows, size_t to, life, segno::told) override;
     void empty(); // nothing is queued
-    void remove(std::vector<size_t> rows) override;
-    void move(std::vector<size_t> rows, size_t to) override;
     void play_artist(std::string id, artist_order o, bool mixed) override;
     void play_artist_next(std::string id) override { done.push_back("artist next " + id); }
     void append_artist(std::string id) override { done.push_back("artist append " + id); }
@@ -119,6 +113,9 @@ private:
     void give(mood m, life to, segno::done<T> f, F make);
     segno::album* find(std::string_view id);
     void set_song(int row, int64_t ms);
+    bool still_there(const std::vector<queue_row>& rows) const;
+    void remove(std::vector<size_t> rows);
+    void move(std::vector<size_t> rows, size_t to);
     std::vector<segno::song> songs_of(const music& m);
     void put(std::vector<segno::song> songs, size_t at);
     std::vector<segno::album> sorted(segno::album_order o) const;

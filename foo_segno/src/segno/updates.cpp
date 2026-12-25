@@ -140,11 +140,72 @@ playlist to_playlist(const json& j) {
     p.id = at(j, "id");
     p.name = text(j, "name");
     if (has(j, "owner")) p.owner = text(j["owner"], "name");
+    p.comment = text(j, "comment");
     p.song_count = value(j, "songCount", 0);
     p.duration = value<int64_t>(j, "durationMs");
     p.cover = cover(j);
     if (has(j, "mosaic")) p.mosaic = all(j["mosaic"], to_cover);
+    if (has(j, "accent")) p.accent = to_accent(j["accent"]);
+    p.read_only = at(j, "readOnly");
+    p.version = value<int64_t>(j, "version");
     return p;
+}
+
+device_kind to_device_kind(const json& j) {
+    const std::string kind = id(j, "kind");
+    if (kind == "phone") return device_kind::phone;
+    if (kind == "tablet") return device_kind::tablet;
+    if (kind == "laptop") return device_kind::laptop;
+    if (kind == "desktop") return device_kind::desktop;
+    if (kind == "car") return device_kind::car;
+    if (kind == "web") return device_kind::web;
+    return device_kind::other;
+}
+
+dj to_dj(const json& j) {
+    const std::string icon = id(j, "icon");
+    return {at(j, "id"), text(j, "name"), value(j, "albumCount", 0) ? text(j, "summary") : std::wstring(words::nothing_to_play_yet),
+            icon == "heart"     ? dj::sign::heart
+            : icon == "bolt"    ? dj::sign::bolt
+            : icon == "sparkle" ? dj::sign::sparkle
+            : icon == "leaf"    ? dj::sign::leaf
+                                : dj::sign::waves};
+}
+
+earlier_queue to_earlier(const json& j) {
+    earlier_queue q;
+    q.id = at(j, "id");
+    q.title = text(j, "title");
+    q.played_at = time(j, "playedAt");
+    if (has(j, "playedBy")) {
+        if (has(j["playedBy"], "kind")) q.played_by = to_device_kind(j["playedBy"]);
+        q.device = text(j["playedBy"], "deviceName");
+    }
+    for (const auto& a : at(j, "albums")) q.albums.push_back({text(a, "title"), cover(a), value(a, "songCount", 0)});
+    q.resume = at(j, "resume");
+    q.done = at(j, "done");
+    q.finished = at(j, "finished");
+    q.shown_from = at(j, "shownFrom");
+    q.shown_to = at(j, "shownTo");
+    return q;
+}
+
+queues_update to_queues(const json& queues) {
+    queues_update u;
+    for (const auto& q : queues) {
+        u.queues.push_back(to_earlier(q));
+        u.played_by.push_back(has(q, "playedBy") ? id(q["playedBy"], "deviceId") : std::string());
+    }
+    return u;
+}
+
+notice_update to_notice(const json& j) {
+    const std::string what = id(j, "notice"), reason = id(j, "reason");
+    const auto about = text(j, "about");
+    const bool changed = what == "queueChanged" || (what == "refused" && reason == "queueChanged");
+    const bool silent = what == "noAnswer" || (what == "notAdded" && reason == "noAnswer");
+    return {words::notice(what, about, reason), changed ? outcome::changed : silent ? outcome::no_answer : outcome::refused,
+            what == "disliked" ? id(j, "about") : std::string()};
 }
 
 heading to_heading(const json& j) {
@@ -173,6 +234,8 @@ live_update to_live(const json& j) {
         const auto& q = j["queue"];
         l.queue_id = at(q, "id");
         l.name = text(q, "name");
+        l.playlist_id = id(q, "playlistId");
+        if (has(q, "station")) l.dj = live::playing_dj{q["station"], {}};
         const auto &items = at(q, "items"), &albums = at(q, "albumIds");
         l.entries.reserve(items.size());
         for (size_t i = 0; i < items.size(); ++i)
@@ -203,7 +266,10 @@ live_update to_live(const json& j) {
     l.can_go_next = value(j, "canGoNext", false);
     l.can_go_back = value(j, "canGoBack", false);
     for (const auto& device : at(j, "playOn"))
-        l.devices.push_back({at(device, "deviceId"), text(device, "deviceName"), text(device, "appName"), value(device, "isHolder", false)});
+        l.devices.push_back({at(device, "deviceId"), text(device, "deviceName"), text(device, "appName"), value(device, "isHolder", false),
+                             to_device_kind(device)});
+    l.moving_to = id(j, "movingTo");
+    if (has(j, "lost")) l.lost = live::lost_device{text(j["lost"], "deviceName"), to_device_kind(j["lost"])};
 
     if (has(j, "place")) u.place = to_place(j["place"]);
     if (has(j, "here")) {
@@ -240,7 +306,9 @@ update read_update(std::string_view text) {
     if (type == "rated") return rated_update{at(j, "albumId"), at(j, "rating")};
     if (type == "readPageAgain") return library_changed{};
     if (type == "versions") return notice_update{words::versions(id(j, "versions"))};
-    if (type == "notice") return notice_update{words::notice(id(j, "notice"), segno::text(j, "about"), id(j, "reason"))};
+    if (type == "notice") return to_notice(j);
+    if (type == "pressed") return pressed_update{at(j, "press"), at(j, "outcome") == "done"};
+    if (type == "queues") return to_queues(at(j, "queues"));
     return nothing_new{};
 }
 
@@ -262,10 +330,28 @@ artist_page read_artist(std::string_view text) {
     return {to_artist(at(j, "artist")), all(at(j, "albums"), to_album)};
 }
 
+playlist_page read_playlist(std::string_view text) {
+    const json j = json::parse(text);
+    return {to_playlist(at(j, "playlist")), all(at(j, "songs"), to_song)};
+}
+
+std::vector<dj> read_djs(std::string_view text) { return all(json::parse(text), to_dj); }
+
 search_results read_search(std::string_view text) {
     const json j = json::parse(text);
-    return {all(at(j, "artists"), to_artist), all(at(j, "albums"), to_album), all(at(j, "songs"), to_song)};
+    search_results r{all(at(j, "artists"), to_artist), all(at(j, "albums"), to_album), all(at(j, "songs"), to_song)};
+    const auto& total = at(j, "total");
+    r.artists_total = at(total, "artists");
+    r.albums_total = at(total, "albums");
+    r.songs_total = at(total, "songs");
+    const std::string best = id(j, "best");
+    if (best == "artists") r.best = result_kind::artists;
+    else if (best == "albums") r.best = result_kind::albums;
+    else if (best == "songs") r.best = result_kind::songs;
+    return r;
 }
+
+outcome read_deletion(std::string_view text) { return at(json::parse(text), "deleted") ? outcome::done : outcome::changed; }
 
 std::vector<float> read_waveform(std::string_view text) { return json::parse(text).get<std::vector<float>>(); }
 

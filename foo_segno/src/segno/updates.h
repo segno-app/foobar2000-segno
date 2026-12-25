@@ -1,7 +1,7 @@
 #pragma once
 
-#include "segno/model.h"
 #include "segno/place.h"
+#include "segno/service.h"
 
 #include <string_view>
 #include <variant>
@@ -36,10 +36,21 @@ struct rated_update {
 };
 struct library_changed {};
 struct notice_update {
-    std::wstring text; // empty: nothing to say
+    std::wstring text;                // empty: nothing to say
+    outcome why = outcome::refused;   // of the press that it is about
+    std::string disliked = {};        // the album, when it says yes to a dislike
+};
+struct pressed_update {
+    uint64_t press;
+    bool done; // else a notice before it has said why, or nobody waits for it any more
+};
+struct queues_update {
+    std::vector<earlier_queue> queues;
+    std::vector<std::string> played_by; // the ids of their devices
 };
 struct nothing_new {}; // what no page shows, and what a later bridge may add
-using update = std::variant<nothing_new, connection, live_update, songs_update, accent, rated_update, library_changed, notice_update>;
+using update = std::variant<nothing_new, connection, live_update, songs_update, accent, rated_update, library_changed, notice_update,
+                            pressed_update, queues_update>;
 update read_update(std::string_view json);
 
 album_list read_albums(std::string_view json);
@@ -47,8 +58,12 @@ std::vector<artist> read_artists(std::string_view json);
 std::vector<playlist> read_playlists(std::string_view json);
 album_page read_album(std::string_view json);
 artist_page read_artist(std::string_view json);
+playlist_page read_playlist(std::string_view json);
+std::vector<dj> read_djs(std::string_view json);
 search_results read_search(std::string_view json);
 std::vector<float> read_waveform(std::string_view json);
+
+outcome read_deletion(std::string_view json); // done, or changed: it is another version by now
 
 std::string colour_name(uint32_t colour); // "#rrggbb"
 

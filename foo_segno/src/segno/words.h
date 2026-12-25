@@ -21,6 +21,13 @@ std::wstring sign_out(const std::wstring& account);
 inline constexpr const wchar_t* sign_out_title = L"Sign out?";
 inline constexpr const wchar_t* sign_out_text = L"Music on this PC stops. You need your password to sign in again.";
 
+// After a dislike, and after its Undo. dj can be empty.
+std::wstring disliked(const std::wstring& album, const std::wstring& dj);
+std::wstring may_play_again(const std::wstring& album, const std::wstring& dj);
+
+inline constexpr std::wstring_view nothing_to_play_yet = L"Nothing to play yet"; // in place of what a DJ is about
+inline constexpr std::wstring_view playlist_changed = L"The playlist has changed. Try again.";
+inline constexpr std::wstring_view playlist_not_deleted = L"The playlist could not be deleted";
 inline constexpr std::wstring_view no_answer = L"Segno did not answer";
 inline constexpr std::wstring_view gone = L"It is no longer in the library";
 inline constexpr std::wstring_view refused = L"Segno refused this";

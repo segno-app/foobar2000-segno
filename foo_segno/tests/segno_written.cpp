@@ -47,13 +47,16 @@ void check_all(const artist& a) {
 }
 void check_all(const playlist& p) {
     CHECK(p.id == "pl_1" && p.name == L"Mix" && p.owner == L"alice" && p.song_count == 9 && p.duration == 540000);
-    CHECK(p.mosaic == std::vector{first});
+    CHECK(p.mosaic == std::vector{first} && p.comment == L"For the road" && p.accent == colours && p.read_only && p.version == 3);
 }
 
 } // namespace
 
 TEST(what_the_bridge_writes_about_music, "every member of the bridge's albums, songs, artists and playlists arrives (REQ-BRW)") {
-    const json all = written();
+    json all = written();
+    all.at("album").at("album").at("cover").at("generated") = true;
+    CHECK(read_album(all.at("album").dump()).album.cover.generated);
+    all.at("album").at("album").at("cover").at("generated") = false;
     const auto list = read_albums(all.at("firstAlbums").dump());
     check_all(list.albums.at(0));
     CHECK(list.headings.at(0).start == 0 && list.headings[0].text == L"B");
@@ -69,6 +72,13 @@ TEST(what_the_bridge_writes_about_music, "every member of the bridge's albums, s
     check_all(found.artists.at(0));
     check_all(found.albums.at(0));
     check_all(found.songs.at(0));
+    CHECK(found.artists_total == 1 && found.albums_total == 30 && found.songs_total == 40 && found.best == result_kind::songs);
+    const auto list_of_songs = read_playlist(all.at("playlist").dump());
+    check_all(list_of_songs.playlist);
+    check_all(list_of_songs.songs.at(0));
+    const auto dj = read_djs(all.at("stations").dump()).at(0);
+    CHECK(dj.id == "st_1" && dj.name == L"Radio" && dj.about == L"All of it" && dj.sign == dj::sign::heart);
+    CHECK(read_deletion(all.at("deletePlaylist").dump()) == outcome::changed);
 }
 
 TEST(what_the_bridge_writes_about_the_queue, "every member of the bridge's updates and commands arrives (REQ-CON)") {
@@ -80,8 +90,20 @@ TEST(what_the_bridge_writes_about_the_queue, "every member of the bridge's updat
     CHECK(update_of<accent>(all.at("colour")) == colours);
     const auto rated = update_of<rated_update>(all.at("rated"));
     CHECK(rated.album_id == "al_1" && rated.rating == 4);
-    CHECK(update_of<notice_update>(all.at("notice")).text == L"The queue changed meanwhile");
+    const auto notice = update_of<notice_update>(all.at("notice"));
+    CHECK(notice.text == L"The queue changed meanwhile" && notice.why == outcome::changed && notice.disliked.empty());
+    all.at("notice").at("notice") = "disliked";
+    all.at("notice").at("about") = "al_1";
+    CHECK(update_of<notice_update>(all.at("notice")).disliked == "al_1");
+    const auto pressed = update_of<pressed_update>(all.at("pressed"));
+    CHECK(pressed.press == 1 && !pressed.done);
+    const auto queues = update_of<queues_update>(all.at("queues"));
+    const auto& q = queues.queues.at(0);
+    CHECK(q.id == "q_2" && q.title == L"Red" && q.played_at % 60000 == 3000 && q.played_by == device_kind::phone && q.device == L"Phone");
+    CHECK(q.albums.size() == 2 && q.albums[0].title == L"Blue" && q.albums[0].cover == first && q.albums[0].song_count == 2);
+    CHECK(q.resume == 1 && q.done == 1 && !q.finished && q.shown_from == 0 && q.shown_to == 2 && queues.played_by.at(0) == "d-phone");
 
+    all.at("live").at("movingTo") = "d-1";
     const auto held = update_of<live_update>(all.at("live"));
     const live& l = held.live;
     CHECK(l.queue_id == "q_1" && l.name == L"Mine" && l.entries.size() == 4 && l.entries[3].song_id == "so_4" && l.entries[3].album_id == "al_2");
@@ -90,6 +112,8 @@ TEST(what_the_bridge_writes_about_the_queue, "every member of the bridge's updat
     CHECK(l.now->artist == L"Ann" && l.now->album == L"Blue" && l.now->year == 2024 && l.now->cover == first);
     CHECK(l.now->album_rating == 3 && l.now->duration == 60000 && !held.here && held.place.now() == 1500);
     CHECK(l.devices.size() == 2 && l.devices[1].id == "d-phone" && l.devices[1].name == L"Phone" && l.devices[1].app == L"Segno");
+    CHECK(l.devices[1].kind == device_kind::phone && l.lost && l.lost->name == L"Old" && l.lost->kind == device_kind::car);
+    CHECK(l.playlist_id == "pl_1" && l.dj && l.dj->id == "st_1" && l.moving_to == "d-1");
 
     const auto playing = update_of<live_update>(all.at("playing"));
     CHECK(playing.live.state == live::state::playing && playing.holder_id == "d-1" && playing.holder_name == L"PC" && playing.place.now() >= 1500);

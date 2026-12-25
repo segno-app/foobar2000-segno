@@ -49,7 +49,7 @@ std::wstring notice(std::string_view notice, std::wstring_view about, std::strin
     if (notice == "skipped") return quoted(about, L"cannot be played, so it was skipped");
     if (notice == "notRated") return L"The rating could not be saved";
     if (notice == "internal") return L"Something went wrong. The details are in the log";
-    return {}; // "disliked" answers the button of a page, and a new one has no words yet
+    return {}; // "disliked" does not say which DJ, and a new one has no words yet
 }
 
 std::wstring versions(std::string_view versions) {
@@ -63,6 +63,13 @@ std::wstring account(const std::wstring& user, const std::wstring& server) {
 }
 std::wstring sign_out(const std::wstring& account) {
     return account.empty() ? L"Sign Out of Segno" : L"Sign Out of Segno (" + account + L")";
+}
+
+std::wstring disliked(const std::wstring& album, const std::wstring& dj) {
+    return quoted(album, L"will not play on " + (dj.empty() ? std::wstring(L"this DJ") : dj) + L" again");
+}
+std::wstring may_play_again(const std::wstring& album, const std::wstring& dj) {
+    return quoted(album, L"may play on " + (dj.empty() ? std::wstring(L"this DJ") : dj) + L" again");
 }
 
 std::wstring month(int month) {
