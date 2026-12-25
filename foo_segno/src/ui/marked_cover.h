@@ -16,7 +16,8 @@ struct marked_cover {
     int rating = 0;     // 0: shows none
     float heard = 0;    // of an unfinished album, else 0
     int left_in = 0;    // as in playing.h
-    bool plays = true;  // ▶ starts it: not an artist, nor a song in the queue, where a click selects
+    bool plays = true;  // ▶ starts it: not an artist, nor an album's heading in the queue, where a click selects
+    bool pauses = false; // and while it plays Pause stands there: a song in a list
 };
 marked_cover cover_of(const live& l, const album& a, bool with_rating = false);
 marked_cover cover_of(const live& l, const artist& a);
@@ -25,6 +26,8 @@ marked_cover cover_of(const live& l, const artist& a);
 // under the mouse.
 bool is_marked(float side);
 std::wstring play_word(const live& l, const marked_cover& of); // what ▶ does
+// Its sign alone, or that of Pause; `high` is the height of the triangle.
+void draw_play_sign(painter& p, point middle, float high, bool pause, const colour& c);
 std::wstring words_of_marks(const live& l, const marked_cover& of); // for a screen reader
 
 // Where the mouse is among the covers of a list, and ▶, which comes once the mouse has rested there. UI thread only; a member of the list.
@@ -40,6 +43,7 @@ public:
     void hover(target now);
     const target& pointed() const { return m_pointed; }
     bool rested() const { return m_pointed.index >= 0 && m_rested >= measure::hover_rest; }
+    float coming(int index) const { return m_pointed.index == index ? m_play.x : 0; } // how far ▶ is there, 0 to 1
     float step(passed t); // as in spring.h
     hint tip(const live& l, const marked_cover& of, const rect& cover) const; // of the pointed one
     // The second click of a double click does nothing where the first one has played.
@@ -48,7 +52,7 @@ public:
     void draw(painter& p, const paints& c, const rect& r, pictures& covers, const live& l, const marked_cover& of, int index) const;
 
 private:
-    void draw_play(painter& p, const paints& c, const rect& r, const marked_cover& of) const;
+    void draw_play(painter& p, const paints& c, const rect& r, const live& l, const marked_cover& of) const;
     target m_pointed;
     float m_rested = 0; // how long the mouse has been on this cover
     spring m_play{0, 40};

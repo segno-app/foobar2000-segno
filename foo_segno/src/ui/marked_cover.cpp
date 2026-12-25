@@ -27,8 +27,9 @@ std::wstring words_of_marks(const live& l, const marked_cover& of) {
     return joined({of.now ? playing_words(l) : heard, of.rating ? count_of(of.rating, L"star") : L""});
 }
 
+static bool plays_now(const live& l, const marked_cover& of) { return of.now && l.state == live::state::playing; }
 // While it plays, ▶ would do nothing.
-static bool has_play(const live& l, const marked_cover& of) { return of.plays && !(of.now && l.state == live::state::playing); }
+static bool has_play(const live& l, const marked_cover& of) { return of.plays && (of.pauses || !plays_now(l, of)); }
 
 static rect play_place(const rect& cover) {
     if (!is_marked(width(cover))) return cover;
@@ -41,7 +42,7 @@ static rect play_place(const rect& cover) {
 
 cover_hover::target cover_hover::find(const live& l, const marked_cover& of, int index, const rect& cover, point at) const {
     const bool comes_later = is_marked(width(cover)); // until ▶ is there, a click in its corner opens
-    return {index, has_play(l, of) && (!comes_later || (index == m_pointed.index && m_play.x > 0)) && inside(play_place(cover), at)};
+    return {index, has_play(l, of) && (!comes_later || coming(index) > 0) && inside(play_place(cover), at)};
 }
 
 void cover_hover::hover(target now) {
@@ -87,7 +88,7 @@ static void draw_playing(painter& p, const paints& c, const live& l, point middl
 
 void cover_hover::draw(painter& p, const paints& c, const rect& r, pictures& covers, const live& l, const marked_cover& of, int index) const {
     draw_picture(p, c, r, covers, of.face);
-    const float play_seen = m_pointed.index == index && has_play(l, of) ? m_play.x : 0;
+    const float play_seen = has_play(l, of) ? coming(index) : 0;
     if (is_marked(width(r)) && !of.face.round) {
         const bool large = width(r) >= cover_large;
         const float edge = large ? mark_edge_large : mark_edge, across = large ? mark_large : mark;
@@ -108,11 +109,18 @@ void cover_hover::draw(painter& p, const paints& c, const rect& r, pictures& cov
         }
     }
     if (play_seen <= 0) return;
-    const painter::moved coming(p, play_seen, 0, 0);
-    draw_play(p, c, r, of);
+    const painter::moved fade(p, play_seen, 0, 0);
+    draw_play(p, c, r, l, of);
 }
 
-void cover_hover::draw_play(painter& p, const paints& c, const rect& r, const marked_cover& of) const {
+void draw_play_sign(painter& p, point middle, float high, bool pause, const colour& c) {
+    constexpr wchar_t sign_play = 0xF5B0, sign_pause = 0xF8AE;
+    // The triangle fills 88 % of its box and stands a little right in it; it belongs 7 % of its height right of the middle.
+    if (!pause) middle.x += high * 0.036f;
+    p.icon(pause ? sign_pause : sign_play, middle, high / 0.88f, c);
+}
+
+void cover_hover::draw_play(painter& p, const paints& c, const rect& r, const live& l, const marked_cover& of) const {
     const float side = width(r);
     const bool in_row = !is_marked(side), large = side >= (in_row ? 48 : cover_large);
     const rect box = play_place(r);
@@ -125,10 +133,8 @@ void cover_hover::draw_play(painter& p, const paints& c, const rect& r, const ma
     }
     // Exactly when it resumes, and never empty nor closed.
     if (of.left_in && !of.now) draw_ring(p, m, large ? 30.f : 24.f, large ? 2.5f : 2.f, std::clamp(of.heard, 0.05f, 0.95f), c.mark_ink, c.play_track);
-    constexpr wchar_t play = 0xF5B0;
     const float sign_high = in_row ? std::max(11.f, side * 0.28f) : large ? 14.f : 11.f;
-    // The triangle fills 88 % of its box and stands a little right in it; it belongs 7 % of its height right of the middle.
-    p.icon(play, {m.x + sign_high * 0.036f, m.y}, sign_high / 0.88f, c.mark_ink);
+    draw_play_sign(p, m, sign_high, plays_now(l, of), c.mark_ink);
 }
 
 void draw_name(painter& p, const paints& c, const live& l, type t, const std::wstring& name, const rect& r, bool now, const colour& ink, side at) {

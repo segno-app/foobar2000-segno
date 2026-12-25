@@ -20,7 +20,8 @@ struct song_line {
 };
 
 // Rows of songs. A click selects, with Ctrl and Shift several, on an album's heading all of its songs; a double click or Enter plays;
-// the arrow keys go from row to row (REQ-P-05). It stands in something that scrolls and draws only what is in sight. UI thread only.
+// the arrow keys go from row to row. ▶, in the place of the number or on a single song's cover under the mouse, plays at once, and
+// pauses the song that plays (REQ-P-05). It stands in something that scrolls and draws only what is in sight. UI thread only.
 class song_list : public part {
 public:
     struct look {
@@ -29,7 +30,6 @@ public:
         float number, length;           // widths of their columns
         float played = 1;               // how strong the songs before the playing one are
         float cover = 36;               // of a single song
-        bool cover_plays = false;       // by a click: in rows outside of the queue and of Now Playing's list (design guide §4)
     };
     struct actions {
         std::function<void(const song_line&)> play;
@@ -79,8 +79,9 @@ private:
     float height_of(const song_line& l) const;
     rect place_of(size_t line) const;
     int find(point at) const;
-    marked_cover cover_at(size_t line) const;
+    marked_cover cover_at(size_t line) const; // for a song without a cover of its own it says what ▶ does
     rect cover_place(size_t line) const;
+    rect number_place(size_t line) const;
     cover_hover::target target_at(point at) const;
     void choose(int from, int by, bool range); // the next that can be chosen
     std::pair<size_t, size_t> songs_of(size_t line) const; // the lines from and to: more than one for a heading
@@ -90,6 +91,8 @@ private:
     void keep_selection(const std::vector<song_line>& next);
     bool is_now(const song_line& l) const { return l.is_song() && m_now == l.index; }
     void draw_line(painter& p, const paints& c, size_t i) const;
+    void draw_number(painter& p, const paints& c, size_t i) const;
+    void press_play(const song_line& l); // what ▶ does
 
     const page_tools& m_tools;
     const look m_look;
@@ -100,7 +103,7 @@ private:
     wchar_t m_sign = 0;
     int m_chosen = -1;
     cover_hover m_hover;
-    cover_hover::target m_play_pressed; // the cover that a press began on, when a click there plays
+    cover_hover::target m_play_pressed; // the ▶ that a press began on
     std::vector<bool> m_selected; // of each line; only songs are
     size_t m_from = 0;            // where a range with Shift begins
     std::optional<song_line> m_clicked; // a double click has to be on one song, not on what has come into its place

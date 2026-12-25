@@ -44,7 +44,7 @@ search_page::search_page(const page_tools& t, std::wstring words)
                              .menu_of = [this](size_t i) { return artist_menu(m_tools, m_found.artists[i]); }, .drag_of = [this](size_t i) { return dragged_artist(m_found.artists[i]); }}),
       m_albums(t, kinds[2], {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_found.albums[i])); }, .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_found.albums[i]); },
                              .menu_of = [this](size_t i) { return album_menu(m_tools, m_found.albums[i]); }, .drag_of = [this](size_t i) { return dragged_album(m_found.albums[i]); }}),
-      m_songs(t, {.row = queue_single, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 0, .length = 44, .cover = result_song_cover, .cover_plays = true},
+      m_songs(t, {.row = queue_single, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 0, .length = 44, .cover = result_song_cover},
           {.play = [this](const song_line& l) { m_tools.segno.play(service::song_ids{{l.song_id}}); },
               .menu_of = [this](size_t line) {
                   return song_menu(m_tools, m_songs.songs_from(m_found.songs, line), [&s = m_tools.segno, id = m_songs.lines()[line].song_id] { s.play(service::song_ids{{id}}); }, true);

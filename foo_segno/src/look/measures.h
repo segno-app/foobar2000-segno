@@ -41,6 +41,7 @@ constexpr float queue_single = 48;
 // Rows of songs
 constexpr float plate_out = 12; // a row's plate stands out of the words' edges
 constexpr float row_sign = 13, row_sign_gap = 6; // the playing sign in the place of the number, or before a name
+constexpr float row_play = 11; // the height of ▶ there
 
 // The player bar
 constexpr float player = 64;

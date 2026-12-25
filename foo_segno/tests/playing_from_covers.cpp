@@ -19,9 +19,9 @@ struct shown_songs {
     std::vector<dragged> carried;
     page_tools tools = b.f.tools();
     std::unique_ptr<song_list> list;
-    explicit shown_songs(bool cover_plays = true) {
+    shown_songs() {
         tools.drag = [this](dragged d) { carried.push_back(std::move(d)); };
-        list = std::make_unique<song_list>(tools, song_list::look{.row = song_row_high, .title = type::body, .title_now = type::body, .fine = type::minor, .length = 44, .cover = song_side, .cover_plays = cover_plays},
+        list = std::make_unique<song_list>(tools, song_list::look{.row = song_row_high, .title = type::body, .title_now = type::body, .fine = type::minor, .length = 44, .cover = song_side},
             song_list::actions{.play = [this](const song_line& l) { played.push_back(l.index); }, .drag_of = [this](size_t line) { return dragged{.title = list->lines()[line].title}; }});
         show(L"One");
     }
@@ -42,7 +42,7 @@ int brightest(const sheet& s, rect r) {
 
 } // namespace
 
-TEST(row_cover_plays, "Design guide §4: in rows outside of the queue a click on the cover plays and does not select, beside it it selects") {
+TEST(row_cover_plays, "REQ-P-05, design guide §4: in a row a click on the cover plays and does not select, beside it it selects") {
     shown_songs s;
     s.click(song_cover(1));
     CHECK(s.played == std::vector<size_t>{1} && s.list->selected().empty());
@@ -52,21 +52,17 @@ TEST(row_cover_plays, "Design guide §4: in rows outside of the queue a click on
     CHECK(s.played.size() == 1 && s.list->selected().size() == 1 && s.list->selected()[0].index == 2);
     s.list->press(song_cover(0), false), s.list->release(song_cover(2)); // let go elsewhere
     CHECK(s.played.size() == 1);
-
-    shown_songs queue(false);
-    queue.click(song_cover(1));
-    CHECK(queue.played.empty() && queue.list->selected().size() == 1 && queue.list->tip().words.empty());
 }
 
-TEST(row_cover_goes_on, "Design guide §4: on the cover of the song that plays a click selects; once it is paused it goes on") {
+TEST(row_cover_goes_on, "REQ-P-05: on the cover of the song that plays a click pauses; once it is paused it goes on") {
     shown_songs s;
     s.list->hover(song_cover(1));
     CHECK(s.list->tip().words == L"Play" && width(s.list->tip().of) == song_side);
     s.list->playing(1, L'x');
-    CHECK(s.list->tip().words.empty());
+    CHECK(s.list->tip().words == L"Pause");
     s.click(song_cover(1));
-    CHECK(s.played.empty() && s.list->selected().size() == 1);
-    s.b.segno.press(service::button::pause), s.b.segno.done.clear();
+    CHECK(s.played.empty() && s.list->selected().empty() && s.b.segno.count("press") == 1 && s.b.segno.now.state == live::state::paused);
+    s.b.segno.done.clear();
     s.list->hover(song_cover(1));
     CHECK(s.list->tip().words == L"Resume");
     s.click(song_cover(1));

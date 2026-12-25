@@ -17,7 +17,7 @@ playlist_view::playlist_view(const page_tools& t, playlist known)
       m_starts(t, {.play = [this] { play_or_go_on(m_tools.segno, m_playlist); }, .shuffle = [this] { shuffle(m_tools.segno, service::playlist_id{m_playlist.id}, m_playlist.song_count); },
           .ways = [this](const rect& r) { m_tools.show_menu(playlist_ways(m_tools, m_playlist), on_panel(r)); },
           .more = [this](const rect& r) { m_tools.show_menu(playlist_menu(m_tools, m_playlist), on_panel(r)); }}),
-      m_list(t, {.row = queue_single, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 0, .length = 44, .cover = result_song_cover, .cover_plays = true},
+      m_list(t, {.row = queue_single, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 0, .length = 44, .cover = result_song_cover},
           {.play = [this](const song_line& l) { m_tools.segno.play(service::playlist_id{m_playlist.id}, l.index); }, .menu_of = [this](size_t line) { return menu_of(line); },
               .drag_of = [this](size_t line) { return dragged_songs(m_list.songs_from(m_songs, line)); }}),
       m_trouble(t, [this] { load(); }) {
