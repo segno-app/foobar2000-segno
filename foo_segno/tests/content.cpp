@@ -267,7 +267,8 @@ TEST(sign_in_refused, "FB-SES-02: the page says when Segno has signed this PC ou
 
 TEST(sign_in_faults, "FB-SES-02: a fault is at the field it belongs to, and all but the password stays") {
     using enum sign_in_fault;
-    for (const auto& [fault, field] : {std::pair{bad_address, 0}, {not_segno, 0}, {no_answer, 0}, {wrong_credentials, 2}, {too_many_attempts, 2}, {other, 2}}) {
+    for (const auto& [fault, field] : {std::pair{bad_address, 0}, {not_segno, 0}, {no_answer, 0}, {app_too_old, 0}, {server_too_old, 0},
+             {wrong_credentials, 2}, {too_many_attempts, 2}, {other, 2}}) {
         signed_out s;
         s.segno.fault = fault;
         s.type(L"music", L"hanna", L"wrong");

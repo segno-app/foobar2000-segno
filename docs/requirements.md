@@ -37,6 +37,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-SES-02 | What goes wrong is said on that page, at the field it belongs to. What was typed stays, except the password. | T, V |
 | FB-SES-03 | The text fields are Windows' own, so input methods, password managers and screen readers work with them. | V, H |
 | FB-SES-04 | The token is kept in Windows' protected storage. It is never in foobar2000's settings, so a copied profile holds no sign-in. | T |
+| FB-SES-05 | Sign Out in the menu asks first, and Cancel is the default. | T, V |
 
 ## 3. The panel
 
