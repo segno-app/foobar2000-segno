@@ -46,11 +46,17 @@ void menu_view::place(const rect& area) {
     turn(0);
 }
 
-// Nothing here moves by itself, so that there is no clock: what is scrolled is there at once, and the bar of a menu that is too long
-// stays.
+// What is scrolled is there at once, and the bar of a menu that is too long stays.
 void menu_view::turn(float notches) {
     m_scroll.by(-notches * menu_row * 3);
     m_scroll.step({0, true});
+}
+
+rect menu_view::all() const { return at(area().left, area().top - m_scroll.y(), width(area()), m_size.height); }
+
+float menu_view::step(passed t) {
+    m_light.go(lit() < 0 ? std::nullopt : std::optional(place_of(lit())), all());
+    return m_light.step(t);
 }
 
 rect menu_view::place_of(int stop) const {
@@ -111,6 +117,7 @@ void menu_view::use(int stop, int) { m_used(stop); }
 
 void menu_view::draw(painter& p, const paints& c) {
     m_scroll.begin(p);
+    m_light.draw(p, c.plate, corner, all());
     for (const float y : m_lines) p.box(at(area().left + menu_side, area().top + y - m_scroll.y(), width(area()) - 2 * menu_side, 1), 0, c.over_edge);
     for (int i = 0; i < stops(); ++i)
         if (const rect r = place_of(i); r.bottom > area().top && r.top < area().bottom) draw_row(p, c, i);
@@ -123,7 +130,7 @@ void menu_view::draw_row(painter& p, const paints& c, int stop) const {
     const rect r = place_of(stop);
     const bool on = i.can_be_used();
     const float y = centre(r).y;
-    if (stop == focused() || stop == m_open) p.box(r, corner, c.plate);
+    if (stop == m_open && stop != lit()) p.box(row_plate(r), corner, c.plate); // its menu stands beside it
     float left = r.left + menu_row_side, right = r.right - menu_row_side;
     if (m_signs) {
         const point middle{left + sign / 2, y};

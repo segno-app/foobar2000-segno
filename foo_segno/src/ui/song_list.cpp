@@ -77,7 +77,7 @@ void song_list::glide(const std::vector<song_line>& next, const std::vector<floa
 float song_list::step(passed t) {
     const float next = m_glide.moves() ? m_glide.step(t) : never;
     if (!m_glide.moves()) m_before.clear();
-    return std::min(next, m_hover.step(t));
+    return std::min({next, m_hover.step(t), m_light.step(t)});
 }
 
 void song_list::playing(std::optional<size_t> index, wchar_t playing_mark) {
@@ -131,6 +131,7 @@ rect song_list::cover_place(const song_line& l, const rect& r) const {
 
 // Up to the edge of the row's plate.
 rect song_list::number_place(const rect& r) const { return {r.left, r.top, r.left + plate_out + m_look.number, r.bottom}; }
+
 cover_hover::target song_list::target_at(point at) const {
     const int line = find(at);
     if (line < 0) return {};
@@ -140,6 +141,12 @@ cover_hover::target song_list::target_at(point at) const {
     return {line, !l.missing && m_hover.coming(line) > 0 && inside(number_place(place_of(i)), at)}; // until ▶ is there, a click selects
 }
 
+void song_list::hover(std::optional<point> at) {
+    const auto on = at ? target_at(*at) : cover_hover::target{};
+    m_hover.hover(on);
+    m_light.go(on.index < 0 ? std::nullopt : std::optional(place_of(static_cast<size_t>(on.index))), area());
+}
+
 hint song_list::tip() const {
     if (m_hover.pointed().index < 0) return {};
     const auto i = static_cast<size_t>(m_hover.pointed().index);
@@ -147,6 +154,7 @@ hint song_list::tip() const {
     if (l.of != song_line::kind::song) return m_hover.tip(m_tools.segno.live(), cover_of(l), cover_place(l, place_of(i)));
     return m_hover.pointed().on_play ? hint{play_word(m_tools.segno.live(), cover_of(l)), number_place(place_of(i))} : hint{};
 }
+
 // ---- What is selected -------------------------------------------------------------------------------------------------
 
 std::pair<size_t, size_t> song_list::songs_of(size_t line) const {
@@ -325,6 +333,7 @@ void song_list::use(int, int row) {
 
 void song_list::draw(painter& p, const paints& c) {
     const rect sight = p.in_sight();
+    m_light.draw(p, c.row, row_corner, area());
     if (!m_glide.moves()) {
         const auto first = std::ranges::upper_bound(m_tops, sight.top - area().top) - m_tops.begin() - 1;
         for (auto i = static_cast<size_t>(std::max<ptrdiff_t>(0, first)); i < m_lines.size() && place_of(i).top < sight.bottom; ++i) draw_line(p, c, m_lines[i], place_of(i), static_cast<int>(i));
@@ -344,16 +353,16 @@ void song_list::draw(painter& p, const paints& c) {
 }
 
 void song_list::draw_line(painter& p, const paints& usual, const song_line& l, const rect& r, int i) const {
-    const bool selected = i >= 0 && l.of != song_line::kind::disc && is_selected(static_cast<size_t>(i));    paints c = usual;
+    const bool selected = i >= 0 && l.of != song_line::kind::disc && is_selected(static_cast<size_t>(i));
+    const rect plate = row_plate(r);
+    paints c = usual;
     if (selected) c.ink_secondary = c.ink_faint = c.ink;
-    const bool pointed = m_hover.pointed().index == i;
-    if (l.best) draw_best(p, c, r, pointed);
-    else if (pointed) p.box(r, corner, c.row);
+    if (l.best) draw_best(p, c, plate);
     if (selected) {
-        p.box(r, corner, c.row_chosen);
+        p.box(plate, row_corner, c.row_chosen);
         p.box(at(r.left + row_mark_in, centre(r).y - row_mark_high / 2, row_mark, row_mark_high), row_mark / 2, c.accent);
     }
-    if (i >= 0 && m_chosen == i && (m_keys || !selected) && stop() == 0) p.edge(r, corner, focus_line, c.ink);
+    if (i >= 0 && m_chosen == i && (m_keys || !selected) && stop() == 0) p.edge(plate, row_corner, focus_line, c.ink);
 
     const painter::moved strength(p, m_now && l.index < *m_now ? m_look.played : 1, 0, 0);
     const rect in{r.left + plate_out, r.top, r.right - plate_out, r.bottom};

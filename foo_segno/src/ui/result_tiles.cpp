@@ -45,6 +45,12 @@ cover_hover::target result_tiles::find(point at) const {
     return m_hover.find(m_tools.segno.live(), m_all[i].cover, static_cast<int>(i), cover_place(i), at);
 }
 
+void result_tiles::hover(std::optional<point> at) {
+    const auto on = at ? find(*at) : cover_hover::target{};
+    m_hover.hover(on);
+    m_light.go(on.index < 0 ? std::nullopt : std::optional(place_of(static_cast<size_t>(on.index))), area());
+}
+
 hint result_tiles::tip() const {
     if (m_hover.pointed().index < 0) return {};
     const auto index = static_cast<size_t>(m_hover.pointed().index);
@@ -104,22 +110,22 @@ void result_tiles::use(int, int row) {
     if (row >= 0) m_do.open(static_cast<size_t>(row));
 }
 
-void draw_best(painter& p, const paints& c, const rect& r, bool pointed) {
+void draw_best(painter& p, const paints& c, const rect& r) {
     constexpr wchar_t sign_return = 0xE751;
-    p.box(r, corner, pointed ? c.plate_on : c.plate);
+    p.box(r, row_corner, c.plate);
     p.icon(sign_return, {r.right - result_side - return_sign / 2, centre(r).y}, return_sign, c.ink_secondary);
 }
 
 void result_tiles::draw(painter& p, const paints& c) {
     const rect sight = p.in_sight();
     const float down = result_high + result_row_gap;
+    m_light.draw(p, c.row, row_corner, area());
     const auto above = static_cast<size_t>(std::max(0.f, (sight.top - area().top) / down));
     for (size_t i = above * m_columns; i < m_all.size() && place_of(i).top < sight.bottom; ++i) {
         const auto& one = m_all[i];
         const rect r = place_of(i);
-        const bool pointed = m_hover.pointed().index == static_cast<int>(i), best = m_best && i == 0;
-        if (best) draw_best(p, c, r, pointed);
-        else if (pointed) p.box(r, corner, c.plate);
+        const bool best = m_best && i == 0;
+        if (best) draw_best(p, c, row_plate(r));
         const auto& l = m_tools.segno.live();
         const rect picture = cover_place(i);
         m_hover.draw(p, c, picture, m_tools.covers, l, one.cover, static_cast<int>(i));
@@ -127,7 +133,7 @@ void result_tiles::draw(painter& p, const paints& c) {
         // An artist's name stays white (design guide §5).
         draw_name(p, c, l, type::strong, one.name, {left, middle - 19, right, middle}, one.cover.now, one.cover.now && !one.cover.face.round ? c.accent_text : c.ink);
         p.text(type::minor, one.line, {left, middle, right, middle + 17}, c.ink_secondary);
-        if (stop() == 0 && m_chosen == i) p.edge(r, corner, focus_line, c.ink);
+        if (stop() == 0 && m_chosen == i) p.edge(row_plate(r), row_corner, focus_line, c.ink);
     }
 }
 

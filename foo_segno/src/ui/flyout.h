@@ -1,5 +1,6 @@
 #pragma once
 
+#include "draw/highlight.h"
 #include "ui/buttons.h"
 #include "ui/composite.h"
 
@@ -42,6 +43,7 @@ public:
     void asides_at_end() { m_aside_at_end = true; }
 
     float step(passed t) override;
+    void hover(std::optional<point> at) override;
     void draw(painter& p, const paints& c) override;
     int first_stop() const override; // the one with the check
     spoken told(int stop, int row = -1) const override;
@@ -54,6 +56,7 @@ private:
 
     const std::function<void(std::function<void()>)> m_chosen;
     std::vector<flyout_row> m_rows;
+    highlight m_light;
     bool m_aside_at_end = false;
     float m_picture = 0, m_end = 0, m_turn = 0; // of the ring of a row that waits
 };

@@ -34,7 +34,7 @@ TEST(queue_glides, "FB-UI-07: when a song is removed from the queue the ones aft
     sheet s(1400, 900);
     b.p.use(s.dc.Get());
     const auto draw = [&] { s.draw([&] { b.f.draw(); }); };
-    // Where the words of the row that the sixth song has now are drawn: the first line with ink in the column of the titles.
+    // The column of the titles.
     const auto picture = [&] {
         draw();
         std::vector<int> all;
@@ -47,11 +47,14 @@ TEST(queue_glides, "FB-UI-07: when a song is removed from the queue the ones aft
     b.segno.remove({4});
     for (int i = 0; i < 3; ++i) b.segno.pass(0.02), b.box->deliver(), b.f.step({0.02f, false});
     const auto on_the_way = picture();
-    const auto at_row = b.at(queue_bench::row(4)); // the click is at the end of the way already
-    CHECK(!at_row.empty());
     for (int i = 0; i < 100; ++i) b.f.step({0.02f, false});
     const auto after = picture();
     CHECK(before != on_the_way && on_the_way != after && before != after);
     for (int i = 0; i < 5; ++i) b.f.step({0.02f, false});
     CHECK(picture() == after);
+    b.segno.remove({4});
+    b.box->deliver(), b.f.step({0.02f, false});
+    b.f.press(queue_bench::row(4), false), b.f.release(queue_bench::row(4));
+    const auto parts = b.f.parts();
+    CHECK((*std::ranges::find(parts, std::wstring(L"Queue"), &part::name))->told(0).row == 5); // under the heading
 }

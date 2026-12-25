@@ -1,12 +1,13 @@
 #pragma once
 
+#include "draw/highlight.h"
 #include "draw/scroller.h"
 #include "ui/part.h"
 
 namespace segno {
 
 // One menu, or the one at an entry's side, as it is drawn (FB-UI-05). As in Windows' own menus there is one entry that mouse and keyboard
-// share: the one that has the keyboard. What an entry does is up to its owner, window/popup_menu.h. Lines between groups are no stops.
+// share: the one that has the keyboard, and the highlight glides to it. What an entry does is up to its owner, window/popup_menu.h. Lines between groups are no stops.
 //
 // UI thread only. The menu must live longer.
 class menu_view : public part {
@@ -27,6 +28,7 @@ public:
     scroller& scroll() { return m_scroll; }
 
     void place(const rect& area) override;
+    float step(passed t) override;
     void draw(painter& p, const paints& c) override;
     int stops() const override { return static_cast<int>(m_rows.size()); }
     void focus(int stop) override; // brings it into sight
@@ -41,6 +43,8 @@ private:
         float top; // while nothing is scrolled
     };
     void draw_row(painter& p, const paints& c, int stop) const;
+    int lit() const { return focused() < 0 ? m_open : focused(); }
+    rect all() const; // the entries, where they are now that they are scrolled
 
     const std::wstring m_name;
     const std::function<void(int)> m_used;
@@ -50,6 +54,7 @@ private:
     int m_open = -1;
     D2D1_SIZE_F m_size{};
     scroller m_scroll;
+    highlight m_light;
 };
 
 } // namespace segno

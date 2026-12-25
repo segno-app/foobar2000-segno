@@ -4,11 +4,13 @@
 #include "ui/menu_view.h"
 #include "ui/root.h"
 #include "window/automation.h"
+#include "window/screen_clock.h"
 #include "window/surface.h"
 
 #include <dwmapi.h>
 #include <windowsx.h>
 
+#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -81,6 +83,8 @@ RECT whole(HWND w) {
     return r;
 }
 
+constexpr UINT msg_step = WM_APP + 1; // to the first menu's window
+
 class open_menu {
 public:
     open_menu(HWND owner, const RECT& at, opens how, const menu& m, const paints& colours, bool by_keys);
@@ -104,7 +108,7 @@ private:
         RECT place() const;
 
         void resize(float w, float h) override { view.place({0, 0, w, h}); }
-        float step(passed) override { return never; }
+        float step(passed t) override { return view.step(t); }
         void draw() override;
         const paints& colours() const override { return all.m_colours; }
         void windows_colours_changed() override {}
@@ -140,6 +144,8 @@ private:
     void open(size_t in, int stop, bool by_keys);
     void close_from(size_t n);
     void changed();
+    void step(float seconds); // the highlight goes on
+    void refreshed();
     SIZE size_of(const menu_view& v) const;
 
     const HWND m_owner;
@@ -153,6 +159,9 @@ private:
     level* m_bar = nullptr; // whose scroll bar the mouse holds
     bool m_down = false, m_over = false;
     UINT_PTR m_timer = 0;
+    std::optional<screen_clock> m_clock; // runs only while a highlight moves
+    std::chrono::steady_clock::time_point m_last; // when it moved last
+    bool m_still = false;                // Windows' animations are off
     HWINEVENTHOOK m_front = nullptr, m_moves = nullptr;
     bool m_in_front = GetForegroundWindow() == root_of(m_owner);
     const RECT m_stood = whole(m_owner);
@@ -228,6 +237,9 @@ LRESULT CALLBACK open_menu::procedure(HWND w, UINT m, WPARAM wp, LPARAM lp) {
     case WM_GETOBJECT:
         if (const auto r = l->told.asked(wp, lp)) return *r;
         break;
+    case msg_step:
+        l->all.refreshed();
+        return 0;
     case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
     case WM_ERASEBKGND: return 1;
     case WM_PAINT:
@@ -264,6 +276,10 @@ open_menu::open_menu(HWND owner, const RECT& at, opens how, const menu& m, const
 
     GetCursorPos(&m_mouse); // where it rests it chooses nothing
     m_levels.push_back(std::make_unique<level>(*this, m, false, L"Menu"));
+    BOOL moves = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &moves, 0);
+    m_still = !moves;
+    m_clock.emplace(active().window, msg_step);
     active().show(place_menu(size_of(active().view), at, how, m_rooms, m_px));
     if (by_keys) go(active().view.first());
     SetCapture(active().window); // so that a press elsewhere comes here
@@ -279,6 +295,7 @@ open_menu::open_menu(HWND owner, const RECT& at, opens how, const menu& m, const
 
 open_menu::~open_menu() {
     m_over = true;
+    m_clock.reset();
     for (const HWINEVENTHOOK h : {m_front, m_moves})
         if (h) UnhookWinEvent(h);
     if (m_timer) KillTimer(nullptr, m_timer);
@@ -352,6 +369,22 @@ void open_menu::changed() {
         InvalidateRect(l.window, nullptr, FALSE);
         l.told.follow(true);
     }
+    if (m_clock->running()) return;
+    m_last = std::chrono::steady_clock::now();
+    step(0);
+}
+
+void open_menu::step(float seconds) {
+    bool moves = false;
+    for (const auto& l : m_levels)
+        if (l->step({seconds, m_still}) == 0) moves = true, InvalidateRect(l->window, nullptr, FALSE);
+    m_clock->run(moves);
+}
+
+void open_menu::refreshed() {
+    m_clock->taken();
+    const auto now = std::chrono::steady_clock::now();
+    step(std::chrono::duration<float>(now - std::exchange(m_last, now)).count());
 }
 
 // ---- Mouse and keyboard -----------------------------------------------------------------------------------------------

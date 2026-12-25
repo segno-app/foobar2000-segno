@@ -80,7 +80,8 @@ void root::pointer(std::optional<point> at) {
         if (at && m_carries) carried(*at);
         return;
     }
-    part* const over = at ? find(*at) : nullptr;
+    if (!at || !m_rests || at->x != m_rests->x || at->y != m_rests->y) m_rests.reset();
+    part* const over = at && !m_rests ? find(*at) : nullptr;
     if (m_hovered && m_hovered != over) m_hovered->hover({});
     m_hovered = over;
     if (over) over->hover(at);
@@ -88,6 +89,7 @@ void root::pointer(std::optional<point> at) {
 
 void root::press(point at, mouse_press c) {
     cancel_press();
+    m_rests.reset();
     pointer(at);
     part* const over = m_hovered;
     const int first = std::exchange(m_first_press, over ? over->number() : 0);
@@ -116,12 +118,13 @@ void root::cancel_press() {
 }
 
 void root::wheel(float notches) {
+    if (m_rests) m_rests.reset(), pointer(m_pointer);
     if (m_hovered) m_hovered->wheel(notches);
 }
 
 menu root::menu_at(std::optional<point>& at) {
     cancel_press();
-    if (at) pointer(at);
+    if (at) m_rests.reset(), pointer(at);
     part* const of = at ? m_hovered : has_keyboard() ? m_focused : nullptr;
     if (!of) return {};
     menu made = of->menu_at(at);
@@ -180,7 +183,16 @@ bool root::tab(bool back) {
     return next.has_value();
 }
 
-bool root::key(const key_press& k) { return has_keyboard() && m_focused->key(k); }
+bool root::key(const key_press& k) { return has_keyboard() && give(*m_focused, k); }
+
+bool root::give(part& to, const key_press& k) {
+    const auto chosen = [&to] { return std::pair(to.focused(), to.focused() < 0 ? -1 : to.told(to.focused()).row); };
+    const auto before = chosen();
+    const part* const had = m_focused;
+    if (!to.key(k)) return false;
+    if (m_focused == had && before != chosen()) m_rests = m_pointer, pointer(m_pointer);
+    return true;
+}
 
 // ---- A screen reader --------------------------------------------------------------------------------------------------
 

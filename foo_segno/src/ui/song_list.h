@@ -1,5 +1,6 @@
 #pragma once
 
+#include "draw/highlight.h"
 #include "draw/scroller.h"
 #include "look/measures.h"
 #include "ui/marked_cover.h"
@@ -65,7 +66,7 @@ public:
 
     void draw(painter& p, const paints& c) override;
     float step(passed t) override;
-    void hover(std::optional<point> at) override { m_hover.hover(at ? target_at(*at) : cover_hover::target{}); }
+    void hover(std::optional<point> at) override;
     hint tip() const override;
     bool press(point at, mouse_press c) override;
     void drag(point at) override { m_drag.drag(at, m_tools); }
@@ -113,6 +114,7 @@ private:
     wchar_t m_sign = 0;
     int m_chosen = -1;
     cover_hover m_hover;
+    highlight m_light;
     cover_hover::target m_play_pressed; // the ▶ that a press began on
     std::vector<bool> m_selected; // of each line; only songs are
     size_t m_from = 0;            // where a range with Shift begins

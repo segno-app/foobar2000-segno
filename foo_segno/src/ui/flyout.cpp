@@ -17,6 +17,7 @@ void flyout_rows::show(std::vector<flyout_row> rows) {
     const std::string id = had < 0 ? "" : m_rows[static_cast<size_t>(had)].id;
     m_rows = std::move(rows);
     m_buttons.resize(m_rows.size());
+    if (m_rows.empty()) m_light = {}; // what opens next is another list
     for (size_t i = 0; i < m_rows.size(); ++i) {
         m_buttons[i].on = static_cast<bool>(m_rows[i].run);
         if (had >= 0 && m_rows[i].id == id) focus(static_cast<int>(i));
@@ -30,10 +31,16 @@ void flyout_rows::lay(float left, float top, float wide, float row, float pictur
 }
 
 float flyout_rows::step(passed t) {
-    const float next = buttons::step(t);
+    const float next = std::min(buttons::step(t), m_light.step(t));
     if (std::ranges::none_of(m_rows, &flyout_row::waits)) return next;
     m_turn = std::fmod(m_turn + t.seconds / sign_in_turn, 1.f);
     return t.at_once ? next : 0;
+}
+
+void flyout_rows::hover(std::optional<point> at) {
+    buttons::hover(at);
+    const auto on = std::ranges::find_if(m_buttons, [](const entry& b) { return b.hover.to > 0; });
+    m_light.go(on == m_buttons.end() ? std::nullopt : std::optional(on->at), area());
 }
 
 int flyout_rows::first_stop() const {
@@ -60,10 +67,11 @@ rect flyout_rows::focus_place() const { return focused() < 0 ? area() : m_button
 
 void flyout_rows::draw(painter& p, const paints& c) {
     constexpr wchar_t check = 0xE73E;
+    m_light.draw(p, c.row, row_corner, area());
     for (size_t i = 0; i < m_rows.size(); ++i) {
         const flyout_row& one = m_rows[i];
         const rect& r = m_buttons[i].at;
-        draw_plate(p, c, static_cast<int>(i), false);
+        if (static_cast<int>(i) == stop()) p.edge(row_plate(r), row_corner, focus_line, c.ink);
         float left = r.left + flyout_row_side, right = r.right - flyout_row_side;
         if (one.picture) one.picture(p, c, {left, r.top, left + m_picture, r.bottom});
         if (m_picture > 0) left += m_picture + flyout_picture_gap;

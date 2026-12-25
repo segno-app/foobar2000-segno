@@ -45,6 +45,7 @@ constexpr float queue_single = 48;
 constexpr float plate_out = 12; // a row's plate stands out of the words' edges
 constexpr float row_sign = 13, row_sign_gap = 6; // the playing sign in the place of the number, or before a name
 constexpr float row_play = 11; // the height of ▶ there
+constexpr float row_corner = 10, row_plate_in = 1; // of a row's plate, which stays clear of the next one's
 constexpr float row_mark = 3, row_mark_high = 16, row_mark_in = 1; // the bar at the left edge of a selected row
 
 // The player bar

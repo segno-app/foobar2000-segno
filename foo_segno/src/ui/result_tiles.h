@@ -1,5 +1,6 @@
 #pragma once
 
+#include "draw/highlight.h"
 #include "ui/marked_cover.h"
 #include "ui/page.h"
 
@@ -31,8 +32,8 @@ public:
     float lay(float left, float top, float width); // gives its height
 
     void draw(painter& p, const paints& c) override;
-    float step(passed t) override { return m_hover.step(t); }
-    void hover(std::optional<point> at) override { m_hover.hover(at ? find(*at) : cover_hover::target{}); }
+    float step(passed t) override { return std::min(m_hover.step(t), m_light.step(t)); }
+    void hover(std::optional<point> at) override;
     hint tip() const override;
     bool press(point at, mouse_press) override;
     void drag(point at) override { m_drag.drag(at, m_tools); }
@@ -58,13 +59,14 @@ private:
     size_t m_columns = 1, m_chosen = 0;
     float m_wide = 0; // of one
     cover_hover m_hover;
+    highlight m_light;
     cover_hover::target m_pressed;
     bool m_best = false;
     drag_start m_drag;
 };
 
 // What Enter in the search box opens stands in this box.
-void draw_best(painter& p, const paints& c, const rect& r, bool pointed);
+void draw_best(painter& p, const paints& c, const rect& r);
 constexpr const wchar_t* opens_with_enter = L"opens with Enter"; // and a screen reader says this (design guide §6)
 
 } // namespace segno

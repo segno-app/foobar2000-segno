@@ -475,7 +475,7 @@ bool frame::key(const key_press& k) {
     if (carries() && k.code == VK_ESCAPE) return cancel_press(), true;
     if (root::key(k)) return true;
     if (k.code == VK_ESCAPE && k.plain() && !m_dialog.seen()) return close_over_page();
-    return (m_dialog.seen() ? static_cast<part&>(m_dialog) : m_flyout.seen() ? m_flyout : front_page()).key(k); // scrolling keys, wherever the keyboard is
+    return give(m_dialog.seen() ? static_cast<part&>(m_dialog) : m_flyout.seen() ? m_flyout : front_page(), k); // scrolling keys, wherever the keyboard is
 }
 
 // Without a DJ there is no album to skip, and without songs no queue to leave: then these two keys are foobar2000's.

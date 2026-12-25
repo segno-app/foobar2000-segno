@@ -59,6 +59,7 @@ public:
     void use(part& of, int stop, int row); // with the keyboard, so that it goes along to what opens
 
 protected:
+    bool give(part& to, const key_press& k); // true: used. When it has chosen another row, the mouse is on nothing until it moves
     virtual part* find(point at);
     virtual bool keeps_keyboard() const { return false; } // Tab goes round in what there is
 
@@ -87,6 +88,7 @@ private:
     part *m_hovered = nullptr, *m_pressed = nullptr;
     int m_first_press = 0; // the number of the part that the last press was for; that part can be gone
     std::optional<point> m_pointer;
+    std::optional<point> m_rests; // where the mouse was when a key chose a row
     void go_to_first();
     bool has_keyboard() const { return m_focused && m_focused->focused() >= 0; }
     part* m_focused = nullptr; // after a click its stop is -1: Tab goes on from there, but Space stays foobar2000's
