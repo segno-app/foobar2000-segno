@@ -313,7 +313,7 @@ TEST(drop_in_now_playing, "REQ-QUE-02, REQ-QUE-08: the list in Now Playing takes
         const menu made = b.f.menu_at(at);
         if (!made.empty() && made.back().words.starts_with(L"Remove")) break;
     }
-    b.drag({1000, y + 20}, {1000, y + 20 + 2 * measure::song_row + 8});
+    b.drag({1000, y + 20}, {1000, y + measure::playing_cover_row + measure::song_row + measure::song_row / 2 + 8});
     CHECK(b.segno.count("move 0 to 2") == 1);
     b.drag({300, 300}, {1000, y + 4}); // its cover
     CHECK(b.segno.count("insert a-red 0") == 1);

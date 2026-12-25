@@ -67,11 +67,11 @@ rect scroller::bar() const {
 }
 
 void scroller::end(painter& p, const paints& c) const {
-    const float deep = std::min(scroll_strip, height(m_area) * 0.4f), right = m_area.right + scroll_bar_reach;
-    const float left = m_area.left - scroll_bar_reach;
-    if (const float above = std::min(1.f, m_y.x / scroll_strip_grows); fades && above > 0) p.ground_strip(left, right, m_area.top, m_area.top + deep, above);
-    if (const float below = std::min(1.f, (most() - m_y.x) / scroll_strip_grows); fades && below > 0)
-        p.ground_strip(left, right, m_area.bottom, m_area.bottom - deep, below);
+    const float deep_top = std::min(scroll_strip, height(m_area) * 0.4f), deep_bottom = std::min(fade_bottom, height(m_area) * 0.4f);
+    const float right = m_area.right + scroll_bar_reach, left = m_area.left - scroll_bar_reach;
+    if (const float above = std::min(1.f, m_y.x / scroll_strip_grows); fades && fade_top && above > 0) p.ground_strip(left, right, m_area.top, m_area.top + deep_top, above);
+    if (const float below = std::min(1.f, (most() - m_y.x) / scroll_strip_grows); fades && deep_bottom > 0 && below > 0)
+        p.ground_strip(left, right, m_area.bottom, m_area.bottom - deep_bottom, below);
     if (m_bar.x > 0 && most() > 0) {
         const painter::moved faint(p, m_bar.x, 0, 0);
         p.box(bar(), scroll_bar_width / 2, c.scroll_bar);

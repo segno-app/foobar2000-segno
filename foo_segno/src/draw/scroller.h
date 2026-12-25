@@ -2,6 +2,7 @@
 
 #include "draw/painter.h"
 #include "draw/spring.h"
+#include "look/measures.h"
 
 namespace segno {
 
@@ -31,6 +32,8 @@ public:
     float step(passed t); // as in spring.h
 
     bool fades = true; // off for what does not stand on the ground
+    bool fade_top = true;
+    float fade_bottom = measure::scroll_strip;
 
     // The content is drawn between begin and end, cut to the area. Both ends fade into the ground.
     void begin(painter& p) const;

@@ -23,10 +23,14 @@ now_playing::now_playing(const page_tools& t, actions a)
           if (const auto& now = t.segno.live().now)
               t.open(std::make_unique<album_view>(t, album{.id = now->album_id, .name = now->album, .artist_name = now->artist, .year = now->year, .cover = now->cover}));
       }),
-      m_stars(t), m_list(t, {song_row, type::row, type::row_strong, type::facts, 32, 56, played_song, 36, playing_single}),
+      m_stars(t),
+      m_list(t, {.row = song_row, .title = type::row, .title_now = type::row_strong, .fine = type::facts, .number = playing_list_cover,
+                 .length = playing_list_length, .cover = playing_list_cover, .single = playing_cover_row, .cover_gap = playing_list_gap_x,
+                 .cover_corner = playing_list_corner, .bars = true, .played_ink = true, .center_number = true}),
       m_transport(t, {.play = playing_play, .play_sign = 24, .sign = 20, .sign_quiet = 17, .button = button, .own_look = true}),
       m_output(t, m_do.play_on), m_bar_tools(t, tool::queues, m_do.use), m_wave(t, waveform::look::on_the_floor) {
     m_album.colour(links::ink::secondary);
+    m_list.fade(false, playing_list_fade);
     m_list.on_play([this] { if (m_mouse) m_clicked = {*m_mouse, song_click}; });
     consist_of({&m_close, &m_cover, &m_artist, &m_album, &m_stars, &m_list, &m_transport, &m_output, &m_bar_tools, &m_wave});
     changed(change::live);
@@ -34,12 +38,14 @@ now_playing::now_playing(const page_tools& t, actions a)
 
 void now_playing::shown() { show_list(true); }
 
+static std::optional<size_t> current_row(const live& l) {
+    return l.current >= 0 && l.current < static_cast<int>(l.entries.size()) ? std::optional(static_cast<size_t>(l.current)) : std::nullopt;
+}
+
 void now_playing::show_list(bool other_music) {
     const auto& l = m_tools.segno.live();
-    const auto part = playing_part(l);
-    const std::string now = l.queue_id + (part.first < part.second ? l.entries[part.first].song_id : "");
-    other_music |= std::exchange(m_shown, now) != now;
-    m_list.show(part_lines(l, part), l.current < 0 ? std::nullopt : std::optional(static_cast<size_t>(l.current)), playing_sign(l), other_music);
+    other_music |= std::exchange(m_shown, l.queue_id) != l.queue_id;
+    m_list.show(playing_lines(l), current_row(l), playing_sign(l), other_music);
 }
 
 void now_playing::changed(change c) {
@@ -53,6 +59,7 @@ void now_playing::changed(change c) {
     show_list(false);
     if (!other_song()) {
         m_row = m_tools.segno.live().current; // the queue can have changed around it
+        m_change.newest().row = current_row(m_tools.segno.live());
         m_waits.reset();
         show_song();
     } else if (m_still) {
@@ -110,6 +117,7 @@ void now_playing::begin() {
     }
     playing_look next;
     next.colours = m_colours;
+    next.row = current_row(l);
     m_change.begin(std::move(next), m_clicked ? m_clicked->at : centre(m_cover.area()), from);
     m_late = !m_known;
     m_row = l.current;
@@ -259,7 +267,7 @@ void now_playing::draw(painter& p, const paints& c) {
 // The parts are what they are now in every look; only the words of a song that is over are drawn from what is left of it.
 void now_playing::draw_look(painter& p, const playing_look& look, bool newest) {
     const paints& c = look.colours;
-    m_list.draw(p, c); // first: its ends lie under the plain ground, which would cut the shadow
+    m_list.draw_with(p, c, look.row); // first: its ends lie under the plain ground, which would cut the shadow
     m_cover.draw_shades(p);
     look.title.draw(p, {look.title_place.left, look.title_place.top}, c.ink);
     if (const auto& now = m_tools.segno.live().now) {

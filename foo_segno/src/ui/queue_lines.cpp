@@ -67,27 +67,25 @@ static bool in_list(const live& l) { return l.current >= 0 && l.current < static
 
 bool album_plays(const live& l) { return in_list(l) && is_block(run_around(l, static_cast<size_t>(l.current))); }
 
-std::pair<size_t, size_t> playing_part(const live& l) {
-    if (!in_list(l)) return {0, 0};
-    auto part = run_around(l, static_cast<size_t>(l.current));
-    if (is_block(part)) return part;
-    while (part.first > 0) {
-        const auto before = run_around(l, part.first - 1);
-        if (is_block(before)) break;
-        part.first = before.first;
-    }
-    while (part.second < l.entries.size()) {
-        const auto after = run_around(l, part.second);
-        if (is_block(after)) break;
-        part.second = after.second;
-    }
-    return part;
-}
-
-std::vector<song_line> part_lines(const live& l, std::pair<size_t, size_t> part) {
+std::vector<song_line> playing_lines(const live& l) {
     std::vector<song_line> lines;
-    const bool block = part.second > part.first && is_block(run_around(l, part.first));
-    for (size_t i = part.first; i < part.second; ++i) lines.push_back(line_of(l, i, !block));
+    lines.reserve(l.entries.size());
+    std::wstring run_artist;
+    for (size_t i = 0; i < l.entries.size(); ++i) {
+        const auto& e = l.entries[i];
+        const bool cover_row = i == 0 || e.album_id.empty() || e.album_id != l.entries[i - 1].album_id;
+        song_line made{.of = cover_row ? song_line::kind::single : song_line::kind::song, .song_id = e.song_id, .index = i, .missing = e.missing};
+        if (cover_row) run_artist = e.song ? e.song->artist_name : L"";
+        if (e.song) {
+            made.number = e.song->track ? std::to_wstring(e.song->track) : L"–";
+            made.title = e.song->title;
+            made.length = song_length(e.song->duration);
+            made.cover = e.song->cover;
+            if (cover_row) made.line = joined({e.song->artist_name, e.song->album_name});
+            else if (!e.song->artist_name.empty() && e.song->artist_name != run_artist) made.line = e.song->artist_name;
+        }
+        lines.push_back(std::move(made));
+    }
     return lines;
 }
 

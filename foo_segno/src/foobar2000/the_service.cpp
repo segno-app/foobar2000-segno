@@ -18,6 +18,7 @@
 namespace {
 
 std::atomic<segno::bridge_service*> service = nullptr;
+visualisation_stream_v2::ptr sound_stream;
 
 // foobar2000's side of the pages
 class foobar final : public segno::host {
@@ -36,6 +37,28 @@ public:
     }
 
     segno::foobar_menus menus() override;
+    // Four bands of the sound that is heard now, 0 to 1.
+    bool levels(std::array<float, 4>& out) const override {
+        if (!playback_control::get()->is_playing()) return false;
+        if (sound_stream.is_empty()) visualisation_manager::get()->create_stream(sound_stream, visualisation_manager::KStreamFlagNewFFT);
+        double now = 0;
+        audio_chunk_fast_impl chunk;
+        if (sound_stream.is_empty() || !sound_stream->get_absolute_time(now) || !sound_stream->get_spectrum_absolute(chunk, now, 2048)) return false;
+        const size_t lines = chunk.get_sample_count(), channels = chunk.get_channels();
+        if (!lines || !channels) return false;
+        const double hz = chunk.get_sample_rate() / 2.0 / static_cast<double>(lines);
+        static constexpr double edges[] = {30, 160, 700, 2800, 11000};
+        for (size_t b = 0; b < 4; ++b) {
+            const size_t from = std::min(lines - 1, static_cast<size_t>(edges[b] / hz));
+            const size_t to = std::min(lines, std::max(from + 1, static_cast<size_t>(edges[b + 1] / hz)));
+            double loudest = 0;
+            for (size_t i = from; i < to; ++i)
+                for (size_t ch = 0; ch < channels; ++ch) loudest = std::max(loudest, static_cast<double>(chunk.get_data()[i * channels + ch]));
+            const double db = 20.0 * std::log10(loudest + 1e-9) + static_cast<double>(b) * 6.0; // the high bands are quieter by nature
+            out[b] = std::clamp(static_cast<float>((db + 54.0) / 44.0), 0.f, 1.f);
+        }
+        return true;
+    }
     void ask(const wchar_t* title, const wchar_t* text, std::function<void()> yes) override {
         const std::string name = segno::utf8(title), words = segno::utf8(text);
         popup_message_v3::query_t question;
@@ -173,6 +196,7 @@ public:
     void on_quit() override {
         if (network_events) CancelMibChangeNotify2(network_events);
         if (power_events) PowerUnregisterSuspendResumeNotification(power_events);
+        sound_stream.release();
         using clock = std::chrono::steady_clock;
         const auto begin = clock::now();
         the_playback().leave();

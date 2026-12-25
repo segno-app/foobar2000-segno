@@ -16,6 +16,7 @@ struct playing_look {
     rect title_place{}, artist_place{}, album_place{}, stars_place{};
     std::wstring artist, album;
     int rating = -1; // -1: no stars
+    std::optional<size_t> row;
 };
 
 // How a large cover stands while it moves.

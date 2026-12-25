@@ -13,14 +13,14 @@ cover_face face_of(const artist& a) { return {.cover = a.cover, .round = true}; 
 
 cover_face own_face_of(const artist& a, bool known) { return {.cover = a.cover, .without = known ? missing::artist : missing::unknown}; }
 
-static void draw_one(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face) {
+static void draw_one(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face, float corner_of) {
     const cover_id& id = face.cover;
     const auto found = covers.find(id, width(r));
     const bool on_its_way = !id.id.empty() && !found.failed && face.without != missing::music;
     const missing without = on_its_way ? missing::unknown : face.without;
-    if (found.seen < 1 && !id.generated) draw_cover(p, c, r, nullptr, false, without);
+    if (found.seen < 1 && !id.generated) draw_cover(p, c, r, nullptr, false, without, corner_of);
     const painter::moved coming(p, found.seen, 0, 0);
-    draw_cover(p, c, r, found.bits, id.generated, without);
+    draw_cover(p, c, r, found.bits, id.generated, without, corner_of);
 }
 
 // As a picture with corners that make it a circle.
@@ -46,11 +46,11 @@ static void draw_four(painter& p, const paints& c, const rect& r, pictures& cove
     p.edge(r, corner_of_it, p.hairline(), c.cover_edge);
 }
 
-bool draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face) {
+bool draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face, float corner_of) {
     if (!covers.stands(r, face)) return false;
     if (face.round) draw_round(p, c, r, covers, face.cover);
     else if (face.four.size() >= 4) draw_four(p, c, r, covers, face.four);
-    else draw_one(p, c, r, covers, face);
+    else draw_one(p, c, r, covers, face, corner_of);
     return true;
 }
 

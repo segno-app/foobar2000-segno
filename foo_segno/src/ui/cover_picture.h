@@ -15,7 +15,7 @@ cover_face face_of(const artist& a);
 cover_face own_face_of(const artist& a, bool known); // on the artist's own page: square (design guide §4). known: Segno has answered
 
 // It fades in when it has just come. False: it is on its way elsewhere, see pictures::stands().
-bool draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face);
+bool draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face, float corner_of = 0);
 // One on its way: like that, but the caller says what its corners are.
 void draw_flying(painter& p, const paints& c, const rect& r, float round, pictures& covers, const cover_face& face, float side); // side: how wide it is at the end
 // The frame of the keyboard round a cover, at the distance where grown() of it lies.

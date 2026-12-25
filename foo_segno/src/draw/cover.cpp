@@ -8,8 +8,8 @@ namespace segno {
 
 constexpr wchar_t note = 0xE8D6, person = 0xE77B;
 
-void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits, bool generated, missing without) {
-    const float corner = measure::cover_corner(width(r));
+void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits, bool generated, missing without, float corner_of) {
+    const float corner = corner_of > 0 ? corner_of : measure::cover_corner(width(r));
     if (bits && generated) return p.picture(bits, r, 0);
     if (bits) {
         p.picture(bits, r, corner);

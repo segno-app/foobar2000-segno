@@ -7,6 +7,8 @@
 #include "ui/page.h"
 #include "ui/row_glide.h"
 
+#include <array>
+
 namespace segno {
 
 // One line of a list of songs, ready to be drawn.
@@ -31,9 +33,14 @@ public:
         float row;                      // height
         type title, title_now, fine;    // fine: number and length
         float number, length;           // widths of their columns
-        float played = 1;               // how strong the songs before the playing one are
+        float played = 1;               // how strong the songs before the playing one are (when !played_ink)
         float cover = 36;               // of a single song
         float single = measure::queue_single; // the height of its row
+        float cover_gap = measure::queue_cover_gap;
+        float cover_corner = 0;         // 0: cover_corner(side)
+        bool bars = false;              // Now Playing's song list C: dancing bars and cover on album change
+        bool played_ink = false;        // played songs use ink_secondary + played_cover instead of fading the row
+        bool center_number = false;     // track number centred in its column
     };
     struct actions {
         std::function<void(const song_line&)> play;
@@ -59,11 +66,16 @@ public:
     };
     std::optional<gap> gap_at(float y) const;
     void playing(std::optional<size_t> index, wchar_t sign); // which song has the mark
+    std::optional<size_t> playing_index() const { return m_now; }
+    void bars_in_sight(bool on) { m_bars_in_sight = on; }
+    std::array<float, 4> bar_heights() const; // current heights of the four bars, in logical pixels
+    std::vector<float> tops_of(const std::vector<song_line>& lines) const;
     float lay(float left, float top, float width);           // gives its height. Plates stand out on both sides
     std::optional<rect> playing_place() const;
     float line_from(float y) const; // where the line begins that has this height in it, both from the top of the list
 
-    void draw(painter& p, const paints& c) override;
+    void draw(painter& p, const paints& c) override { draw_with(p, c, m_now); }
+    void draw_with(painter& p, const paints& c, std::optional<size_t> now_row) const;
     float step(passed t) override;
     void hover(std::optional<point> at) override;
     hint tip() const override;
@@ -98,8 +110,9 @@ private:
     bool is_now(const song_line& l) const { return l.is_song() && m_now == l.index; }
     void glide(const std::vector<song_line>& next, const std::vector<float>& tops);
     static constexpr int gone = -2; // in the place of a line's index: it is not in the list any more
-    void draw_line(painter& p, const paints& c, const song_line& l, const rect& r, int i) const;
-    void draw_number(painter& p, const paints& c, const song_line& l, const rect& r, int i) const;
+    void draw_line(painter& p, const paints& c, const song_line& l, const rect& r, int i, std::optional<size_t> now_row) const;
+    void draw_number(painter& p, const paints& c, const song_line& l, const rect& r, int i, bool now) const;
+    void draw_bars(painter& p, float left, float foot, const colour& c) const;
     void press_play(const song_line& l); // what ▶ does
 
     const page_tools& m_tools;
@@ -121,6 +134,8 @@ private:
     int m_select_later = -1;            // pressed among others that are selected: they can be dragged, and a click selects only this one
     drag_start m_drag;
     bool m_keys = false;                // the keyboard chose the row: only then it has a ring, or when it is not highlighted
+    std::array<float, 4> m_bars{};      // 0 to 1, smoothed sound levels for the four dancing bars
+    bool m_bars_in_sight = true;
 };
 
 // The same in a place of its own that scrolls and follows the playing song: it stands a third down at first, and goes along later only
@@ -129,8 +144,11 @@ class song_scroll : public composite {
 public:
     song_scroll(const page_tools& t, song_list::look l, song_list::actions a) : m_rows(t, l, std::move(a)) { consist_of({&m_rows}); }
     const song_list& rows() const { return m_rows; }
+    void fade(bool top, float bottom) { m_scroll.fade_top = top, m_scroll.fade_bottom = bottom; }
     void show(std::vector<song_line> lines, std::optional<size_t> now, wchar_t sign, bool other_music);
     void place(const rect& area) override;
+    float step(passed t) override;
+    void draw_with(painter& p, const paints& c, std::optional<size_t> now_row);
 
 protected:
     song_list m_rows;
@@ -138,7 +156,9 @@ protected:
 private:
     void lay();
     bool in_sight(const rect& r) const;
+    bool playing_visible() const;
     bool m_go_to_playing = false; // as soon as the place is known
+    bool m_jump_to_playing = true; // true on open or another queue; false glides smoothly on next song
 };
 
 } // namespace segno

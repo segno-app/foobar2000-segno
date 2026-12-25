@@ -469,14 +469,25 @@ TEST(queue_heading, "REQ-QUE-02: a heading has what any of its songs knows, the 
     CHECK(queue_lines(l).size() == 3 && queue_lines(l).front().of == song_line::kind::song);
 }
 
-TEST(queue_part, "REQ-QUE-08: Now Playing lists the playing album's songs that stand together, or the single ones between two albums") {
+TEST(queue_playing_lines, "FB-UI-03: Now Playing lists the whole queue with a cover row wherever the album changes and number rows for the rest") {
+    using kind = song_line::kind;
     std::vector<song> songs;
-    const auto part = [&](int current) { return playing_part(queue_of({"a", "a", "a", "b", "b", "c", "d", "d", "d", "d"}, current, songs)); };
-    using rows = std::pair<size_t, size_t>;
-    CHECK(part(1) == rows(0, 3));
-    CHECK(part(3) == rows(3, 6) && part(5) == rows(3, 6));
-    CHECK(part(9) == rows(6, 10));
-    CHECK(part(-1) == rows(0, 0));
+    auto l = queue_of({"a", "a", "a", "b", "b", "c", "a"}, 1, songs);
+    songs[0].artist_name = L"First";
+    songs[1].artist_name = L"First";
+    songs[2].artist_name = L"Guest"; // compilation difference
+    songs[3].artist_name = L"Second";
+    songs[4].artist_name = L"Second";
+    songs[5].artist_name = L"Solo";
+    songs[5].album_id.clear(), songs[5].album_name.clear();
+    l.entries[5].album_id.clear();
+    const auto lines = playing_lines(l);
+    std::vector<kind> kinds;
+    for (const auto& line : lines) kinds.push_back(line.of);
+    CHECK((kinds == std::vector{kind::single, kind::song, kind::song, kind::single, kind::song, kind::single, kind::single}));
+    CHECK(lines[0].line == L"First \x00B7 a" && lines[1].line.empty() && lines[2].line == L"Guest");
+    CHECK(lines[5].line == L"Solo" && lines[6].of == kind::single && lines[6].index == 6);
+    CHECK(playing_lines(live{}).empty());
 }
 
 // ---- Words ------------------------------------------------------------------------------------------------------------

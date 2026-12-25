@@ -86,8 +86,8 @@ float queue_list::step(passed t) {
     return 0;
 }
 
-void queue_list::draw(painter& p, const paints& c) {
-    song_scroll::draw(p, c);
+void queue_list::draw_with(painter& p, const paints& c, std::optional<size_t> now_row) {
+    song_scroll::draw_with(p, c, now_row);
     if (!m_gap) return;
     const float y = std::clamp(m_gap->line - m_scroll.y(), area().top + drop_line, area().bottom - drop_line);
     p.box({area().left + plate_out, y - drop_line / 2, area().right - plate_out, y + drop_line / 2}, drop_line / 2, c.accent);

@@ -18,7 +18,8 @@ public:
     void drop(const dragged& what); // where the line stands
 
     float step(passed t) override; // scrolls while something is carried at its ends
-    void draw(painter& p, const paints& c) override;
+    void draw(painter& p, const paints& c) override { draw_with(p, c, m_rows.playing_index()); }
+    void draw_with(painter& p, const paints& c, std::optional<size_t> now_row);
     bool key(const key_press& k) override; // Del, and Alt with Up and Down
 
 private:

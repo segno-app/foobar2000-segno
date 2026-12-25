@@ -92,6 +92,7 @@ paints made_of(const cover_palette& c) {
     p.play_pointed = clear(black, 0.72f);
     p.play_track = clear(white, 0.30f);
     p.cover_dim = p.tile_dim = p.behind = clear(black, 0.45f);
+    p.cover_bars = clear(black, 0.55f);
     p.over = over_of(c);
     p.over_row = clear(ink, over_row_share);
     p.over_second = second_ink({p.over, ink, ink}, over_row_share);
@@ -117,7 +118,7 @@ paints desktop_paints() {
     };
     const colour ground = of(COLOR_WINDOW), ink = of(COLOR_WINDOWTEXT), chosen = of(COLOR_HIGHLIGHT);
     paints p;
-    p.ground = p.bar = p.cover_tile = p.over = p.device = p.field = p.mark = p.play = p.play_pointed = p.cover_dim = p.tile = ground;
+    p.ground = p.bar = p.cover_tile = p.over = p.device = p.field = p.mark = p.play = p.play_pointed = p.cover_dim = p.cover_bars = p.tile = ground;
     p.behind = p.tile_dim = clear(ground, 0.5f);
     p.ink = p.ink_secondary = p.over_second = p.ink_faint = p.ink_button = p.ink_sign = p.ink_quiet = p.chosen = p.star = p.mark_ink = p.fault = p.tile_ink = p.tile_second = ink;
     p.over_edge = p.device_edge = p.bar_line = p.grip = p.scroll_bar = p.cover_sign = p.cover_edge = p.field_edge = p.field_line = p.tile_edge = ink;

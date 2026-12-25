@@ -4,6 +4,7 @@
 #include "ui/menu.h"
 
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <memory>
 #include <string_view>
@@ -158,6 +159,7 @@ public:
     virtual float volume() const = 0; // 0 to 1, as its own slider shows it
     virtual void set_volume(float) = 0;
     virtual segno::foobar_menus foobar_menus() = 0;
+    virtual bool levels(std::array<float, 4>&) const { return false; } // four bands of the sound that plays here, 0 to 1
 };
 
 } // namespace segno
