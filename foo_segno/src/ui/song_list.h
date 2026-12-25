@@ -30,6 +30,7 @@ public:
         float number, length;           // widths of their columns
         float played = 1;               // how strong the songs before the playing one are
         float cover = 36;               // of a single song
+        bool cover_waits = false;       // a click on it plays only once ▶ is there, as on a number
     };
     struct actions {
         std::function<void(const song_line&)> play;

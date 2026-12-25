@@ -149,3 +149,15 @@ TEST(queue_row_plays, "REQ-P-05: in the queue ▶ goes to that song, by the numb
     rest_and_click({left + 5, b.top + 1.5f * measure::queue_single});
     CHECK(b.segno.count("jump 1") == 1 && b.segno.now.now->song_id == "a-23-1");
 }
+
+TEST(queue_cover_first_seen, "REQ-P-05: in the queue a click on a single song's cover selects as long as ▶ is not there, as on a number") {
+    queue_bench b;
+    b.segno.play(service::song_ids{{"a-red-1", "a-23-1", "a-red-2"}}, 0, 0);
+    b.settle();
+    b.f.pointer({}); // so that it has not rested there before
+    b.click({1400 - 340 + measure::queue_side + 5, b.top + 1.5f * measure::queue_single});
+    CHECK(b.segno.count("jump") == 0);
+    b.f.key({VK_DELETE});
+    b.settle();
+    CHECK(b.segno.count("remove 1") == 1);
+}

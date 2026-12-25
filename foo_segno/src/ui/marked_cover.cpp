@@ -41,7 +41,7 @@ static rect play_place(const rect& cover) {
 // ---- The mouse --------------------------------------------------------------------------------------------------------
 
 cover_hover::target cover_hover::find(const live& l, const marked_cover& of, int index, const rect& cover, point at) const {
-    const bool comes_later = is_marked(width(cover)); // until ▶ is there, a click in its corner opens
+    const bool comes_later = of.waits || is_marked(width(cover)); // until ▶ is there, a click in its corner opens
     return {index, has_play(l, of) && (!comes_later || coming(index) > 0) && inside(play_place(cover), at)};
 }
 

@@ -18,6 +18,7 @@ struct marked_cover {
     int left_in = 0;    // as in playing.h
     bool plays = true;  // ▶ starts it: not an artist, nor an album's heading in the queue, where a click selects
     bool pauses = false; // and while it plays Pause stands there: a song in a list
+    bool waits = false;  // until ▶ is there, a click is for the row, also on a small cover
 };
 marked_cover cover_of(const live& l, const album& a, bool with_rating = false);
 marked_cover cover_of(const live& l, const artist& a);

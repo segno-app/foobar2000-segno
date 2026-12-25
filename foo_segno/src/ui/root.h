@@ -85,6 +85,7 @@ protected:
 
 private:
     part *m_hovered = nullptr, *m_pressed = nullptr;
+    int m_first_press = 0; // the number of the part that the last press was for; that part can be gone
     std::optional<point> m_pointer;
     void go_to_first();
     bool has_keyboard() const { return m_focused && m_focused->focused() >= 0; }

@@ -120,12 +120,29 @@ TEST(page_opened_by_press, "A page that opens another one by a press gets no dra
     auto made = std::make_unique<list_page>();
     list_page* const next = made.get();
     a.list->on_press = [&] { a.f.tools().open(std::move(made)); };
-    a.f.press({500, 300}, true);
+    a.f.press({500, 300}, false);
     a.f.pointer(point{500, 380});
     CHECK(next->pointed == 8);
     a.f.release({500, 380});
     CHECK(a.list->after_press == 0);
 }
+
+TEST(double_click_opens, "REQ-P-05: the second press of a double click does nothing to what the first one opened, and the next click does") {
+    album_frame a;
+    auto made = std::make_unique<list_page>();
+    list_page* const next = made.get();
+    int pressed = 0;
+    next->on_press = [&] { ++pressed; };
+    a.list->on_press = [&] { if (made) a.f.tools().open(std::move(made)); };
+    const auto click = [&](bool twice) { a.f.press({500, 300}, twice), a.f.release({500, 300}); };
+    click(false);
+    click(true);
+    CHECK(!made && pressed == 0);
+    click(false);
+    click(true); // both on the new one
+    CHECK(pressed == 2);
+}
+
 TEST(focus_to_new_page, "FB-UI-06: after the keyboard opened a page it is on that page's first stop") {
     album_frame a;
     a.click({500, 100});

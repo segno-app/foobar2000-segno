@@ -90,6 +90,8 @@ void root::press(point at, mouse_press c) {
     cancel_press();
     pointer(at);
     part* const over = m_hovered;
+    const int first = std::exchange(m_first_press, over ? over->number() : 0);
+    if (c.twice && first != m_first_press) return; // the first one opened or closed something there: this one is not meant for it
     set_focus(over, -1);
     if (!over || !over->press(at, c)) return;
     // The press may have opened another page over this one. Then the drag and the release are not for the old one.
