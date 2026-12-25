@@ -65,6 +65,7 @@ LRESULT CALLBACK main_procedure(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 
 int show_window() {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) return 1; // as foobar2000's main thread: a screen reader's calls need it
     const HCURSOR arrow = LoadCursorW(nullptr, IDC_ARROW);
     const WNDCLASSW top{.lpfnWndProc = main_procedure, .hCursor = arrow, .lpszClassName = L"foo_segno_show"};
     const WNDCLASSW panel{.style = CS_DBLCLKS, .lpfnWndProc = panel_procedure, .hCursor = arrow, .lpszClassName = L"foo_segno_panel"};
