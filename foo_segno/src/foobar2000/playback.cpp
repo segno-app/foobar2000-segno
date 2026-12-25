@@ -2,6 +2,7 @@
 
 #include "foobar2000/song_path.h"
 #include "foobar2000/the_service.h"
+#include "segno/queue_order.h"
 
 namespace {
 
@@ -40,6 +41,13 @@ public:
                filter_default_action;
     }
 };
+
+std::vector<t_playback_queue_item> queue_now() {
+    pfc::list_t<t_playback_queue_item> all;
+    playlist_manager::get()->queue_get_contents(all);
+    return {all.get_ptr(), all.get_ptr() + all.get_count()};
+}
+bool is_a_song_of_ours(const t_playback_queue_item& item) { return read_song_path(item.m_handle->get_path()).start != 0; }
 
 metadb_handle_ptr handle_of(uint64_t start) {
     const auto facts = the_service().songs().find(start);
@@ -160,40 +168,31 @@ void playback::arrived() {
 }
 
 void playback::take_ours() {
-    auto api = playlist_manager::get();
-    pfc::list_t<t_playback_queue_item> all;
-    api->queue_get_contents(all);
-    pfc::bit_array_bittable ours(all.get_count());
-    bool any = false;
-    for (size_t i = 0; i < all.get_count(); ++i) {
-        const bool is = read_song_path(all[i].m_handle->get_path()).start != 0;
-        ours.set(i, is);
-        any = any || is;
-    }
-    if (any) api->queue_remove_mask(ours);
+    const auto all = queue_now();
+    pfc::bit_array_bittable ours(all.size());
+    for (size_t i = 0; i < all.size(); ++i) ours.set(i, is_a_song_of_ours(all[i]));
+    if (std::ranges::any_of(all, is_a_song_of_ours)) playlist_manager::get()->queue_remove_mask(ours);
 }
 
 void playback::take_users() {
-    auto api = playlist_manager::get();
-    pfc::list_t<t_playback_queue_item> all;
-    api->queue_get_contents(all);
-    if (!all.get_count()) return;
-    api->queue_flush();
-    for (const auto& item : all) m_users.push_back(item);
+    const auto all = queue_now();
+    if (all.empty()) return;
+    playlist_manager::get()->queue_flush();
+    std::ranges::copy_if(all, std::back_inserter(m_users), std::not_fn(is_a_song_of_ours));
 }
 
 void playback::give_back() {
     if (m_users.empty()) return;
-    take_users(); // what the user has added since comes behind
     auto api = playlist_manager::get();
-    for (const auto& item : std::exchange(m_users, {})) {
+    const auto all = segno::queue_order(queue_now(), std::exchange(m_users, {}), is_a_song_of_ours);
+    api->queue_flush();
+    for (const auto& item : all) {
         metadb_handle_ptr there;
         if (api->playlist_get_item_handle(there, item.m_playlist, item.m_item) && there == item.m_handle)
             api->queue_add_item_playlist(item.m_playlist, item.m_item);
         else api->queue_add_item(item.m_handle);
     }
 }
-
 void playback::drop_next() {
     m_follow.reset();
     take_ours();

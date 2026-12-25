@@ -1,4 +1,5 @@
 #include "segno/player.h"
+#include "segno/queue_order.h"
 #include "test.h"
 
 #include <string>
@@ -339,6 +340,14 @@ TEST(player_does_not_repeat, "foobar2000's own Repeat does not repeat a song of 
     s.clear();
     s.play.plays(1);
     CHECK((s.out.said == stage::list{"stop"}) && (s.told == stage::list{"ended 1 0"}) && !s.all.allowed(1));
+}
+
+TEST(the_users_queue_waits, "our next song comes first in foobar2000's queue, then the user's own in their order (FB-PLY-06)") {
+    const auto ours = [](const std::string& item) { return item.starts_with("ours"); };
+    using list = stage::list;
+    CHECK((queue_order(list{"ours"}, list{"x", "y"}, ours) == list{"ours", "x", "y"}));
+    CHECK((queue_order(list{"z", "ours", "w"}, list{"x"}, ours) == list{"ours", "x", "z", "w"}));
+    CHECK((queue_order(list{"z"}, list{"x"}, ours) == list{"x", "z"}) && queue_order(list{}, list{}, ours).empty());
 }
 
 TEST(starts_wait_until_they_may_sound, "a decoder waits while its start may not sound, and an end of the playback ends the wait") {

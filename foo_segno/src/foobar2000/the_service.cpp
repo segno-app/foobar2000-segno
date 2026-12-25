@@ -57,7 +57,8 @@ private:
             for (const wchar_t c : ours) text.append(c == L'&' ? 2 : 1, c);
             AppendMenuW(menu, MF_STRING, id_of_ours, text.c_str());
             AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-        }        UINT first = 1;
+        }
+        UINT first = 1;
         for (auto& p : parts) {
             const HMENU popup = CreatePopupMenu();
             p.commands = mainmenu_manager::get();
