@@ -26,6 +26,14 @@ TEST(spring_arrives, "A spring comes to its target, stops there exactly and does
     CHECK(most <= 1);
 }
 
+TEST(spring_swings, "A spring with less damping swings a little past its target, then stops there exactly") {
+    spring s(0, 17, 0.002f, 0.8f);
+    s.to = 1;
+    float most = 0;
+    for (int i = 0; i < 240 && s.step({1 / 120.f}); ++i) most = std::max(most, s.x);
+    CHECK(most > 1.005f && most < 1.03f && s.x == 1 && s.v == 0);
+}
+
 TEST(spring_redirected, "A spring that gets another target on its way keeps its speed") {
     spring s(0);
     s.to = 1;

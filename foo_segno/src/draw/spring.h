@@ -27,9 +27,10 @@ struct spring {
     float x = 0, to = 0, v = 0;
     float speed = 18;     // higher is quicker
     float close = 0.002f; // the distance that counts as arrived
+    float damping = 1;    // below 1 it swings past its target once
 
     spring() = default;
-    explicit spring(float at, float speed = 18, float close = 0.002f) : x(at), to(at), speed(speed), close(close) {}
+    explicit spring(float at, float speed = 18, float close = 0.002f, float damping = 1) : x(at), to(at), speed(speed), close(close), damping(damping) {}
 
     void jump(float at) {
         x = to = at;
@@ -43,7 +44,7 @@ struct spring {
         if (!t.at_once)
             for (float left = t.seconds; left > 0; left -= slice) {
                 const float h = std::min(left, slice);
-                v += (speed * speed * (to - x) - 2 * speed * v) * h;
+                v += (speed * speed * (to - x) - 2 * damping * speed * v) * h;
                 x += v * h;
             }
         if (!t.at_once && (std::abs(to - x) >= close || std::abs(v) >= close * 20)) return true;
