@@ -121,8 +121,12 @@ void waveform::release(point at) {
 
 bool waveform::key(const key_press& k) {
     if (!k.plain() || (k.code != VK_LEFT && k.code != VK_RIGHT)) return false;
-    m_tools.segno.seek(std::clamp<int64_t>(shown_place() + (k.code == VK_RIGHT ? seek_step : -seek_step), 0, duration()));
+    leap(k.code == VK_RIGHT ? seek_step : -seek_step);
     return true;
+}
+
+void waveform::leap(int64_t ms) {
+    if (duration() > 0) m_tools.segno.seek(std::clamp<int64_t>(shown_place() + ms, 0, duration()));
 }
 
 spoken waveform::told(int, int) const {

@@ -18,6 +18,7 @@ public:
     transport(const page_tools& t, look l);
     // Where the middle of each stands.
     void lay(const rect& area, float play_x, float inner, float outer);
+    void skip(bool on); // Next or Previous, when it can be used
     void follow(); // the live queue has changed, or whether a DJ goes on
 
     float step(passed t) override;

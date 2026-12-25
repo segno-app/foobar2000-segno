@@ -15,6 +15,7 @@ public:
 
     void changed(change c);
     void hold(bool on) { m_held = on; } // the last song's stays until this ends
+    void leap(int64_t ms); // so far on or back
     int64_t shown_place() const; // where the song is, or where a drag is taking it
 
     float step(passed t) override;

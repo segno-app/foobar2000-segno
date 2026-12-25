@@ -160,7 +160,8 @@ constexpr int wave_values = 200;                 // Segno's for each song
 constexpr float wave_pitch = 4, wave_bar = 2;    // in the player bar
 constexpr float wave_floor_bar = 0.625f;         // of the pitch, in Now Playing
 constexpr float wave_time = 40;                  // the place of the time above a bar
-constexpr long long seek_step = 5000;            // milliseconds, one press of an arrow key
+constexpr long long seek_step = 5000;            // milliseconds, one press of an arrow key while the waveform has the keyboard
+constexpr long long seek_leap = 10000;           // the same anywhere else in Now Playing
 constexpr float volume_line = 4;
 
 // What scrolls

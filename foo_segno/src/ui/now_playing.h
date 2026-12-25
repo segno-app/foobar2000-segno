@@ -44,6 +44,7 @@ public:
     void draw(painter& p, const paints& c) override; // on a ground that is laid already
     bool press(point at, mouse_press c) override;
     void release(point at) override;
+    bool key(const key_press& k) override; // N and P, and the arrow keys left and right (FB-UI-06)
     menu menu_at(std::optional<point> at) override;
 
 private:

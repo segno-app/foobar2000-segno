@@ -71,7 +71,12 @@ std::wstring transport::words_of(int index) const {
     }
 }
 
-std::wstring transport::keys_of(int index) const { return index == repeat && m_tools.segno.live().dj ? L"Ctrl+Alt+Right" : L""; }
+// N and P are Now Playing's.
+std::wstring transport::keys_of(int index) const {
+    if (index == play) return L"Space";
+    if (m_look.own_look && (index == previous || index == next)) return index == next ? L"N" : L"P";
+    return index == repeat && m_tools.segno.live().dj ? L"Ctrl+Alt+Right" : L"";
+}
 
 std::wstring transport::name_of(int index) const { return index == shuffle && m_tools.segno.live().dj ? L"Dislike" : words_of(index); }
 
@@ -91,6 +96,10 @@ spoken transport::told(int stop, int row) const {
 bool transport::key(const key_press& k) {
     const bool leaves = m_tools.segno.live().dj && (focused() == shuffle || focused() == repeat);
     return (k.again && leaves && k.plain() && (k.code == VK_SPACE || k.code == VK_RETURN)) || buttons::key(k);
+}
+
+void transport::skip(bool on) {
+    if (const int to = on ? next : previous; m_buttons[to].on) pressed(to);
 }
 
 void transport::pressed(int index) {

@@ -485,9 +485,10 @@ bool frame::command(const key_press& k) {
     const bool back = alt && k.code == VK_LEFT, forward = alt && k.code == VK_RIGHT, queue_key = ctrl_alt && k.code == 'Q', playing_key = ctrl_alt && k.code == 'N';
     const bool skip = ctrl_alt && k.code == VK_RIGHT && l.dj, fresh = ctrl && k.code == VK_BACK && (k.again || !l.entries.empty());
     const bool name = ctrl && k.code == 'S', find = ctrl && k.code == 'F';
-    if (!m_signed_in || !(back || forward || queue_key || playing_key || skip || fresh || name || find)) return false;
+    const bool play = k.plain() && k.code == VK_SPACE && !m_flyout.seen() && (l.now || !l.entries.empty()); // a button or a link has had it before
+    if (!m_signed_in || !(back || forward || queue_key || playing_key || skip || fresh || name || find || play)) return false;
     if (m_dialog.seen()) return true; // it waits for its answer, and foobar2000 does nothing behind it
-    if (k.again && (skip || fresh || name)) return true; // held, these would go through album after album and queue after queue
+    if (k.again && (skip || fresh || name || play)) return true; // held, these would go through album after album and queue after queue
     if (back) go(-1);
     else if (forward) go(1);
     else if (queue_key) toggle_queue();
@@ -495,6 +496,7 @@ bool frame::command(const key_press& k) {
     else if (skip) leave_album(false);
     else if (fresh) m_tools.segno.new_queue();
     else if (name) save();
+    else if (play) go_on(m_tools.segno);
     else {
         show_now_playing(false);
         if (m_search.stops()) set_focus(&m_search, 0);

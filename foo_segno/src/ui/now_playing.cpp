@@ -131,6 +131,21 @@ void now_playing::release(point at) {
     m_mouse.reset();
 }
 
+// What has the keyboard comes first: the stars, the volume and the waveform have a use of their own for the arrow keys.
+bool now_playing::key(const key_press& k) {
+    if (page::key(k)) return true;
+    if (!k.plain()) return false;
+    switch (k.code) {
+    case VK_LEFT: m_wave.leap(-seek_leap); return true;
+    case VK_RIGHT: m_wave.leap(seek_leap); return true;
+    case 'N':
+    case 'P':
+        if (!k.again) m_transport.skip(k.code == 'N'); // held, it would go through song after song
+        return true;
+    default: return false;
+    }
+}
+
 float now_playing::step(passed t) {
     if (m_clicked && (m_clicked->left -= t.seconds) <= 0) m_clicked.reset();
     float next = never;
