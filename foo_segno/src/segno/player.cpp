@@ -42,7 +42,7 @@ void player::command(const player_command& c, clock::time_point now) {
         return tell(segno_place, m_start, static_cast<uint64_t>(c.ms));
     case stop: {
         m_start = 0;
-        const bool ours = m_ours;
+        const bool ours = m_ours && !users_start_waits();
         let_go();
         if (ours) m_sound.stop(); // a file of the user's own plays on
         return;
@@ -50,14 +50,14 @@ void player::command(const player_command& c, clock::time_point now) {
     case fade_out: // The fade is foobar2000's own, if the user has set one. The song stays open, so that it can go on at once (REQ-SND-10).
         m_start = m_next = 0;
         m_starts.allow(0, 0);
-        if (m_ours) m_sound.pause();
+        if (m_ours && !users_start_waits()) m_sound.pause();
         return;
     case nothing: return;
     }
 }
 
 void player::load(const player_command& c, clock::time_point now) {
-    if (m_own && !c.wanted_here) return tell(segno_busy, c.current->start); // FB-PLY-04
+    if ((m_own || users_start_waits()) && !c.wanted_here) return tell(segno_busy, c.current->start); // FB-PLY-04
     const bool is_open = m_ours && !m_start && m_current.song_id == c.current->song_id && m_current.gain_db == c.current->gain_db &&
                          m_starts.fate_of(m_opened) == starts::fate::fine;
     m_starts.order(*c.current, c.fades_in);
@@ -91,7 +91,11 @@ void player::let_go() {
 void player::starting(start_by how) {
     m_starting = how;
     if (!m_ours) return;
-    if (how != start_by::next && how != start_by::previous) return m_starts.allow(0, 0); // plays() says what it is
+    if (how != start_by::next && how != start_by::previous) { // plays() says what it is
+        m_starts.allow(0, 0);
+        if (m_start && users_start_waits()) m_core.press(press::pause_here, 0); // FB-PLY-03: at its place, however long the file takes
+        return;
+    }
     // foobar2000's Next and Previous are Segno's (FB-PLY-02), and it says which song comes.
     let_go();
     m_sound.stop();
@@ -174,6 +178,7 @@ bool player::ended_badly() {
 
 void player::stopped(stop_by how) {
     m_own = false;
+    m_starting.reset(); // the file did not open
     if (!std::exchange(m_ours, false)) return;
     const uint64_t opened = m_opened;
     if (!m_start || how == stop_by::other) return let_go();

@@ -43,7 +43,6 @@ public:
 
     void command(const player_command& c, clock::time_point now = clock::now());
 
-
     // ---- What foobar2000 reports, all of it the user's doing or its own
     enum class start_by { next, previous, user, foobar2000 }; // foobar2000: it goes on where it was closed
     void starting(start_by how);
@@ -61,6 +60,7 @@ private:
     void load(const player_command& c, clock::time_point now);
     void tell(segno_player_event_kind kind, uint64_t start, uint64_t value = 0) { m_core.tell(kind, start, value); }
     void let_go(); // foobar2000 is not on a song of ours any more
+    bool users_start_waits() const { return m_starting == start_by::user; } // what the user chose is still opening
     bool ended_badly();
     void heard();
     void end(); // of the song that was heard

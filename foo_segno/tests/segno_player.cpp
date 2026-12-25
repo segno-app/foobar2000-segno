@@ -213,9 +213,10 @@ TEST(player_lets_an_own_file_play, "a file of the user's own plays, and the live
     stage s;
     s.sounds(1, 2);
     s.play.starting(player::start_by::user);
-    CHECK(!s.all.allowed(1) && s.pressed.empty());
+    CHECK(!s.all.allowed(1) && (s.pressed == stage::list{"pause here"})); // at once: the file may take long to open
+    s.clear();
     s.play.plays(0);
-    CHECK((s.pressed == stage::list{"pause here"}));
+    CHECK((s.pressed == stage::list{"pause here"})); // for what was pressed meanwhile
     s.clear();
     s.command(player_command::does::stop); // the core's answer
     s.command(player_command::does::fade_out);
@@ -285,6 +286,28 @@ TEST(player_own_file_gives_way, "an own file gives way to a press here and a Pla
     s.clear();
     s.load(4); // nothing is in its way
     CHECK((s.out.said == stage::list{"start 4 0", "follow 0"}));
+}
+
+TEST(player_waits_for_a_slow_own_file, "an own file that is still opening is as good as one that plays, until it fails (FB-PLY-03, FB-PLY-04)") {
+    using enum player_command::does;
+    stage s;
+    s.play.starting(player::start_by::user);
+    s.load(1);
+    CHECK((s.told == stage::list{"busy 1 0"}) && s.out.said.empty());
+    s.play.stopped(player::stop_by::other); // it does not open
+    s.load(2);
+    CHECK((s.out.said == stage::list{"start 2 0", "follow 0"}));
+    for (const auto end : {stop, fade_out}) { // of the song before it, which is silent already
+        s.sounds(3);
+        s.play.starting(player::start_by::user);
+        s.command(end);
+        CHECK(s.out.said.empty() && !s.all.allowed(3));
+    }
+    s.load(4, 0, 0, true);
+    CHECK((s.out.said == stage::list{"start 4 0", "follow 0"}));
+    s.play.plays(4);
+    s.command(stop);
+    CHECK(s.out.said.back() == "stop");
 }
 
 TEST(player_takes_back_a_press_before_an_own_file, "a file that the user starts is not cut short by what was pressed before it (FB-PLY-03)") {

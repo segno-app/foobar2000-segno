@@ -146,8 +146,15 @@ public:
     void on_quit() override {
         if (network_events) CancelMibChangeNotify2(network_events);
         if (power_events) PowerUnregisterSuspendResumeNotification(power_events);
+        using clock = std::chrono::steady_clock;
+        const auto begin = clock::now();
         the_playback().leave();
+        const auto left = clock::now();
         the_service().quit(1900); // FB-Q-03: 2 s
+        const auto over = clock::now();
+        const auto ms = [](clock::duration d) { return std::chrono::duration_cast<std::chrono::milliseconds>(d).count(); };
+        if (over - begin > std::chrono::seconds(1))
+            console::print(std::format("Segno: the end took {} ms for the sound and {} ms for Segno", ms(left - begin), ms(over - left)).c_str());
     }
 };
 FB2K_SERVICE_FACTORY(life);
