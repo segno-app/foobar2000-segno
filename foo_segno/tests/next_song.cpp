@@ -149,6 +149,19 @@ TEST(song_ahead, "FB-UI-07: the next song's colours and waveform are asked for b
     CHECK(b.segno.count("cover " + cover + " " + std::to_string(cover_colours_side)) == 0);
 }
 
+TEST(song_ahead_failed, "FB-UI-03: when the next cover's colours could not be had ahead, they are asked for again as soon as its song plays") {
+    song_bench b;
+    const paints old = b.page().colours();
+    b.segno.pictures = stand_in::mood::fails;
+    b.jump(9); // the next one is of another album
+    b.go(1);
+    b.segno.pictures = stand_in::mood::answers;
+    b.jump(10);
+    b.go(2);
+    const paints now = b.page().colours();
+    CHECK(!(now == old) && !(now == now_playing_paints(standard_playing)));
+}
+
 TEST(song_waveform, "FB-UI-07: the waveform goes over to the next song's from left to right") {
     bench b;
     waveform w(b.f.tools(), waveform::look::on_the_floor);

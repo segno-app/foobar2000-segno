@@ -107,7 +107,7 @@ void frame::follow_page() {
 void frame::follow_cover() {
     const auto& l = m_tools.segno.live();
     if (l.now && l.now->cover != m_playing_cover.cover) {
-        if (l.now->cover == m_next_cover.cover && m_next_cover.answered) {
+        if (l.now->cover == m_next_cover.cover && m_next_cover.known) { // what failed ahead is asked for again
             m_playing_cover = m_next_cover;
             take_colours();
         } else {
