@@ -149,8 +149,8 @@ TEST(search_enter, "Design guide §6: Enter opens the best result, waits for an 
     w.settle();
     CHECK(w.segno.count("artist r-Tessel") == 1 && w.in_box().empty() && GetFocus() == w.window);
     w.settle();
-    w.key(VK_RETURN); // its first album
-    CHECK(w.segno.count("album ") == 1);
+    w.key(VK_RETURN); // Play
+    CHECK(w.segno.count("play artist r-Tessel") == 1);
 }
 
 TEST(search_enter_left, "Design guide §6: Enter opens nothing any more once the results have been left") {

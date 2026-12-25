@@ -17,7 +17,9 @@ artist_view::artist_view(const page_tools& t, std::string id, std::wstring name)
           {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_albums[i])); },
               .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_albums[i]); },
               .menu_of = [this](size_t i) { return album_menu(m_tools, m_albums[i], false); }, .drag_of = [this](size_t i) { return dragged_album(m_albums[i]); }}),
-      m_trouble(t, [this] { load(); }), m_picture(t, 0, [this] { return m_loaded ? std::optional(dragged_artist(m_artist)) : std::nullopt; }) {
+      m_trouble(t, [this] { load(); }), m_picture(t, 0, [this] { return m_loaded ? std::optional(dragged_artist(m_artist)) : std::nullopt; }),
+      m_starts(t, {.play = [this] { play_or_go_on(m_tools.segno, m_artist); }, .shuffle = [this] { m_tools.segno.play_artist(m_artist.id, service::artist_order::discography, true); },
+          .ways = [this](const rect& r) { m_tools.show_menu(artist_ways(m_tools, m_artist), below(r)); }, .more = {}}) {
     load();
 }
 
@@ -42,12 +44,18 @@ void artist_view::load() {
             m_failed = true;
             m_trouble.failed(a.gone, L"this artist");
         }
-        lay();
+        follow();
     }));
+    follow();
+}
+
+void artist_view::follow() {
+    m_starts.show(play_word(m_tools.segno.live(), m_artist), !m_albums.empty(), false);
     lay();
 }
 
 void artist_view::changed(change c) {
+    if (c == change::live) follow();
     if (c == change::library || c == change::rating || (c == change::connection && m_failed)) load();
 }
 
@@ -66,13 +74,15 @@ void artist_view::lay() {
     if (width(r) <= 0) return;
     const float left = r.left + margin, right = r.right - margin, top = r.top + page_top;
     m_picture.place(at(left, top, artist_picture, artist_picture));
+    const float x = m_picture.area().right + new_gap;
+    m_starts.lay(x, m_picture.area().bottom - button, right - x);
     const float y = m_picture.area().bottom + shelf_gap;
     float high = 0;
     if (m_failed) {
         consist_of({&m_picture, &m_trouble});
         m_trouble.lay(left, y, right - left);
     } else {
-        consist_of({&m_picture, &m_covers});
+        consist_of({&m_picture, &m_starts, &m_covers});
         high = m_covers.lay(left, y, right - left);
     }
     m_scroll.place({left, r.top, right, r.bottom}, y + high + margin - r.top);
@@ -80,9 +90,11 @@ void artist_view::lay() {
 
 void artist_view::draw_words(painter& p, const paints& c) {
     draw_round(p, c, m_picture.area(), m_tools.covers, m_artist.cover);
-    const float left = m_picture.area().right + new_gap, right = area().right - margin, y = centre(m_picture.area()).y;
-    p.text(type::album_title, m_artist.name, {left, y - 42, right, y - 42 + album_title_line}, c.ink);
-    if (m_loaded) p.text(type::body, count_of(static_cast<int>(m_albums.size()), L"album"), {left, y + 14, right, y + 34}, c.ink_secondary);
+    const float left = m_picture.area().right + new_gap, right = area().right - margin;
+    float y = m_picture.area().top - album_title_up;
+    p.text(type::album_title, m_artist.name, {left, y, right, y + album_title_line}, c.ink);
+    y += album_title_line;
+    if (m_loaded) p.text(type::body, count_of(static_cast<int>(m_albums.size()), L"album"), {left, y, right, y + 20}, c.ink_secondary);
 }
 
 } // namespace segno

@@ -54,6 +54,15 @@ void play_or_go_on(service& s, const playlist& of) {
     else s.play(service::playlist_id{of.id});
 }
 
+bool is_playing_artist(const live& l, std::string_view id) { return l.now && !id.empty() && l.now->artist_id == id; }
+
+std::wstring play_word(const live& l, const artist& of) { return is_playing_artist(l, of.id) ? word_of_live(l) : L"Play"; }
+
+void play_or_go_on(service& s, const artist& of) {
+    if (is_playing_artist(s.live(), of.id)) turn(s);
+    else s.play_artist(of.id, service::artist_order::discography, false);
+}
+
 void start(service& s, const album& a) {
     if (left_in(a)) s.play(service::album_id{a.id}, static_cast<size_t>(a.resume->index), a.resume->ms);
     else s.play(service::album_id{a.id});

@@ -29,6 +29,19 @@ void add_queue(menu& m, service& s, const service::music& of, const std::wstring
     m.push_back({append, [&s, of] { s.append(of); }});
 }
 
+std::function<void()> play_artist(const page_tools& t, const artist& a, service::artist_order o, bool mixed = false) {
+    return [&s = t.segno, id = a.id, o, mixed] { s.play_artist(id, o, mixed); };
+}
+void add_best(menu& m, const page_tools& t, const artist& a) {
+    if (a.album_count < 2) return;
+    m.push_back({L"Play newest", play_artist(t, a, service::artist_order::newest)});
+    m.push_back({L"Play best rated", play_artist(t, a, service::artist_order::best)});
+}
+void add_artist_to_queue(menu& m, const page_tools& t, const artist& a) {
+    m.push_back({L"Play next", [&s = t.segno, id = a.id] { s.play_artist_next(id); }});
+    m.push_back({L"Add to queue", [&s = t.segno, id = a.id] { s.append_artist(id); }});
+}
+
 menu_item rating(service& s, const std::string& id, int now) {
     menu_item all{.words = L"Rating"};
     for (int i = 5; i >= 0; --i)
@@ -76,17 +89,17 @@ menu playing_menu(const page_tools& t) {
 }
 
 menu artist_menu(const page_tools& t, const artist& a) {
-    using order = service::artist_order;
-    auto& s = t.segno;
-    const auto play = [&s, id = a.id](order o, bool mixed) { return [&s, id, o, mixed] { s.play_artist(id, o, mixed); }; };
-    menu m{{L"Play", play(order::discography, false)}};
-    if (a.album_count > 1) {
-        m.push_back({L"Play newest", play(order::newest, false)});
-        m.push_back({L"Play best rated", play(order::best, false)});
-    }
-    m.push_back({L"Shuffle", play(order::discography, true)});
-    m.push_back({L"Play next", [&s, id = a.id] { s.play_artist_next(id); }});
-    m.push_back({L"Add to queue", [&s, id = a.id] { s.append_artist(id); }});
+    menu m{{L"Play", play_artist(t, a, service::artist_order::discography)}};
+    add_best(m, t, a);
+    m.push_back({L"Shuffle", play_artist(t, a, service::artist_order::discography, true)});
+    add_artist_to_queue(m, t, a);
+    return m;
+}
+
+menu artist_ways(const page_tools& t, const artist& a) {
+    menu m;
+    add_best(m, t, a);
+    add_artist_to_queue(m, t, a);
     return m;
 }
 

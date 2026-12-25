@@ -1,13 +1,14 @@
 #pragma once
 
 #include "ui/music_handle.h"
+#include "ui/start_buttons.h"
 #include "ui/steady_cover.h"
 #include "ui/tiles.h"
 #include "ui/trouble.h"
 
 namespace segno {
 
-// An artist's page: the picture, the name, and the albums, the oldest first (REQ-BRW-05).
+// An artist's page: the picture, the name, the buttons, and the albums, the oldest first (REQ-BRW-05).
 class artist_view : public page {
 public:
     artist_view(const page_tools& t, std::string id, std::wstring name);
@@ -21,12 +22,14 @@ public:
 
 private:
     void load();
+    void follow(); // what plays, for the word on Play
     void lay();
     const page_tools& m_tools;
     artist m_artist;
     std::vector<album> m_albums;
     bool m_loaded = false, m_failed = false;
     music_handle m_picture;
+    start_buttons m_starts;
     tiles m_covers;
     trouble m_trouble;
 };
