@@ -67,7 +67,7 @@ menu player_bar::song::menu_at(std::optional<point>) { return playing_menu(of.m_
 
 void player_bar::song::draw(painter& p, const paints& c) {
     const auto& now = of.m_tools.segno.live().now;
-    of.m_cover.draw(p, c, of.m_cover_place, of.m_tools.covers, now ? now->cover : cover_id{});
+    of.m_cover.draw(p, c, of.m_cover_place, of.m_tools.covers, {now ? now->cover : cover_id{}});
     if (now) {
         const float left = of.m_cover_place.right + 12, y = centre(area()).y;
         p.text(type::strong, now->title, {left, y - 18, area().right, y + 1}, c.ink);

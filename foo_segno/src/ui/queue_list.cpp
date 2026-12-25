@@ -13,10 +13,10 @@ using namespace measure;
 
 static dragged dragged_rows(const page_tools& t, const song_list& list, size_t line) {
     const auto& of = list.lines()[line];
-    dragged made{.rows = list.rows_of(line), .title = of.title, .cover = of.cover};
+    dragged made{.rows = list.rows_of(line), .title = of.title, .face = {of.cover}};
     if (of.is_song() && made.rows.size() > 1) made.title = count_of(static_cast<int>(made.rows.size()), L"song");
     const auto& entries = t.segno.live().entries; // a song in an album's block has no cover of its own to show
-    if (const size_t first = made.rows.empty() ? entries.size() : made.rows.front().index; first < entries.size() && entries[first].song) made.cover = entries[first].song->cover;
+    if (const size_t first = made.rows.empty() ? entries.size() : made.rows.front().index; first < entries.size() && entries[first].song) made.face.cover = entries[first].song->cover;
     return made;
 }
 

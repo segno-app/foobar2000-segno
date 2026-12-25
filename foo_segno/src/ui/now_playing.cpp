@@ -112,8 +112,8 @@ void now_playing::draw_words(painter& p, const paints& c) {
 
 void now_playing::large_cover::draw(painter& p, const paints& c) {
     const auto& now = of.m_tools.segno.live().now;
-    cover.draw(p, c, area(), of.m_tools.covers, now ? now->cover : cover_id{});
-    if (stop() == 0) p.edge(grown(area(), 4), cover_corner(width(area())) + 4, focus_line, c.ink);
+    cover.draw(p, c, area(), of.m_tools.covers, {now ? now->cover : cover_id{}});
+    if (stop() == 0) draw_cover_focus(p, c, area());
 }
 
 // ---- The bar over it --------------------------------------------------------------------------------------------------

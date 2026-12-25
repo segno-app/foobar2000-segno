@@ -8,8 +8,9 @@
 namespace segno {
 
 // The picture part of a cover (design guide §4): corners by its size, its edge, and the sign for a missing one.
-// Marks and ▶ are not its job. bits may be null: then it is a quiet tile. A picture that Segno made itself has no edge.
-void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits, bool with_edge);
+// Marks and ▶ are not its job. bits may be null: then it is a quiet tile. generated: a transparent picture that Segno made itself. It has
+// no edge, no ground and no cut corners.
+void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits, bool generated);
 // The place of an artist without a picture.
 void draw_no_artist(painter& p, const paints& c, const rect& r);
 // A ring this wide: how much of an album was heard, from the top and clockwise.

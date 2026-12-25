@@ -2,7 +2,7 @@
 
 #include "ui/music_handle.h"
 #include "ui/output.h"
-#include "ui/steady_cover.h"
+#include "ui/cover_picture.h"
 #include "ui/transport.h"
 #include "ui/waveform.h"
 

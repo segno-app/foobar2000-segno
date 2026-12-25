@@ -67,6 +67,7 @@ paints inked(colour ink) {
     p.play = clear(black, 0.58f);
     p.play_pointed = clear(black, 0.72f);
     p.play_track = clear(white, 0.30f);
+    p.play_row = clear(black, 0.45f);
     p.over = mixer::of(0x26292C);
     p.over_edge = clear(ink, 0.12f);
     p.behind = clear(black, 0.45f);
@@ -95,7 +96,7 @@ paints desktop_paints() {
     p.over = p.device = ground;
     p.over_edge = p.device_edge = ink;
     p.behind = clear(ground, 0.5f);
-    p.mark = p.play = p.play_pointed = p.field = p.field_here = ground;
+    p.mark = p.play = p.play_pointed = p.play_row = p.field = p.field_here = ground;
     p.ink = p.ink_secondary = p.ink_faint = p.ink_button = p.ink_quiet = p.bar_line = p.grip = p.scroll_bar = p.cover_sign = p.cover_edge = ink;
     p.star = p.mark_ink = p.field_edge = p.field_line = p.fault = ink;
     p.ink_off = p.track = p.volume_rest = p.mark_track = p.play_track = p.wave_top = p.wave_foot = of(COLOR_GRAYTEXT);

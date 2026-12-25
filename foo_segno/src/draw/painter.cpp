@@ -205,7 +205,7 @@ void painter::icon(wchar_t sign, point middle, float size, const colour& c) {
     m_dc->DrawText(&sign, 1, sign_format(size), {middle.x - size, middle.y - size, middle.x + size, middle.y + size}, ink(c));
 }
 
-void painter::picture(ID2D1Bitmap1* bits, const rect& r, float corner) {
+void painter::picture(ID2D1Bitmap1* bits, const rect& r, float corner, std::optional<rect> part_of) {
     const float k = width(r) / bits->GetSize().width;
     m_picture->SetBitmap(bits);
     // Cubic only where the picture shrinks a lot: there plain sampling skips pixels and shimmers.
@@ -213,7 +213,9 @@ void painter::picture(ID2D1Bitmap1* bits, const rect& r, float corner) {
         width(r) * scale() < 0.6f * bits->GetPixelSize().width ? D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC : D2D1_INTERPOLATION_MODE_LINEAR);
     m_picture->SetTransform(D2D1::Matrix3x2F::Scale(k, k) * D2D1::Matrix3x2F::Translation(r.left, r.top));
     m_picture->SetOpacity(m_opacity);
-    m_dc->FillRoundedRectangle({r, corner, corner}, m_picture.Get());
+    if (part_of) m_dc->PushAxisAlignedClip(r, D2D1_ANTIALIAS_MODE_ALIASED);
+    m_dc->FillRoundedRectangle({part_of.value_or(r), corner, corner}, m_picture.Get());
+    if (part_of) m_dc->PopAxisAlignedClip();
 }
 
 void painter::cut(const rect& area) {

@@ -1,0 +1,61 @@
+#pragma once
+
+#include "look/measures.h"
+#include "ui/cover_picture.h"
+#include "ui/part.h"
+#include "ui/playing.h"
+
+// A cover with its marks (design guide §4), the second of three layers. It alone decides which of them show and where a click plays;
+// what it stands for and what a click does is the matter of the tile or the row around it.
+namespace segno {
+
+// What is known of the music behind a cover.
+struct marked_cover {
+    cover_face face;
+    bool now = false;   // it is what plays or is paused in the live queue
+    int rating = 0;     // 0: shows none
+    float heard = 0;    // of an unfinished album, else 0
+    int left_in = 0;    // as in playing.h
+    bool plays = true;  // ▶ starts it: not an artist, nor a song in the queue, where a click selects
+};
+marked_cover cover_of(const live& l, const album& a, bool with_rating = false);
+marked_cover cover_of(const live& l, const artist& a);
+
+// From 64 on a cover has marks, and ▶ comes in its corner. A smaller one stands in a row: it has none, all of it is ▶, and it gets dark
+// under the mouse.
+bool is_marked(float side);
+std::wstring play_word(const live& l, const marked_cover& of); // what ▶ does
+std::wstring words_of_marks(const live& l, const marked_cover& of); // for a screen reader
+
+// Where the mouse is among the covers of a list, and ▶, which comes once the mouse has rested there. UI thread only; a member of the list.
+class cover_hover {
+public:
+    struct target {
+        int index = -1;       // of the cover, or -1
+        bool on_play = false; // a click plays
+        bool operator==(const target&) const = default;
+    };
+    // Which target this place is, on the cover with this index.
+    target find(const live& l, const marked_cover& of, int index, const rect& cover, point at) const;
+    void hover(target now);
+    const target& pointed() const { return m_pointed; }
+    bool rested() const { return m_pointed.index >= 0 && m_rested >= measure::hover_rest; }
+    float step(passed t); // as in spring.h
+    hint tip(const live& l, const marked_cover& of, const rect& cover) const; // of the pointed one
+    // The second click of a double click does nothing where the first one has played.
+    bool press(target at, bool twice);
+
+    void draw(painter& p, const paints& c, const rect& r, pictures& covers, const live& l, const marked_cover& of, int index) const;
+
+private:
+    void draw_play(painter& p, const paints& c, const rect& r, const marked_cover& of) const;
+    target m_pointed;
+    float m_rested = 0; // how long the mouse has been on this cover
+    spring m_play{0, 40};
+    bool m_played = false;
+};
+
+// A name in a list, with the playing sign before it (design guide §5).
+void draw_name(painter& p, const paints& c, const live& l, type t, const std::wstring& name, const rect& r, bool now, const colour& ink, side at = side::left);
+
+} // namespace segno

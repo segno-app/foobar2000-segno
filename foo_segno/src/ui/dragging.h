@@ -2,6 +2,7 @@
 
 #include "draw/painter.h"
 #include "segno/service.h"
+#include "ui/cover_picture.h"
 
 #include <optional>
 #include <string>
@@ -9,7 +10,6 @@
 
 namespace segno {
 
-class pictures;
 struct page_tools;
 
 // What the mouse carries: songs of the queue that move in it, or music from a page that is added to it (REQ-QUE-02). It holds what was
@@ -18,8 +18,7 @@ struct dragged {
     std::vector<service::queue_row> rows; // of the queue; empty: it is music
     service::source of;
     std::wstring title;
-    cover_id cover;
-    bool round = false; // an artist
+    cover_face face;
 };
 dragged dragged_album(const album& a);
 std::optional<dragged> dragged_playing(const live& l); // its album

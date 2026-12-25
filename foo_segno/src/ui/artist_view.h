@@ -2,7 +2,7 @@
 
 #include "ui/music_handle.h"
 #include "ui/start_buttons.h"
-#include "ui/steady_cover.h"
+#include "ui/cover_picture.h"
 #include "ui/tiles.h"
 #include "ui/trouble.h"
 

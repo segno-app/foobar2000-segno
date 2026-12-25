@@ -6,16 +6,17 @@
 
 namespace segno {
 
-void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits, bool with_edge) {
+void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits, bool generated) {
     constexpr wchar_t note = 0xE8D6;
     const float corner = measure::cover_corner(width(r));
+    if (bits && generated) return p.picture(bits, r, 0);
     if (bits) {
         p.picture(bits, r, corner);
     } else {
         p.box(r, corner, c.cover_tile);
         p.icon(note, centre(r), std::max(measure::sign, width(r) * 0.25f), c.cover_sign);
     }
-    if (with_edge) p.edge(r, corner, p.hairline(), c.cover_edge);
+    p.edge(r, corner, p.hairline(), c.cover_edge);
 }
 
 void draw_no_artist(painter& p, const paints& c, const rect& r) {

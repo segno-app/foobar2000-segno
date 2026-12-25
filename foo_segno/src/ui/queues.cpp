@@ -1,10 +1,9 @@
 #include "ui/queues.h"
 
-#include "draw/cover.h"
 #include "look/measures.h"
+#include "ui/cover_picture.h"
 #include "ui/facts.h"
 #include "ui/playing.h"
-#include "ui/tiles.h"
 
 #include <cmath>
 #include <set>
@@ -27,7 +26,7 @@ static void draw_strip(painter& p, const paints& c, pictures& covers, const earl
         const bool here = !q.finished && static_cast<int>(i) == q.resume;
         {
             const painter::moved faint(p, q.finished || static_cast<int>(i) < q.resume ? 0.38f : 1, 0, 0);
-            draw_picture(p, c, cover, covers, one.cover);
+            draw_picture(p, c, cover, covers, {one.cover});
         }
         if (!here) continue;
         if (!alone) p.edge(grown(cover, 2), 6, 1.5f, c.ink_button);

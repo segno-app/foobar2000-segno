@@ -78,7 +78,7 @@ void home_page::show() {
     m_best.covers().show(tiles_of(m_got[best].albums, false)); // they are there for their rating
     std::vector<tile> lists;
     for (const playlist& l : m_playlists)
-        lists.push_back({.cover = l.cover, .mosaic = l.cover.id.empty() ? l.mosaic : std::vector<cover_id>{}, .name = l.name,
+        lists.push_back({.cover = l.cover, .mosaic = face_of(l).four, .name = l.name,
             .line = joined({count_of(l.song_count, L"song"), l.song_count ? long_length(l.duration) : L""}), .other_id = l.id});
     m_lists.covers().show(std::move(lists));
 

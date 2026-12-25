@@ -70,8 +70,8 @@ public:
     const std::wstring& cut_text() const { return m_cut_text; }
     const rect& cut_place() const { return m_cut_place; }
     void icon(wchar_t sign, point middle, float size, const colour& c);
-    // A square picture that fills the box, with round corners.
-    void picture(ID2D1Bitmap1* bits, const rect& r, float corner);
+    // A square picture that fills the box, with round corners. part_of: it is a piece of this box, and only that has the corners.
+    void picture(ID2D1Bitmap1* bits, const rect& r, float corner, std::optional<rect> part_of = {});
 
     // Between the two only what lies in the area shows. in_sight() is that area at the place where things are drawn now, so that a
     // long list can leave out the rest.

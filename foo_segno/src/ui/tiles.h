@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/marked_cover.h"
 #include "ui/page.h"
 
 #include <span>
@@ -8,10 +9,10 @@
 
 namespace segno {
 
-// One cover with what belongs to it. It opens something; ▶ on it plays that.
+// One cover with what belongs to it. It opens something; ▶ on it plays that. Its marks: marked_cover.h.
 struct tile {
     cover_id cover;
-    std::vector<cover_id> mosaic; // four covers in the place of one, for a playlist without its own
+    std::vector<cover_id> mosaic; // as in cover_face
     std::wstring name, line; // line: the artist, the number of songs
     std::string album_id;    // empty: not an album
     std::string other_id;    // of an artist or a playlist
@@ -65,7 +66,7 @@ public:
     menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_all.empty() ? 0 : 1; }
     void focus(int stop) override;
-    rect focus_place() const override { return grown(place_of(m_chosen), measure_ring); }
+    rect focus_place() const override { return grown(place_of(m_chosen), cover_focus_away); }
     bool key(const key_press& k) override;
     spoken told(int stop, int row = -1) const override; // the rows are the covers, with a number of rows those that are shown
     void use(int, int row = -1) override;
@@ -73,26 +74,18 @@ public:
 
 private:
     std::pair<size_t, size_t> shown() const { return {m_first, m_look.rows ? std::min(m_all.size(), m_first + in_a_page()) : m_all.size()}; } // from and to
-    static constexpr float measure_ring = 4; // from the cover to the frame of the keyboard
     struct group {
         size_t start, end;
         float top;           // of its heading, or of its first row
         std::wstring text;
     };
-    struct target {
-        int index = -1;
-        bool on_play = false;
-        bool operator==(const target&) const = default;
-    };
     float cell() const;
     float row_gap() const;
     rect place_of(size_t index) const; // of the cover
     size_t group_of(size_t index) const;
-    target find(point at) const;
-    bool has_play(const tile& t) const;
-    rect play_place(const rect& cover) const;
+    marked_cover cover_at(size_t index) const;
+    cover_hover::target find(point at) const;
     void draw_tile(painter& p, const paints& c, size_t index);
-    void draw_marks(painter& p, const paints& c, const tile& t, const rect& r, bool pointed) const;
 
     const page_tools& m_tools;
     const look m_look;
@@ -103,16 +96,11 @@ private:
     size_t m_columns = 1, m_first = 0, m_chosen = 0;
     float m_side = 0;
 
-    target m_pointed, m_pressed;
+    cover_hover m_hover;
+    cover_hover::target m_pressed;
     drag_start m_drag;
-    float m_rested = 0;            // how long the mouse has been on this cover
-    spring m_play{0, 40}, m_way{1, 24};
+    spring m_way{1, 24};
     float m_way_side = 0;
 };
-
-// What draws a cover from the pictures, fading in when it has just come.
-void draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id);
-void draw_mosaic(painter& p, const paints& c, const rect& r, pictures& covers, const std::vector<cover_id>& four);
-void draw_round(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id); // an artist's
 
 } // namespace segno

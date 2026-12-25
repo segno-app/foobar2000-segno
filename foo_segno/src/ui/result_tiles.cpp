@@ -2,7 +2,6 @@
 
 #include "look/measures.h"
 #include "ui/facts.h"
-#include "ui/tiles.h"
 
 #include <utility>
 
@@ -14,7 +13,8 @@ void result_tiles::show(std::vector<result> all, bool best) {
     m_all = std::move(all);
     m_best = best;
     m_chosen = std::min(m_chosen, m_all.empty() ? 0 : m_all.size() - 1);
-    m_pointed = m_pressed = -1;
+    if (m_hover.pointed().index >= static_cast<int>(m_all.size())) m_hover.hover({});
+    m_pressed = {};
 }
 
 size_t result_tiles::columns(float wide) { return static_cast<size_t>(std::clamp((wide + result_gap) / (result_least + result_gap), 1.f, 3.f)); }
@@ -32,28 +32,42 @@ rect result_tiles::place_of(size_t i) const {
     return at(area().left + static_cast<float>(i % m_columns) * (m_wide + result_gap), area().top + static_cast<float>(i / m_columns) * (result_high + result_row_gap), m_wide, result_high);
 }
 
-int result_tiles::find(point at) const {
-    if (!inside(area(), at)) return -1;
-    const auto column = static_cast<size_t>((at.x - area().left) / (m_wide + result_gap)), row = static_cast<size_t>((at.y - area().top) / (result_high + result_row_gap));
-    const size_t i = row * m_columns + column;
-    return column < m_columns && i < m_all.size() && inside(place_of(i), at) ? static_cast<int>(i) : -1;
+rect result_tiles::cover_place(size_t i) const {
+    const rect r = place_of(i);
+    return at(r.left + result_side, centre(r).y - result_picture / 2, result_picture, result_picture);
 }
 
-bool result_tiles::press(point at, mouse_press) {
+cover_hover::target result_tiles::find(point at) const {
+    if (!inside(area(), at)) return {};
+    const auto column = static_cast<size_t>((at.x - area().left) / (m_wide + result_gap)), row = static_cast<size_t>((at.y - area().top) / (result_high + result_row_gap));
+    const size_t i = row * m_columns + column;
+    if (column >= m_columns || i >= m_all.size() || !inside(place_of(i), at)) return {};
+    return m_hover.find(m_tools.segno.live(), m_all[i].cover, static_cast<int>(i), cover_place(i), at);
+}
+
+hint result_tiles::tip() const {
+    if (m_hover.pointed().index < 0) return {};
+    const auto index = static_cast<size_t>(m_hover.pointed().index);
+    return m_hover.tip(m_tools.segno.live(), m_all[index].cover, cover_place(index));
+}
+
+bool result_tiles::press(point at, mouse_press c) {
     m_pressed = find(at);
-    m_drag.press(at, m_pressed >= 0 && m_do.drag_of ? std::optional(m_do.drag_of(static_cast<size_t>(m_pressed))) : std::nullopt);
-    return m_pressed >= 0;
+    if (!m_hover.press(m_pressed, c.twice)) return m_pressed = {}, true;
+    m_drag.press(at, m_pressed.index >= 0 && m_do.drag_of ? std::optional(m_do.drag_of(static_cast<size_t>(m_pressed.index))) : std::nullopt);
+    return m_pressed.index >= 0;
 }
 
 void result_tiles::release(point at) {
-    const int down = std::exchange(m_pressed, -1);
-    if (down < 0 || find(at) != down) return;
-    m_chosen = static_cast<size_t>(down);
-    m_do.open(m_chosen);
+    const cover_hover::target down = std::exchange(m_pressed, {});
+    if (down.index < 0 || find(at) != down) return;
+    m_chosen = static_cast<size_t>(down.index);
+    if (down.on_play) m_do.play(m_chosen);
+    else m_do.open(m_chosen);
 }
 
 menu result_tiles::menu_at(std::optional<point> at) {
-    const int of = at ? find(*at) : m_all.empty() ? -1 : static_cast<int>(m_chosen);
+    const int of = at ? find(*at).index : m_all.empty() ? -1 : static_cast<int>(m_chosen);
     return of < 0 ? menu{} : m_do.menu_of(static_cast<size_t>(of));
 }
 
@@ -80,9 +94,9 @@ bool result_tiles::key(const key_press& k) {
 
 spoken result_tiles::told(int, int row) const {
     const int count = static_cast<int>(m_all.size());
-    if (row < 0) return {.is = spoken::role::list, .name = m_round ? L"Artists" : L"Albums", .at = area(), .rows = count, .row = static_cast<int>(m_chosen)};
+    if (row < 0) return {.is = spoken::role::list, .name = m_name, .at = area(), .rows = count, .row = static_cast<int>(m_chosen)};
     const auto index = static_cast<size_t>(row);
-    return {.is = spoken::role::row, .id = m_all[index].id, .name = joined({m_all[index].name, m_best && row == 0 ? opens_with_enter : L"", m_all[index].line}),
+    return {.is = spoken::role::row, .id = m_all[index].id, .name = joined({m_all[index].name, m_best && row == 0 ? opens_with_enter : L"", m_all[index].line, words_of_marks(m_tools.segno.live(), m_all[index].cover)}),
         .at = place_of(index), .chosen = index == m_chosen, .place = row + 1, .of = count};
 }
 
@@ -103,13 +117,15 @@ void result_tiles::draw(painter& p, const paints& c) {
     for (size_t i = above * m_columns; i < m_all.size() && place_of(i).top < sight.bottom; ++i) {
         const auto& one = m_all[i];
         const rect r = place_of(i);
-        const bool pointed = m_pointed == static_cast<int>(i), best = m_best && i == 0;
+        const bool pointed = m_hover.pointed().index == static_cast<int>(i), best = m_best && i == 0;
         if (best) draw_best(p, c, r, pointed);
         else if (pointed) p.box(r, corner, c.plate);
-        const rect picture = at(r.left + result_side, centre(r).y - result_picture / 2, result_picture, result_picture);
-        m_round ? draw_round(p, c, picture, m_tools.covers, one.picture) : draw_picture(p, c, picture, m_tools.covers, one.picture);
+        const auto& l = m_tools.segno.live();
+        const rect picture = cover_place(i);
+        m_hover.draw(p, c, picture, m_tools.covers, l, one.cover, static_cast<int>(i));
         const float left = picture.right + result_side, right = r.right - result_side - (best ? return_sign + result_side : 0), middle = centre(r).y;
-        p.text(type::strong, one.name, {left, middle - 19, right, middle}, c.ink);
+        // An artist's name stays white (design guide §5).
+        draw_name(p, c, l, type::strong, one.name, {left, middle - 19, right, middle}, one.cover.now, one.cover.now && !one.cover.face.round ? c.accent_text : c.ink);
         p.text(type::minor, one.line, {left, middle, right, middle + 17}, c.ink_secondary);
         if (stop() == 0 && m_chosen == i) p.edge(r, corner, focus_line, c.ink);
     }

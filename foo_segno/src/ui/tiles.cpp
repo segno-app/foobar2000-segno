@@ -1,8 +1,6 @@
 #include "ui/tiles.h"
 
-#include "draw/cover.h"
 #include "look/measures.h"
-#include "ui/playing.h"
 #include "ui/facts.h"
 
 #include <cmath>
@@ -21,30 +19,12 @@ std::vector<tile> tiles_of(std::span<const album> all, bool with_rating) {
     return made;
 }
 
-void draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id) {
-    const auto found = covers.find(id, width(r));
-    if (found.seen < 1) draw_cover(p, c, r, nullptr, true);
-    const painter::moved coming(p, found.seen, 0, 0);
-    draw_cover(p, c, r, found.bits, !id.generated);
-}
-
-// As a picture with corners that make it a circle.
-void draw_round(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id) {
-    const auto found = covers.find(id, width(r));
-    if (!found.bits || found.seen < 1) draw_no_artist(p, c, r);
-    if (found.bits) {
-        const painter::moved coming(p, found.seen, 0, 0);
-        p.picture(found.bits, r, width(r) / 2);
-    }
-    p.edge(r, width(r) / 2, p.hairline(), c.cover_edge);
-}
-
 void tiles::show(std::vector<tile> all, std::vector<heading> headings) {
     // The ones that are the same keep the mouse and the keyboard where they were.
     m_all = std::move(all);
     m_headings = std::move(headings);
     m_chosen = std::min(m_chosen, m_all.empty() ? 0 : m_all.size() - 1);
-    if (m_pointed.index >= static_cast<int>(m_all.size())) m_pointed = {};
+    if (m_hover.pointed().index >= static_cast<int>(m_all.size())) m_hover.hover({});
     m_pressed = {};
 }
 
@@ -89,19 +69,14 @@ rect tiles::place_of(size_t index) const {
         top + static_cast<float>(in_group / m_columns) * (cell() + row_gap()), m_side, m_side);
 }
 
-rect tiles::play_place(const rect& cover) const {
-    const bool large = m_side >= cover_large;
-    const float edge = large ? mark_edge_large : mark_edge, across = large ? play_on_cover_large : play_on_cover;
-    return at(cover.left + edge, cover.bottom - edge - across, across, across);
-}
-
-bool tiles::has_play(const tile& t) const {
-    if (t.round || m_side < cover_marked) return false;
+marked_cover tiles::cover_at(size_t index) const {
+    const tile& t = m_all[index];
     const auto& l = m_tools.segno.live();
-    return !(is_playing_album(l, t.album_id) && l.state == live::state::playing); // it would do nothing
+    const bool now = t.round ? is_playing_artist(l, t.other_id) : t.album_id.empty() ? is_playing_playlist(l, t.other_id) : is_playing_album(l, t.album_id);
+    return {.face = {t.cover, t.mosaic, t.round}, .now = now, .rating = t.rating, .heard = t.heard, .left_in = t.left_in, .plays = !t.round};
 }
 
-tiles::target tiles::find(point at) const {
+cover_hover::target tiles::find(point at) const {
     if (m_groups.empty() || !inside(area(), at)) return {};
     auto g = std::ranges::upper_bound(m_groups, at.y, {}, &group::top);
     if (g == m_groups.begin()) return {};
@@ -113,7 +88,7 @@ tiles::target tiles::find(point at) const {
     if (column >= m_columns || x - static_cast<float>(column) * across >= m_side || y - static_cast<float>(row) * down >= cell()) return {};
     const size_t index = g->start + row * m_columns + column;
     if (index >= g->end) return {};
-    return {static_cast<int>(index), m_play.x > 0 && has_play(m_all[index]) && inside(play_place(place_of(index)), at)};
+    return m_hover.find(m_tools.segno.live(), cover_at(index), static_cast<int>(index), place_of(index), at);
 }
 
 void tiles::turn(int pages) {
@@ -128,44 +103,34 @@ void tiles::turn(int pages) {
 // ---- Time, mouse, keyboard --------------------------------------------------------------------------------------------
 
 float tiles::step(passed t) {
-    const bool moving = m_way.step(t);
-    float next = never;
-    if (m_pointed.index >= 0 && m_rested < hover_rest) {
-        m_rested += t.seconds;
-        next = std::max(0.f, hover_rest - m_rested);
-        if (next == 0) {
-            m_play.to = 1;
-            if (m_do.pointed) m_do.pointed(m_pointed.index);
-        }
-    }
-    return std::min(next, next_step(m_play.step(t) || moving));
+    const bool rested = m_hover.rested();
+    const float next = m_hover.step(t);
+    if (!rested && m_hover.rested() && m_do.pointed) m_do.pointed(m_hover.pointed().index);
+    return std::min(next, next_step(m_way.step(t)));
 }
 
 void tiles::hover(std::optional<point> at) {
-    const target now = at ? find(*at) : target{};
-    if (now.index != m_pointed.index) {
-        m_rested = 0;
-        m_play.jump(0);
-        if (m_do.pointed && now.index < 0) m_do.pointed(-1);
-    }
-    m_pointed = now;
+    const cover_hover::target now = at ? find(*at) : cover_hover::target{};
+    if (m_do.pointed && now.index < 0 && m_hover.pointed().index >= 0) m_do.pointed(-1);
+    m_hover.hover(now);
 }
 
 hint tiles::tip() const {
-    if (!m_pointed.on_play) return {};
-    const tile& t = m_all[static_cast<size_t>(m_pointed.index)];
-    return {play_word(m_tools.segno.live(), t.album_id, t.left_in), play_place(place_of(static_cast<size_t>(m_pointed.index)))};
+    if (m_hover.pointed().index < 0) return {};
+    const auto index = static_cast<size_t>(m_hover.pointed().index);
+    return m_hover.tip(m_tools.segno.live(), cover_at(index), place_of(index));
 }
 
-bool tiles::press(point at, mouse_press) {
+bool tiles::press(point at, mouse_press c) {
     m_pressed = find(at);
+    if (!m_hover.press(m_pressed, c.twice)) return m_pressed = {}, true;
     if (m_pressed.index >= 0) m_chosen = static_cast<size_t>(m_pressed.index);
     m_drag.press(at, m_pressed.index >= 0 && !m_pressed.on_play && m_do.drag_of ? std::optional(m_do.drag_of(m_chosen)) : std::nullopt);
     return m_pressed.index >= 0;
 }
 
 void tiles::release(point at) {
-    const target down = std::exchange(m_pressed, {});
+    const cover_hover::target down = std::exchange(m_pressed, {});
     if (down.index < 0 || find(at) != down) return;
     if (down.on_play && m_do.play) m_do.play(static_cast<size_t>(down.index));
     else if (!down.on_play) m_do.open(static_cast<size_t>(down.index));
@@ -179,7 +144,7 @@ menu tiles::menu_at(std::optional<point> at) {
 void tiles::focus(int stop) {
     part::focus(stop);
     if (m_look.rows && stop >= 0 && (m_chosen < m_first || m_chosen >= m_first + in_a_page())) m_chosen = m_first;
-    if (m_do.pointed && (stop >= 0 || m_pointed.index < 0)) m_do.pointed(stop < 0 ? -1 : static_cast<int>(m_chosen));
+    if (m_do.pointed && (stop >= 0 || m_hover.pointed().index < 0)) m_do.pointed(stop < 0 ? -1 : static_cast<int>(m_chosen));
 }
 
 bool tiles::key(const key_press& k) {
@@ -223,11 +188,7 @@ spoken tiles::told(int, int row) const {
     if (row < 0) return {.is = spoken::role::list, .name = m_look.name, .at = area(), .rows = count, .row = std::clamp(static_cast<int>(m_chosen) - static_cast<int>(from), 0, count - 1)};
     const size_t index = from + static_cast<size_t>(row);
     const tile& t = m_all[index];
-    // What the marks on it say (design guide §4).
-    const auto& l = m_tools.segno.live();
-    const bool playing = is_playing_album(l, t.album_id);
-    const std::wstring heard = t.heard >= heard_least ? L"Unfinished, " + std::to_wstring(std::lround(t.heard * 100)) + L" %" : L"";
-    return {.is = spoken::role::row, .id = t.album_id.empty() ? t.other_id : t.album_id, .name = joined({t.name, t.line, playing ? playing_words(l) : heard, t.rating ? count_of(t.rating, L"star") : L""}),
+    return {.is = spoken::role::row, .id = t.album_id.empty() ? t.other_id : t.album_id, .name = joined({t.name, t.line, words_of_marks(m_tools.segno.live(), cover_at(index))}),
         .at = place_of(index), .chosen = index == m_chosen, .place = row + 1, .of = count};
 }
 
@@ -257,67 +218,16 @@ void tiles::draw(painter& p, const paints& c) {
 void tiles::draw_tile(painter& p, const paints& c, size_t index) {
     const tile& t = m_all[index];
     const rect r = place_of(index);
-    if (t.round) {
-        draw_round(p, c, r, m_tools.covers, t.cover);
-    } else {
-        if (t.mosaic.size() < 4) draw_picture(p, c, r, m_tools.covers, t.cover);
-        else draw_mosaic(p, c, r, m_tools.covers, t.mosaic);
-        draw_marks(p, c, t, r, m_pointed.index == static_cast<int>(index));
-    }
+    const auto& l = m_tools.segno.live();
+    const marked_cover cover = cover_at(index);
+    m_hover.draw(p, c, r, m_tools.covers, l, cover, static_cast<int>(index));
     if (m_look.words) {
         const float y = r.bottom + tile_words_gap;
-        p.text(type::strong, t.name, {r.left, y, r.right, y + 19}, c.ink, t.round ? side::middle : side::left);
+        // An artist has no mark on the picture, so the playing sign stands before the name.
+        draw_name(p, c, l, type::strong, t.name, {r.left, y, r.right, y + 19}, t.round && cover.now, c.ink, t.round ? side::middle : side::left);
         p.text(type::minor, t.line, {r.left, y + 19, r.right, y + 35}, c.ink_secondary, t.round ? side::middle : side::left);
     }
-    if (stop() == 0 && m_chosen == index)
-        p.edge(grown(r, measure_ring), t.round ? m_side / 2 + measure_ring : cover_corner(m_side) + measure_ring, focus_line, c.ink);
-}
-
-// Square inside, so that only the whole has round corners: the ground's own colour would show between them.
-void draw_mosaic(painter& p, const paints& c, const rect& r, pictures& covers, const std::vector<cover_id>& four) {
-    const float half = width(r) / 2;
-    p.box(r, cover_corner(width(r)), c.cover_tile);
-    for (int i = 0; i < 4; ++i) {
-        const auto found = covers.find(four[static_cast<size_t>(i)], half);
-        if (!found.bits) continue;
-        const painter::moved coming(p, found.seen, 0, 0);
-        p.picture(found.bits, at(r.left + static_cast<float>(i % 2) * half, r.top + static_cast<float>(i / 2) * half, half, half), 0);
-    }
-}
-
-// Which mark shows is decided here and nowhere else (design guide §4).
-void tiles::draw_marks(painter& p, const paints& c, const tile& t, const rect& r, bool pointed) const {
-    if (m_side < cover_marked) return;
-    const bool large = m_side >= cover_large;
-    const float edge = large ? mark_edge_large : mark_edge, across = large ? mark_large : mark;
-    if (t.rating) {
-        const rect box = at(r.right - edge - across, r.top + edge, across, across);
-        const float round = large ? 5.6f : 4.5f;
-        p.box(box, round, c.mark);
-        p.edge(box, round, p.hairline(), c.cover_edge);
-        p.text(large ? type::mark_large : type::mark, std::to_wstring(t.rating), box, c.mark_ink, side::middle);
-    }
-    const auto& l = m_tools.segno.live();
-    const bool playing = is_playing_album(l, t.album_id), resuming = t.left_in && !playing;
-    const float play_seen = pointed && has_play(t) ? m_play.x : 0;
-    if (play_seen < 1 && (playing || t.heard >= heard_least)) {
-        const point m{r.left + edge + across / 2, r.bottom - edge - across / 2};
-        p.disc(m, across / 2, c.mark);
-        p.ring(m, across / 2 - p.hairline() / 2, p.hairline(), 1, c.cover_edge);
-        if (playing) p.icon(playing_sign(l), m, large ? 12.f : 10.f, c.mark_ink);
-        else draw_ring(p, m, large ? 14.f : 12.f, 2.5f, t.heard, c.mark_ink, c.mark_track);
-    }
-    if (play_seen > 0) {
-        const painter::moved coming(p, play_seen, 0, 0);
-        const rect box = play_place(r);
-        const point m = centre(box);
-        p.disc(m, width(box) / 2, m_pointed.on_play ? c.play_pointed : c.play);
-        p.ring(m, width(box) / 2 - p.hairline() / 2, p.hairline(), 1, c.cover_edge);
-        if (resuming) draw_ring(p, m, large ? 30.f : 24.f, large ? 2.5f : 2.f, std::clamp(t.heard, 0.05f, 0.95f), c.mark_ink, c.play_track);
-        constexpr wchar_t play = 0xF5B0;
-        const float sign_high = large ? 14.f : 11.f;
-        p.icon(play, {m.x + sign_high * 0.07f, m.y}, sign_high, c.mark_ink);
-    }
+    if (stop() == 0 && m_chosen == index) draw_cover_focus(p, c, r, t.round);
 }
 
 } // namespace segno

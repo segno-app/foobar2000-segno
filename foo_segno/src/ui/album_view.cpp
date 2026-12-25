@@ -207,7 +207,7 @@ void album_view::lay() {
 }
 
 void album_view::draw_words(painter& p, const paints& c) {
-    m_cover.draw(p, c, m_cover_place.area(), m_tools.covers, m_album.cover);
+    m_cover.draw(p, c, m_cover_place.area(), m_tools.covers, {m_album.cover});
     p.text(type::album_title, m_album.name, m_title, c.ink);
     p.text(type::body, album_line(m_album), m_line, c.ink_secondary);
 }

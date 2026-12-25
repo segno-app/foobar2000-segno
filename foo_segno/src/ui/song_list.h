@@ -1,6 +1,7 @@
 #pragma once
 
 #include "draw/scroller.h"
+#include "ui/marked_cover.h"
 #include "ui/page.h"
 
 namespace segno {
@@ -28,6 +29,7 @@ public:
         float number, length;           // widths of their columns
         float played = 1;               // how strong the songs before the playing one are
         float cover = 36;               // of a single song
+        bool cover_plays = false;       // by a click: in rows outside of the queue and of Now Playing's list (design guide §4)
     };
     struct actions {
         std::function<void(const song_line&)> play;
@@ -56,11 +58,13 @@ public:
     std::optional<rect> playing_place() const;
 
     void draw(painter& p, const paints& c) override;
-    void hover(std::optional<point> at) override { m_pointed = at ? find(*at) : -1; }
+    float step(passed t) override { return m_hover.step(t); }
+    void hover(std::optional<point> at) override { m_hover.hover(at ? target_at(*at) : cover_hover::target{}); }
+    hint tip() const override;
     bool press(point at, mouse_press c) override;
     void drag(point at) override { m_drag.drag(at, m_tools); }
     void release(point at) override;
-    void cancel() override { m_select_later = -1, m_drag.over(); }
+    void cancel() override { m_select_later = -1, m_play_pressed = {}, m_drag.over(); }
     menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_lines.empty() ? 0 : 1; }
     rect focus_place() const override { return place_of(m_chosen < 0 ? 0 : static_cast<size_t>(m_chosen)); }
@@ -74,6 +78,9 @@ private:
     float height_of(const song_line& l) const;
     rect place_of(size_t line) const;
     int find(point at) const;
+    marked_cover cover_at(size_t line) const;
+    rect cover_place(size_t line) const;
+    cover_hover::target target_at(point at) const;
     void choose(int from, int by, bool range); // the next that can be chosen
     std::pair<size_t, size_t> songs_of(size_t line) const; // the lines from and to: more than one for a heading
     void select(size_t line, bool more, bool range);
@@ -90,7 +97,9 @@ private:
     std::vector<float> m_tops; // of each line, from the top; one more for the end
     std::optional<size_t> m_now;
     wchar_t m_sign = 0;
-    int m_pointed = -1, m_chosen = -1;
+    int m_chosen = -1;
+    cover_hover m_hover;
+    cover_hover::target m_play_pressed; // the cover that a press began on, when a click there plays
     std::vector<bool> m_selected; // of each line; only songs are
     size_t m_from = 0;            // where a range with Shift begins
     std::optional<song_line> m_clicked; // a double click has to be on one song, not on what has come into its place

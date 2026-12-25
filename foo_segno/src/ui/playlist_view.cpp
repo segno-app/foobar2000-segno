@@ -4,7 +4,6 @@
 #include "ui/facts.h"
 #include "ui/menus.h"
 #include "ui/playing.h"
-#include "ui/tiles.h"
 
 #include <cmath>
 #include <set>
@@ -18,7 +17,7 @@ playlist_view::playlist_view(const page_tools& t, playlist known)
       m_starts(t, {.play = [this] { play_or_go_on(m_tools.segno, m_playlist); }, .shuffle = [this] { shuffle(m_tools.segno, service::playlist_id{m_playlist.id}, m_playlist.song_count); },
           .ways = [this](const rect& r) { m_tools.show_menu(playlist_ways(m_tools, m_playlist), below(r)); },
           .more = [this](const rect& r) { m_tools.show_menu(playlist_menu(m_tools, m_playlist), below(r)); }}),
-      m_list(t, {.row = queue_single, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 0, .length = 44, .cover = result_song_cover},
+      m_list(t, {.row = queue_single, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 0, .length = 44, .cover = result_song_cover, .cover_plays = true},
           {.play = [this](const song_line& l) { m_tools.segno.play(service::playlist_id{m_playlist.id}, l.index); }, .menu_of = [this](size_t line) { return menu_of(line); },
               .drag_of = [this](size_t line) { return dragged_songs(m_list.songs_from(m_songs, line)); }}),
       m_trouble(t, [this] { load(); }) {
@@ -116,8 +115,7 @@ void playlist_view::lay() {
 
 void playlist_view::draw_words(painter& p, const paints& c) {
     const rect& picture = m_cover_place.area();
-    if (m_playlist.cover.id.empty() && m_playlist.mosaic.size() >= 4) draw_mosaic(p, c, picture, m_tools.covers, m_playlist.mosaic);
-    else m_cover.draw(p, c, picture, m_tools.covers, m_playlist.cover);
+    m_cover.draw(p, c, picture, m_tools.covers, face_of(m_playlist));
     float y = picture.bottom + details_gap;
     for (const auto& words : m_comment) p.text(type::body, words, {picture.left, y, picture.right, y + comment_line}, c.ink_secondary), y += comment_line;
     p.text(type::minor, L"Playlist", {m_title.left, m_title.top - page_caption_line, m_title.right, m_title.top}, c.ink_secondary);

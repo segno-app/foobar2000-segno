@@ -4,7 +4,6 @@
 #include "ui/facts.h"
 #include "ui/playing.h"
 #include "ui/result_tiles.h"
-#include "ui/tiles.h"
 
 #include <algorithm>
 #include <utility>
@@ -14,11 +13,13 @@ namespace segno {
 using namespace measure;
 
 void song_list::show(std::vector<song_line> lines) {
+    if (lines != m_lines) m_play_pressed = {}; // another song can have come into its place
     keep_selection(lines);
     m_lines = std::move(lines);
     m_tops.assign(1, 0.f);
     for (const auto& l : m_lines) m_tops.push_back(m_tops.back() + height_of(l));
-    m_pointed = m_select_later = -1;
+    if (m_hover.pointed().index >= static_cast<int>(m_lines.size())) m_hover.hover({});
+    m_select_later = -1;
 }
 
 // Nothing tells two entries with the same song apart: the nearest one is meant. When there are fewer of them than before, it can be the
@@ -83,6 +84,29 @@ int song_list::find(point at) const {
     const auto i = after - m_tops.begin() - 1;
     if (i < 0 || i >= static_cast<ptrdiff_t>(m_lines.size()) || m_lines[static_cast<size_t>(i)].of == song_line::kind::disc) return -1;
     return inside(place_of(static_cast<size_t>(i)), at) ? static_cast<int>(i) : -1;
+}
+
+marked_cover song_list::cover_at(size_t i) const {
+    return {.face = {m_lines[i].cover}, .now = is_now(m_lines[i]), .plays = m_look.cover_plays && m_lines[i].of == song_line::kind::single};
+}
+
+rect song_list::cover_place(size_t i) const {
+    const rect r = place_of(i);
+    const float side = m_lines[i].of == song_line::kind::album ? queue_cover : m_look.cover;
+    return at(r.left + plate_out, centre(r).y - side / 2, side, side);
+}
+
+cover_hover::target song_list::target_at(point at) const {
+    const int line = find(at);
+    if (line < 0) return {};
+    const auto i = static_cast<size_t>(line);
+    return m_hover.find(m_tools.segno.live(), cover_at(i), line, cover_place(i), at);
+}
+
+hint song_list::tip() const {
+    if (m_hover.pointed().index < 0) return {};
+    const auto i = static_cast<size_t>(m_hover.pointed().index);
+    return m_hover.tip(m_tools.segno.live(), cover_at(i), cover_place(i));
 }
 
 // ---- What is selected -------------------------------------------------------------------------------------------------
@@ -155,7 +179,16 @@ std::optional<song_list::gap> song_list::gap_at(float y) const {
 // ---- Mouse and keyboard -----------------------------------------------------------------------------------------------
 
 bool song_list::press(point at, mouse_press c) {
-    const int line = find(at);
+    const cover_hover::target target = target_at(at);
+    m_play_pressed = {};
+    if (!m_hover.press(target, c.twice)) return true;
+    if (target.on_play) { // it does not select; the song can be dragged from there too
+        m_clicked.reset();
+        m_play_pressed = target;
+        m_drag.press(at, m_do.drag_of ? std::optional(m_do.drag_of(static_cast<size_t>(target.index))) : std::nullopt);
+        return true;
+    }
+    const int line = target.index;
     const auto before = std::exchange(m_clicked, std::nullopt);
     m_chosen = line;
     m_select_later = -1;
@@ -176,8 +209,13 @@ bool song_list::press(point at, mouse_press c) {
     return true;
 }
 
-void song_list::release(point) {
+void song_list::release(point at) {
     m_drag.over();
+    if (const auto down = std::exchange(m_play_pressed, {}); down.on_play) {
+        if (target_at(at) != down) return;
+        const song_line& of = m_lines[static_cast<size_t>(down.index)];
+        return is_now(of) ? go_on(m_tools.segno) : m_do.play(of);
+    }
     if (const int line = std::exchange(m_select_later, -1); line >= 0) select(static_cast<size_t>(line), false, false);
 }
 
@@ -252,8 +290,8 @@ void song_list::draw_line(painter& p, const paints& c, size_t i) const {
     const song_line& l = m_lines[i];
     const rect r = place_of(i);
     if (l.of != song_line::kind::disc && is_selected(i)) p.box(r, corner, c.plate_on);
-    else if (l.best) draw_best(p, c, r, m_pointed == static_cast<int>(i));
-    else if (m_pointed == static_cast<int>(i)) p.box(r, corner, c.row);
+    else if (l.best) draw_best(p, c, r, m_hover.pointed().index == static_cast<int>(i));
+    else if (m_hover.pointed().index == static_cast<int>(i)) p.box(r, corner, c.row);
     if (m_chosen == static_cast<int>(i) && (m_keys || !is_selected(i)) && stop() == 0) p.edge(r, corner, focus_line, c.ink);
 
     const painter::moved strength(p, m_now && l.index < *m_now ? m_look.played : 1, 0, 0);
@@ -262,24 +300,20 @@ void song_list::draw_line(painter& p, const paints& c, size_t i) const {
     const bool now = is_now(l);
     const colour& ink = l.missing ? c.ink_off : now ? c.accent_text : c.ink;
     if (l.of == song_line::kind::song) {
-        if (now) p.icon(m_sign, {in.left + row_sign / 2, centre(in).y}, row_sign, c.accent_text);
+        if (now) p.icon(m_sign, {in.left + row_sign / 2, centre(in).y}, row_sign, playing_ink(m_tools.segno.live(), c));
         else p.text(m_look.fine, l.number, {in.left, in.top, in.left + m_look.number, in.bottom}, c.ink_faint);
         p.text(now ? m_look.title_now : m_look.title, l.title, {in.left + m_look.number, in.top, in.right - m_look.length, in.bottom}, ink);
         p.text(m_look.fine, l.length, {in.right - m_look.length, in.top, in.right, in.bottom}, c.ink_faint, side::right);
         return;
     }
     const bool album = l.of == song_line::kind::album;
-    const float side = album ? queue_cover : m_look.cover, middle = centre(in).y;
-    draw_picture(p, c, at(in.left, middle - side / 2, side, side), m_tools.covers, l.cover);
-    float left = in.left + side + queue_cover_gap;
+    const auto& live_now = m_tools.segno.live();
+    const float middle = centre(in).y;
+    m_hover.draw(p, c, cover_place(i), m_tools.covers, live_now, cover_at(i), static_cast<int>(i));
+    const float words = cover_place(i).right + queue_cover_gap;
     const float end = in.right - (l.best ? return_sign + result_side : 0);
     const float right = album ? in.right : end - m_look.length;
-    const float words = left;
-    if (now) {
-        p.icon(m_sign, {left + row_sign / 2, middle - 9}, row_sign, c.accent_text);
-        left += row_sign + 6;
-    }
-    p.text(album ? type::strong : type::body, l.title, {left, middle - 18, right, middle + 1}, ink);
+    draw_name(p, c, live_now, album ? type::strong : type::body, l.title, {words, middle - 18, right, middle + 1}, now, ink);
     p.text(type::minor, l.line, {words, middle + 1, right, middle + 17}, c.ink_secondary);
     if (!album) p.text(m_look.fine, l.length, {right, in.top, end, in.bottom}, c.ink_faint, side::right);
 }

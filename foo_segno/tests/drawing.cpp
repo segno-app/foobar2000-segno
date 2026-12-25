@@ -21,7 +21,7 @@ TEST(cover_shape, "Design guide §4: a cover has round corners by its size, and 
     sheet s(220, 220);
     p.use(s.dc.Get());
     const auto bits = grey_cover(p);
-    s.draw([&] { draw_cover(p, page_paints(standard_album), {10, 10, 210, 210}, bits.Get(), true); });
+    s.draw([&] { draw_cover(p, page_paints(standard_album), {10, 10, 210, 210}, bits.Get(), false); });
     CHECK(s.red(10, 10) == 0 && s.red(209, 209) == 0); // outside the corner
     CHECK(s.red(100, 100) == 0x80);
     CHECK(s.red(100, 10) > 0x85 && s.red(100, 12) == 0x80); // the edge is one pixel
@@ -31,7 +31,7 @@ TEST(cover_missing, "Design guide §4: a missing cover is a quiet tile with a si
     painter p;
     sheet s(100, 100);
     p.use(s.dc.Get());
-    s.draw([&] { draw_cover(p, page_paints(standard_album), {0, 0, 100, 100}, nullptr, true); });
+    s.draw([&] { draw_cover(p, page_paints(standard_album), {0, 0, 100, 100}, nullptr, false); });
     const int tile = s.red(15, 50);
     int signs = 0;
     for (int y = 30; y < 70; ++y)

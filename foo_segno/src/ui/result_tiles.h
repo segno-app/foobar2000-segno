@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/marked_cover.h"
 #include "ui/page.h"
 
 #include <string>
@@ -15,26 +16,28 @@ class result_tiles : public part {
 public:
     struct result {
         std::string id;
-        cover_id picture;
+        marked_cover cover;
         std::wstring name, line;
     };
     struct actions {
-        std::function<void(size_t)> open;
+        std::function<void(size_t)> open, play; // play: a click on the cover of an album (design guide §4)
         std::function<menu(size_t)> menu_of; // FB-UI-05
         std::function<dragged(size_t)> drag_of;
     };
-    result_tiles(const page_tools& t, bool round, actions a) : m_tools(t), m_round(round), m_do(std::move(a)) {}
+    result_tiles(const page_tools& t, std::wstring name, actions a) : m_tools(t), m_name(std::move(name)), m_do(std::move(a)) {}
 
     void show(std::vector<result> all, bool best); // best: Enter opens the first one, which has a box
     static size_t columns(float width);
     float lay(float left, float top, float width); // gives its height
 
     void draw(painter& p, const paints& c) override;
-    void hover(std::optional<point> at) override { m_pointed = at ? find(*at) : -1; }
+    float step(passed t) override { return m_hover.step(t); }
+    void hover(std::optional<point> at) override { m_hover.hover(at ? find(*at) : cover_hover::target{}); }
+    hint tip() const override;
     bool press(point at, mouse_press) override;
     void drag(point at) override { m_drag.drag(at, m_tools); }
     void release(point at) override;
-    void cancel() override { m_pressed = -1, m_drag.over(); }
+    void cancel() override { m_pressed = {}, m_drag.over(); }
     menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_all.empty() ? 0 : 1; }
     rect focus_place() const override { return place_of(m_chosen); }
@@ -45,15 +48,17 @@ public:
 
 private:
     rect place_of(size_t index) const;
-    int find(point at) const;
+    rect cover_place(size_t index) const;
+    cover_hover::target find(point at) const;
 
     const page_tools& m_tools;
-    const bool m_round; // artists
+    const std::wstring m_name; // of all of them, for a screen reader
     const actions m_do;
     std::vector<result> m_all;
     size_t m_columns = 1, m_chosen = 0;
     float m_wide = 0; // of one
-    int m_pointed = -1, m_pressed = -1;
+    cover_hover m_hover;
+    cover_hover::target m_pressed;
     bool m_best = false;
     drag_start m_drag;
 };

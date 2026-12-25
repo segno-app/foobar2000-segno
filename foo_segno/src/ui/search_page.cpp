@@ -40,11 +40,11 @@ void add_new(std::vector<T>& all, std::vector<T> next) {
 search_page::search_page(const page_tools& t, std::wstring words)
     : m_tools(t), m_words(std::move(words)), m_tabs(t.paint, {std::begin(kinds), std::end(kinds)}, [this](int tab) { choose(tab); }),
       m_headings{kind_heading{*this, 1}, kind_heading{*this, 2}, kind_heading{*this, 3}},
-      m_artists(t, true, {.open = [this](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, m_found.artists[i].id, m_found.artists[i].name)); },
+      m_artists(t, kinds[1], {.open = [this](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, m_found.artists[i].id, m_found.artists[i].name)); },
                              .menu_of = [this](size_t i) { return artist_menu(m_tools, m_found.artists[i]); }, .drag_of = [this](size_t i) { return dragged_artist(m_found.artists[i]); }}),
-      m_albums(t, false, {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_found.albums[i])); },
+      m_albums(t, kinds[2], {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_found.albums[i])); }, .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_found.albums[i]); },
                              .menu_of = [this](size_t i) { return album_menu(m_tools, m_found.albums[i]); }, .drag_of = [this](size_t i) { return dragged_album(m_found.albums[i]); }}),
-      m_songs(t, {.row = queue_single, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 0, .length = 44, .cover = result_song_cover},
+      m_songs(t, {.row = queue_single, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 0, .length = 44, .cover = result_song_cover, .cover_plays = true},
           {.play = [this](const song_line& l) { m_tools.segno.play(service::song_ids{{l.song_id}}); },
               .menu_of = [this](size_t line) {
                   return song_menu(m_tools, m_songs.songs_from(m_found.songs, line), [&s = m_tools.segno, id = m_songs.lines()[line].song_id] { s.play(service::song_ids{{id}}); }, true);
@@ -181,9 +181,9 @@ void search_page::show() {
     const ptrdiff_t tiles = tab ? every : static_cast<ptrdiff_t>(tile_rows * m_columns), songs = tab ? every : static_cast<ptrdiff_t>(first_songs);
     std::vector<result_tiles::result> artists, albums;
     if (tab < 2)
-        for (const artist& a : m_found.artists | std::views::take(tiles)) artists.push_back({a.id, a.cover, a.name, count_of(a.album_count, L"album")});
+        for (const artist& a : m_found.artists | std::views::take(tiles)) artists.push_back({a.id, cover_of(m_tools.segno.live(), a), a.name, count_of(a.album_count, L"album")});
     if (!tab || tab == 2)
-        for (const album& a : m_found.albums | std::views::take(tiles)) albums.push_back({a.id, a.cover, a.name, joined({a.artist_name, year_of(a) ? std::to_wstring(year_of(a)) : L""})});
+        for (const album& a : m_found.albums | std::views::take(tiles)) albums.push_back({a.id, cover_of(m_tools.segno.live(), a), a.name, joined({a.artist_name, year_of(a) ? std::to_wstring(year_of(a)) : L""})});
     std::vector<song_line> lines;
     std::optional<size_t> now;
     if (!tab || tab == 3)

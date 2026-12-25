@@ -3,7 +3,7 @@
 #include "ui/music_handle.h"
 #include "ui/song_list.h"
 #include "ui/start_buttons.h"
-#include "ui/steady_cover.h"
+#include "ui/cover_picture.h"
 #include "ui/trouble.h"
 
 namespace segno {
