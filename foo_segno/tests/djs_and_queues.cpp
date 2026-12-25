@@ -85,6 +85,7 @@ TEST(dj_skips, "REQ-QUE-07, design guide §11: while a DJ plays, Dislike and Ski
 
 TEST(queues_rows, "REQ-QUE-05, design guide §6: each queue says when it was played, the live one has the mark, and choosing it does nothing") {
     bench b;
+    b.segno.queues[0].played_at -= 30 * 60 * 1000; // when it began: it plays on
     const auto all = queues_of(b.f.tools(), [] {});
     CHECK(rows_of(all) == L"*The Long Red Hour, Night Swim | now, Sunday walk | 17 minutes ago, Terraces | 3 hours ago, Queue | 3 days ago, "
         || rows_of(all).find(L"Terraces | yesterday") != std::wstring::npos); // just after midnight
@@ -183,13 +184,15 @@ TEST(save_queue_empty, "REQ-QUE-05: without a name nothing is saved, and Esc end
 
 TEST(dialog_alone, "Design guide §7: while a question is open nothing behind it answers, neither to mouse nor to keys") {
     bench b;
+    b.f.open(section::albums);
+    b.settle();
     int done = 0;
     b.f.tools().ask({.title = L"Sure?", .lines = {L"Gone is gone."}, .button = L"Do it",
         .run = [&](std::wstring, service::life, told then) { ++done, then(outcome::done); }, .fault = [](outcome) { return L""; }});
     b.settle();
     b.click(queues), b.click({100, 200});
     b.f.command({'N', true, true}), b.f.go(-1);
-    CHECK(b.f.tab(true) && b.f.key({VK_RETURN}) && done == 0 && !b.f.key({VK_ESCAPE})); // Cancel is the last
+    CHECK(b.f.can_go(-1) && b.f.tab(true) && b.f.key({VK_RETURN}) && done == 0 && !b.f.key({VK_ESCAPE})); // Cancel is the last
     b.f.tools().ask({.title = L"Sure?", .button = L"Do it", .run = [&](std::wstring, service::life, told then) { ++done, then(outcome::done); }, .fault = [](outcome) { return L""; }});
     b.settle();
     CHECK(b.f.tab(false) && b.f.key({VK_RETURN}) && done == 1);
@@ -216,4 +219,22 @@ TEST(news_undo, "REQ-QUE-07: Undo stands for eight seconds, once, and is no Try 
     CHECK(n.key({VK_RETURN}) && b.segno.count("undo liked a-green") == 1 && b.segno.count("try again") == 1);
     n.step({0.1f});
     CHECK(n.seen() && n.key({VK_RETURN}) && b.segno.count("undo") == 1); // now it says that Segno does not answer
+}
+TEST(dialog_ends, "Design guide §7: a question is answered once, and then the keyboard is where it was before") {
+    bench b;
+    for (int i = 0; i < 9; ++i) b.f.tab(false); // Show Queue
+    int asked = 0;
+    told answer;
+    b.f.tools().ask({.title = L"Sure?", .button = L"Do it", .run = [&](std::wstring, service::life, told then) { ++asked, answer = then; }, .fault = [](outcome) { return L"No."; }});
+    b.settle();
+    b.f.tab(true);
+    b.f.key({VK_RETURN}), b.f.key({VK_RETURN});
+    CHECK(asked == 1);
+    answer(outcome::no_answer);
+    b.settle();
+    b.f.key({VK_RETURN});
+    CHECK(asked == 2);
+    answer(outcome::done);
+    b.settle();
+    CHECK(b.f.key({VK_SPACE}) && b.remembered.queue_open);
 }

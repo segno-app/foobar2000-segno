@@ -100,6 +100,7 @@ std::vector<song> playlist_songs() {
     std::vector<song> all;
     for (const auto& a : invented_albums())
         for (auto& s : invented_songs(a))
-            if (s.track == 2 && all.size() < 9) all.push_back(std::move(s));
+            if (s.track == 2 && all.size() < 8) all.push_back(std::move(s));
+    all.push_back(all.front()); // a playlist can have a song twice
     return all;
 }

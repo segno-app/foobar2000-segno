@@ -174,7 +174,8 @@ void search_page::show() {
     }
     m_columns = result_tiles::columns(width(area()) - 2 * margin);
     const auto kind = best();
-    const size_t tiles = tab ? SIZE_MAX : tile_rows * m_columns, songs = tab ? SIZE_MAX : first_songs;
+    constexpr ptrdiff_t every = PTRDIFF_MAX;
+    const ptrdiff_t tiles = tab ? every : static_cast<ptrdiff_t>(tile_rows * m_columns), songs = tab ? every : static_cast<ptrdiff_t>(first_songs);
     std::vector<result_tiles::result> artists, albums;
     if (tab < 2)
         for (const artist& a : m_found.artists | std::views::take(tiles)) artists.push_back({a.cover, a.name, count_of(a.album_count, L"album")});

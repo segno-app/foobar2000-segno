@@ -1,5 +1,6 @@
 #include "bench.h"
 #include "choose.h"
+#include "sheet.h"
 #include "ui/album_view.h"
 #include "ui/menus.h"
 #include "ui/playlist_view.h"
@@ -48,6 +49,29 @@ TEST(playlist_plays, "Design guide §8: Play on a playlist's page pauses what wa
     a.page->focus(4);
     a.page->key({VK_DOWN}), a.page->key({VK_RETURN});
     CHECK(a.b.segno.count("play p1") == 2 && a.b.segno.now.current == 1);
+}
+
+TEST(playlist_twice, "Design guide §5: of a song that is in the playlist twice only the one that plays has the colour") {
+    with_menus<playlist_view> a;
+    a.make(list_of(a.b, 0));
+    sheet s(1400, 800);
+    a.b.p.use(s.dc.Get());
+    a.page->focus(4);
+    const rect first = a.page->focus_place();
+    a.page->key({VK_END});
+    const rect last = a.page->focus_place();
+    const auto coloured = [&](const rect& row) { // beside the cover, in the title's line
+        int all = 0;
+        for (int y = static_cast<int>(row.top); y < static_cast<int>(centre(row).y); ++y)
+            for (int x = static_cast<int>(row.left) + 80; x < static_cast<int>(row.left) + 160; ++x) all += std::abs(s.red(x, y) - s.green(x, y));
+        return all > 500;
+    };
+    for (const size_t plays : {0, 8}) {
+        a.b.segno.play(service::playlist_id{"p1"}, plays, 0);
+        a.page->changed(change::live);
+        s.draw([&] { a.page->draw(a.b.p, page_paints(standard_album)); });
+        CHECK(coloured(first) == (plays == 0) && coloured(last) == (plays == 8));
+    }
 }
 
 TEST(playlist_menus, "Design guide §8, REQ-BRW-12: beside Play are the other ways to play, and Delete stands only in the menu of the user's own") {
