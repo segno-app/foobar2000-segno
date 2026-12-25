@@ -74,6 +74,27 @@ TEST(search_keeps_length, "Design guide §6: when the library changes a tab stay
     CHECK(s.b.segno.count("search e") == 1 && s.b.segno.count("more 2 20") == 1 && s.b.segno.count("more 2 120") == 1);
 }
 
+TEST(search_more_fails, "Design guide §6: after Segno gave no answer for more of a kind it is asked again when the user scrolls, chooses another kind, or it is back") {
+    bench b({}, true, 1400, 900, 100);
+    search_page page(b.f.tools(), L"e");
+    page.place({0, 48, 1400, 836});
+    const auto settle = [&] { for (int i = 0; i < 20; ++i) b.settle(), page.step(at_once); };
+    settle();
+    b.segno.library = stand_in::mood::fails;
+    page.focus(3), page.key({VK_RETURN}); // the Songs
+    settle();
+    CHECK(b.segno.count("more") == 1);
+    page.hover(point{700, 400}), page.wheel(-1);
+    settle();
+    CHECK(b.segno.count("more") == 2);
+    page.changed(change::connection);
+    settle();
+    CHECK(b.segno.count("more") == 3);
+    page.focus(2), page.key({VK_RETURN}); // the Albums
+    settle();
+    CHECK(b.segno.count("more 1 ") == 1);
+}
+
 TEST(search_nothing, "Design guide §8: a search without results says so and has no tabs; a kind without any keeps them") {
     page_alone none(L"xyzzy");
     CHECK(none.page.stops() == 0);

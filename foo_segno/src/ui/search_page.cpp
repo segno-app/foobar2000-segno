@@ -22,11 +22,6 @@ constexpr const wchar_t* show_all = L"Show all";
 constexpr size_t tile_rows = 2, first_songs = 20; // of each kind while all are shown
 constexpr int more = 100;
 
-std::wstring without_ends(const std::wstring& words) {
-    const auto from = words.find_first_not_of(L" \t"), to = words.find_last_not_of(L" \t");
-    return from == std::wstring::npos ? L"" : words.substr(from, to - from + 1);
-}
-
 // Equal matches come by their plays, so a play between two answers can bring one again.
 template <class T>
 void add_new(std::vector<T>& all, std::vector<T> next) {
@@ -67,7 +62,7 @@ void search_page::ask(std::wstring words) {
 
 void search_page::load() {
     ++m_turn;
-    m_reading = false;
+    m_reading = m_waits = false;
     m_tools.segno.search(without_ends(m_words), alive(), m_tools.answers<search_results>(alive(), [this, turn = m_turn, words = without_ends(m_words)](answer<search_results> a) {
         if (words != without_ends(m_words)) return;
         if (a.value) {
@@ -92,7 +87,8 @@ void search_page::lengthen(search_results r, int least) {
         m_tools.answers<search_results>(alive(), [this, r = std::move(r), least, have, tab, turn = m_turn](answer<search_results> a) mutable {
             if (turn != m_turn) return;
             m_reading = false;
-            if (!a.value) return; // it is asked again when the page is scrolled
+            m_waits = !a.value;
+            if (m_waits) return;
             add_new(r.artists, std::move(a.value->artists));
             add_new(r.albums, std::move(a.value->albums));
             add_new(r.songs, std::move(a.value->songs));
@@ -118,6 +114,7 @@ void search_page::shown() {
 
 void search_page::changed(change c) {
     if (c == change::library || (c == change::connection && m_failed)) load();
+    if (c == change::connection && m_tools.segno.connection() == connection::online) m_waits = false;
     if (c == change::live) show(); // which song plays
 }
 
@@ -125,7 +122,7 @@ void search_page::changed(change c) {
 float search_page::step(passed t) {
     const int tab = m_tabs.marked();
     if (m_opens && m_have && m_answered == without_ends(m_words)) m_tools.box->post(alive(), [this] { if (std::exchange(m_opens, false)) open_best(); });
-    if (m_have && tab && !m_reading && m_scroll.y() > m_scroll.most() - 2 * m_scroll.page() && count(m_found, tab) < total(m_found, tab)) {
+    if (m_have && tab && !m_reading && !m_waits && m_scroll.y() > m_scroll.most() - 2 * m_scroll.page() && count(m_found, tab) < total(m_found, tab)) {
         ++m_turn;
         lengthen(m_found, count(m_found, tab) + 1);
     }
@@ -153,7 +150,7 @@ void search_page::open_best() {
 void search_page::choose(int tab) {
     if (tab == m_tabs.marked()) return;
     ++m_turn;
-    m_reading = false;
+    m_reading = m_waits = false;
     m_tabs.mark(tab);
     show();
     m_scroll.jump(0);

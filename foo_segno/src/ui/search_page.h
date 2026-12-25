@@ -21,6 +21,9 @@ public:
     void shown() override;
     void changed(change c) override;
     void place(const rect& area) override;
+    void wheel(float notches) override { m_waits = false, page::wheel(notches); }
+    void drag(point at) override { m_waits = false, page::drag(at); }
+    bool key(const key_press& k) override { return m_waits = false, page::key(k); }
     float step(passed t) override;
     int first_stop() const override;
 
@@ -53,6 +56,7 @@ private:
     bool m_have = false, m_failed = false;
     bool m_opens = false;     // Enter was pressed before the answer came
     bool m_reading = false;   // more of one kind
+    bool m_waits = false;     // it did not come: asked again when the user scrolls, not by itself
     int m_turn = 0;           // what was asked before another question is of no use any more
     size_t m_columns = 0;
     tab_line m_tabs;
