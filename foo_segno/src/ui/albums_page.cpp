@@ -3,6 +3,7 @@
 #include "look/measures.h"
 #include "ui/album_view.h"
 #include "ui/facts.h"
+#include "ui/menus.h"
 #include "ui/playing.h"
 
 #include <cmath>
@@ -11,15 +12,17 @@ namespace segno {
 
 using namespace measure;
 
-constexpr const wchar_t* order_names[] = {L"Recently added", L"Recent releases", L"Best new", L"Recently played", L"Title"}; // as in album_order
-
 albums_page::albums_page(const page_tools& t)
-    : m_tools(t), m_tabs(*this),
+    : m_tools(t),
+      m_tabs(t.paint, {L"Recently added", L"Recent releases", L"Best new", L"Recently played", L"Title"}, // as in album_order
+          [this](int index) { choose(static_cast<album_order>(index)); }),
       m_covers(t, {.gap = new_gap, .most = new_most, .words = true},
           {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_list.albums[i])); },
-              .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_list.albums[i]); }}),
+              .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_list.albums[i]); },
+              .menu_of = [this](size_t i) { return album_menu(m_tools, m_list.albums[i]); }, .drag_of = [this](size_t i) { return dragged_album(m_list.albums[i]); }}),
       m_trouble(t, [this] { load(); }) {
     consist_of({&m_tabs});
+    m_tabs.mark(static_cast<int>(t.memory.order));
     load();
 }
 
@@ -66,7 +69,7 @@ void albums_page::lay() {
     const rect& r = area();
     if (width(r) <= 0) return;
     const float left = r.left + margin, right = r.right - margin;
-    m_tabs.lay(left - section_side, r.top + tabs_top);
+    m_tabs.lay(left, r.top + tabs_top);
     m_count = {m_tabs.area().right + page_top, m_tabs.area().top, right, m_tabs.area().bottom};
     const float y = m_tabs.area().bottom + page_top;
     m_trouble.lay(left, y, right - left);
@@ -79,31 +82,15 @@ void albums_page::draw_words(painter& p, const paints& c) {
     if (p.text_width(type::body, words) <= width(m_count)) p.text(type::body, words, m_count, c.ink_secondary, side::right);
 }
 
-albums_page::tabs::tabs(albums_page& a) : buttons(std::size(order_names)), of(a) {
-    for (const auto* name : order_names) words.push_back(std::ceil(a.m_tools.paint.text_width(type::strong, name)));
-}
-
-void albums_page::tabs::lay(float left, float top) {
-    float x = left;
-    for (size_t i = 0; i < words.size(); ++i) {
-        m_buttons[i].at = at(x, top, words[i] + 2 * section_side, button);
-        x += width(m_buttons[i].at);
-    }
-    place({left, top, x, top + button});
-}
-
-void albums_page::tabs::draw(painter& p, const paints& c) {
-    for (int i = 0; i < stops(); ++i) draw_tab(p, c, i, order_names[i], i == static_cast<int>(of.m_tools.memory.order));
-}
-
-void albums_page::tabs::pressed(int index) {
-    auto memory = of.m_tools.memory;
-    if (memory.order == static_cast<album_order>(index)) return;
-    memory.order = static_cast<album_order>(index);
-    of.m_tools.remember(memory);
-    of.m_loaded = false; // the old list stays until there is an answer
-    of.m_scroll.go(0);
-    of.load();
+void albums_page::choose(album_order order) {
+    auto memory = m_tools.memory;
+    if (memory.order == order) return;
+    memory.order = order;
+    m_tools.remember(memory);
+    m_tabs.mark(static_cast<int>(order));
+    m_loaded = false; // the old list stays until there is an answer
+    m_scroll.go(0);
+    load();
 }
 
 } // namespace segno

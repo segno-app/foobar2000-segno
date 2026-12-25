@@ -16,7 +16,8 @@ void transport::lay(const rect& area, float play_x, float inner, float outer) {
 
 void transport::follow() {
     const auto& l = m_tools.segno.live();
-    m_buttons[shuffle].on = m_buttons[repeat].on = !l.entries.empty();
+    m_buttons[shuffle].on = l.dj ? !m_waits && l.now && !l.now->album_id.empty() : !l.entries.empty();
+    m_buttons[repeat].on = l.dj ? !m_waits && l.now.has_value() : !l.entries.empty();
     m_buttons[previous].on = l.can_go_back;
     m_buttons[next].on = l.can_go_next;
     m_buttons[play].on = l.now.has_value() || !l.entries.empty();
@@ -25,7 +26,7 @@ void transport::follow() {
 void transport::draw(painter& p, const paints& c) {
     const auto& l = m_tools.segno.live();
     constexpr wchar_t sign_shuffle = 0xE8B1, sign_previous = 0xE892, sign_next = 0xE893, sign_repeat = 0xE8EE, sign_repeat_one = 0xE8ED;
-    constexpr wchar_t sign_play = 0xF5B0, sign_pause = 0xF8AE;
+    constexpr wchar_t sign_play = 0xF5B0, sign_pause = 0xF8AE, sign_dislike = 0xE8E0, sign_skip = 0xEB9D;
     const bool plays = l.state == live::state::playing;
     const auto draw_one = [&](int i, wchar_t sign, float size, bool quiet, bool on) {
         const auto& b = m_buttons[i];
@@ -33,10 +34,12 @@ void transport::draw(painter& p, const paints& c) {
         p.icon(sign, centre(b.at), size, !b.on ? c.ink_off : quiet && !on && b.hover.to < 1 ? c.ink_quiet : on ? c.chosen : c.ink_sign);
         if (on && m_look.own_look) p.disc({centre(b.at).x, centre(b.at).y + 16}, 2, c.chosen);
     };
-    draw_one(shuffle, sign_shuffle, m_look.sign_quiet, true, l.shuffle);
+    if (l.dj) draw_one(shuffle, sign_dislike, m_look.sign_quiet, true, false);
+    else draw_one(shuffle, sign_shuffle, m_look.sign_quiet, true, l.shuffle);
     draw_one(previous, sign_previous, m_look.sign, false, false);
     draw_one(next, sign_next, m_look.sign, false, false);
-    draw_one(repeat, l.repeat == live::repeat::one ? sign_repeat_one : sign_repeat, m_look.sign_quiet, true, l.repeat != live::repeat::off);
+    if (l.dj) draw_one(repeat, sign_skip, m_look.sign_quiet, true, false);
+    else draw_one(repeat, l.repeat == live::repeat::one ? sign_repeat_one : sign_repeat, m_look.sign_quiet, true, l.repeat != live::repeat::off);
 
     const auto& b = m_buttons[play];
     const painter::moved faint(p, b.on ? 1 : 0.4f, 0, 0);
@@ -52,17 +55,36 @@ void transport::draw(painter& p, const paints& c) {
 std::wstring transport::words_of(int index) const {
     const auto& l = m_tools.segno.live();
     switch (index) {
-    case shuffle: return L"Shuffle";
+    case shuffle: return !l.dj ? L"Shuffle" : l.dj->name.empty() ? L"Dislike" : L"Dislike: skip this album and never play it on " + l.dj->name;
     case previous: return L"Previous";
     case next: return L"Next";
-    case repeat: return l.repeat == live::repeat::off ? L"Repeat" : l.repeat == live::repeat::all ? L"Repeat the queue" : L"Repeat this song";
+    case repeat:
+        if (l.dj) return L"Skip album (Ctrl+Alt+Right)";
+        return l.repeat == live::repeat::off ? L"Repeat" : l.repeat == live::repeat::all ? L"Repeat the queue" : L"Repeat this song";
     default: return l.state == live::state::playing ? L"Pause" : L"Play";
     }
+}
+
+told transport::went_on() {
+    m_waits = true;
+    follow();
+    return m_tools.arrives<outcome>(alive(), [this](outcome) { m_waits = false, follow(); });
+}
+
+void transport::skip_album() {
+    follow();
+    if (m_tools.segno.live().dj && m_buttons[repeat].on) m_tools.segno.skip_album(alive(), went_on());
+}
+
+void transport::dislike() {
+    if (const auto& now = m_tools.segno.live().now) m_tools.segno.dislike_album(now->album_id, alive(), went_on());
 }
 
 void transport::pressed(int index) {
     auto& s = m_tools.segno;
     const auto& l = s.live();
+    if (l.dj && index == shuffle) return dislike();
+    if (l.dj && index == repeat) return skip_album();
     switch (index) {
     case shuffle: s.shuffle(!l.shuffle); break;
     case previous: s.press(service::button::previous); break;

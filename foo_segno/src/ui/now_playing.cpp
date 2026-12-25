@@ -3,8 +3,10 @@
 #include "look/measures.h"
 #include "ui/album_view.h"
 #include "ui/artist_view.h"
+#include "ui/djs.h"
 #include "ui/facts.h"
 #include "ui/frame_layout.h"
+#include "ui/menus.h"
 #include "ui/player_bar.h"
 #include "ui/playing.h"
 #include "ui/queue_lines.h"
@@ -22,7 +24,7 @@ now_playing::now_playing(const page_tools& t, std::function<void()> close)
           if (const auto& now = t.segno.live().now)
               t.open(std::make_unique<album_view>(t, album{.id = now->album_id, .name = now->album, .artist_name = now->artist, .year = now->year, .cover = now->cover}));
       }),
-      m_stars(t), m_list(t, {song_row, type::row, type::row_strong, type::facts, 32, 56, 0.5f}, [&t](size_t index) { t.segno.jump(index); }),
+      m_stars(t), m_list(t, {song_row, type::row, type::row_strong, type::facts, 32, 56, 0.5f}),
       m_transport(t, {.play = playing_play, .play_sign = 24, .sign = 22, .sign_quiet = 18, .button = playing_button, .own_look = true}),
       m_wave(t, waveform::look::on_the_floor) {
     m_album.colour(links::ink::secondary);
@@ -89,6 +91,12 @@ void now_playing::lay() {
     m_scroll.place(r, height(r));
 }
 
+menu now_playing::menu_at(std::optional<point> at) {
+    if (menu made = page::menu_at(at); !made.empty()) return made;
+    const bool on_words = at && inside({m_title.left, m_title.top, m_title.right, m_album.area().bottom}, *at);
+    return !at || inside(m_cover.area(), *at) || on_words ? playing_menu(m_tools) : menu{};
+}
+
 light_place now_playing::light() const { return {.shaded = m_cover.area()}; }
 
 float now_playing::step(passed t) { return std::min(composite::step(t), until_next_second(m_tools.segno.live(), m_tools.segno.place())); }
@@ -109,40 +117,22 @@ void now_playing::large_cover::draw(painter& p, const paints& c) {
 
 // ---- The bar over it --------------------------------------------------------------------------------------------------
 
-now_playing_bar::now_playing_bar(const page_tools& t, actions a) : m_tools(t), m_signs(std::move(a)), m_volume(t) { changed(change::live); }
-
-void now_playing_bar::changed(change c) {
-    if (c != change::live) return;
-    if (m_tools.segno.live().elsewhere.empty()) consist_of({&m_signs, &m_volume}); // the volume is this computer's
-    else consist_of({&m_signs});
+now_playing_bar::now_playing_bar(const page_tools& t, std::function<void()> close, std::function<void(const rect&)> open_play_on)
+    : m_tools(t), m_close(std::move(close)), m_output(t, false, std::move(open_play_on)) {
+    consist_of({&m_close, &m_output});
 }
 
 void now_playing_bar::place(const rect& r) {
     part::place(r);
-    m_signs.place(r);
-    const auto l = lay_out_bar(r, {});
-    m_volume.place(at(l.tools[static_cast<size_t>(tool::menu)].left - playing_volume_gap - player_volume, centre(r).y - 12, player_volume, 24));
+    const auto l = lay_out_bar(r, {}, dj_words(m_tools));
+    m_close.lay(l.lead);
+    m_output.lay(l.tools[static_cast<size_t>(tool::menu)].left - playing_volume_gap, centre(r).y, width(r) < playing_narrow);
 }
 
-void now_playing_bar::draw_words(painter& p, const paints& c) { draw_where_it_plays(p, c, m_tools.segno.live(), m_volume.area()); }
-
-void now_playing_bar::signs::place(const rect& r) {
-    part::place(r);
-    const auto l = lay_out_bar(r, {});
-    m_buttons[0].at = l.lead;
-    m_buttons[1].at = l.tools[static_cast<size_t>(tool::menu)];
-    m_buttons[2].at = l.tools[static_cast<size_t>(tool::show_queue)];
+void now_playing_bar::close_button::draw(painter& p, const paints& c) {
+    constexpr wchar_t sign_down = 0xE70D;
+    draw_plate(p, c, 0, false);
+    p.icon(sign_down, centre(area()), sign_back, c.ink_button);
 }
-
-void now_playing_bar::signs::draw(painter& p, const paints& c) {
-    constexpr wchar_t sign_down = 0xE70D, sign_menu = 0xE700, sign_queue = 0xE90D;
-    const std::pair<wchar_t, float> all[] = {{sign_down, sign_back}, {sign_menu, sign}, {sign_queue, sign}};
-    for (int i = 0; i < stops(); ++i) {
-        draw_plate(p, c, i, false);
-        p.icon(all[i].first, centre(m_buttons[i].at), all[i].second, i == 2 ? c.ink_quiet : c.ink_button);
-    }
-}
-
-void now_playing_bar::signs::pressed(int index) { index == 0 ? what.close() : index == 1 ? what.menu() : what.show_queue(); }
 
 } // namespace segno

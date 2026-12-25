@@ -18,23 +18,42 @@ void root::take_up(part& front) {
     if (const auto now = parts(); std::ranges::find(now, m_focused) == now.end()) {
         const bool had = has_keyboard() || m_waits;
         set_focus(nullptr, -1);
-        if (had) {
-            set_focus(&front, -1);
-            m_waits = true;
-            go_to_first();
-        }
+        if (had) go_into(front);
     }
     pointer(m_pointer);
+}
+
+void root::go_into(part& to) {
+    set_focus(&to, -1);
+    m_waits = true;
+    go_to_first();
 }
 
 void root::go_to_first() {
     if (m_waits && m_focused->stops() > 0) set_focus(m_focused, m_focused->first_stop());
 }
 
+void root::go_over(part& over, bool with_keyboard) {
+    let_go();
+    with_keyboard |= has_keyboard();
+    m_under = m_focused;
+    m_under_stop = m_focused ? m_focused->focused() : -1;
+    set_focus(&over, -1);
+    if (with_keyboard) go_into(over);
+}
+
+void root::come_back() {
+    let_go();
+    const auto now = parts();
+    set_focus(std::ranges::find(now, m_under) == now.end() ? nullptr : m_under, m_under_stop);
+    m_under = nullptr;
+    pointer(m_pointer);
+}
+
 float root::step_parts(passed t, std::span<part* const> all) {
     for (part* p : all) p->step(t);
     go_to_first();
-    if (!m_pressed) pointer(m_pointer);
+    if (!m_pressed || m_carries) pointer(m_pointer);
     float next = never;
     for (part* p : all) next = std::min(next, p->step({0, t.at_once})); // no time, only the answer
     return next;
@@ -52,8 +71,13 @@ part* root::find(point at) {
 void root::pointer(std::optional<point> at) {
     m_pointer = at;
     m_painter.look_at(at);
+    if (m_carries) {
+        if (at) carried(*at);
+        return;
+    }
     if (m_pressed) {
         if (at) m_pressed->drag(*at);
+        if (at && m_carries) carried(*at);
         return;
     }
     part* const over = at ? find(*at) : nullptr;
@@ -62,28 +86,52 @@ void root::pointer(std::optional<point> at) {
     if (over) over->hover(at);
 }
 
-void root::press(point at, bool twice) {
+void root::press(point at, mouse_press c) {
     cancel_press();
     pointer(at);
     part* const over = m_hovered;
     set_focus(over, -1);
-    if (!over || !over->press(at, twice)) return;
+    if (!over || !over->press(at, c)) return;
     // The press may have opened another page over this one. Then the drag and the release are not for the old one.
     if (const auto now = parts(); std::ranges::find(now, over) != now.end()) m_pressed = over;
 }
 
 void root::release(point at) {
     m_pointer = at;
+    if (std::exchange(m_carries, false)) put_down(at);
     if (part* const p = std::exchange(m_pressed, nullptr)) p->release(at);
     pointer(m_pointer);
 }
 
+void root::carry() {
+    let_go();
+    m_carries = true;
+}
+
 void root::cancel_press() {
+    if (std::exchange(m_carries, false)) put_down({});
     if (part* const p = std::exchange(m_pressed, nullptr)) p->cancel();
 }
 
 void root::wheel(float notches) {
     if (m_hovered) m_hovered->wheel(notches);
+}
+
+menu root::menu_at(std::optional<point>& at) {
+    cancel_press();
+    if (at) pointer(at);
+    part* const of = at ? m_hovered : has_keyboard() ? m_focused : nullptr;
+    if (!of) return {};
+    menu made = of->menu_at(at);
+    if (!at) {
+        const rect r = of->focus_place(), all = of->area();
+        at = point{std::clamp(r.left, all.left, all.right), std::clamp(r.bottom, all.top, all.bottom)};
+    } else if (of->focused() >= 0 && of != m_focused) { // the row under the mouse has it now
+        if (m_focused) m_focused->focus(-1);
+        m_focused = of;
+        of->show_ring(m_keyboard);
+    }
+    return made;
 }
 
 bool root::resizing() const {
@@ -92,7 +140,7 @@ bool root::resizing() const {
 }
 
 hint root::tip() const {
-    if (m_pressed || !m_pointer) return {};
+    if (m_pressed || m_carries || !m_pointer) return {};
     if (hint now = m_hovered ? m_hovered->tip() : hint{}; !now.words.empty()) return now;
     return {m_painter.cut_text(), m_painter.cut_place()};
 }
@@ -124,7 +172,8 @@ bool root::tab(bool back) {
     for (const part* p : all) stops.push_back(p->stops());
     std::optional<focus_place> from;
     if (const auto at = std::ranges::find(all, m_focused); at != all.end()) from = focus_place{static_cast<int>(at - all.begin()), m_focused->focused()};
-    const auto next = next_focus(stops, from, back);
+    auto next = next_focus(stops, from, back);
+    if (!next && keeps_keyboard()) next = next_focus(stops, {}, back);
     set_focus(next ? all[next->part] : nullptr, next ? next->stop : -1);
     return next.has_value();
 }

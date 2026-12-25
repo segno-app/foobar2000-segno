@@ -69,8 +69,8 @@ rect scroller::bar() const {
 void scroller::end(painter& p, const paints& c) const {
     const float deep = std::min(scroll_strip, height(m_area) * 0.4f), right = m_area.right + scroll_bar_reach;
     const float left = m_area.left - scroll_bar_reach;
-    if (const float above = std::min(1.f, m_y.x / scroll_strip_grows); above > 0) p.ground_strip(left, right, m_area.top, m_area.top + deep, above);
-    if (const float below = std::min(1.f, (most() - m_y.x) / scroll_strip_grows); below > 0)
+    if (const float above = std::min(1.f, m_y.x / scroll_strip_grows); fades && above > 0) p.ground_strip(left, right, m_area.top, m_area.top + deep, above);
+    if (const float below = std::min(1.f, (most() - m_y.x) / scroll_strip_grows); fades && below > 0)
         p.ground_strip(left, right, m_area.bottom, m_area.bottom - deep, below);
     if (m_bar.x > 0 && most() > 0) {
         const painter::moved faint(p, m_bar.x, 0, 0);

@@ -115,6 +115,19 @@ void painter::ring(point middle, float radius, float thick, float part, const co
     m_dc->DrawGeometry(path.Get(), ink(c), thick);
 }
 
+void painter::sign(std::span<const point> curve, point to, float thick, const colour& c) {
+    ComPtr<ID2D1PathGeometry> path;
+    ComPtr<ID2D1GeometrySink> sink;
+    if (FAILED(m_factory->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return;
+    const auto there = [&](size_t i) { return point{curve[i].x + to.x, curve[i].y + to.y}; };
+    sink->BeginFigure(there(0), thick > 0 ? D2D1_FIGURE_BEGIN_HOLLOW : D2D1_FIGURE_BEGIN_FILLED);
+    for (size_t i = 1; i + 2 < curve.size(); i += 3) sink->AddBezier({there(i), there(i + 1), there(i + 2)});
+    sink->EndFigure(D2D1_FIGURE_END_OPEN);
+    sink->Close();
+    if (thick > 0) m_dc->DrawGeometry(path.Get(), ink(c), thick);
+    else m_dc->FillGeometry(path.Get(), ink(c));
+}
+
 void painter::disc(point middle, float radius, const colour& c) { m_dc->FillEllipse({middle, radius, radius}, ink(c)); }
 
 void painter::boxes(std::span<const rect> all, float corner, const colour& top, const colour& foot) {
@@ -152,6 +165,20 @@ float painter::text_width(type t, std::wstring_view s) const {
     constexpr float room = 10000; // more than any window has
     if (const auto l = layout_of(t, s, room, room)) l->GetMetrics(&m);
     return m.widthIncludingTrailingWhitespace;
+}
+
+std::vector<std::wstring> painter::lines(type t, std::wstring_view s, float w) const {
+    std::vector<std::wstring> all;
+    const auto l = s.empty() ? nullptr : layout_of(t, s, w, 0);
+    if (!l) return all;
+    l->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+    UINT32 count = 0;
+    l->GetLineMetrics(nullptr, 0, &count);
+    std::vector<DWRITE_LINE_METRICS> found(count);
+    if (FAILED(l->GetLineMetrics(found.data(), count, &count))) return all;
+    size_t from = 0;
+    for (const auto& one : found) all.emplace_back(s.substr(from, one.length - one.trailingWhitespaceLength)), from += one.length;
+    return all;
 }
 
 ComPtr<IDWriteTextLayout> painter::layout_of(type t, std::wstring_view s, float w, float h) const {

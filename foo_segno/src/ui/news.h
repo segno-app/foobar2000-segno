@@ -5,7 +5,8 @@
 
 namespace segno {
 
-// One line over the page's foot: Segno does not answer, with Try Again (REQ-SES-07, REQ-SES-08), or for some seconds what did not work.
+// One line over the page's foot: Segno does not answer, with Try Again (REQ-SES-07, REQ-SES-08), or for some seconds what did not work,
+// or what was done, with Undo.
 class news : public buttons {
 public:
     explicit news(const page_tools& t);
@@ -13,19 +14,20 @@ public:
     bool seen() const { return !m_words.empty(); }
     void lay(float middle, float foot);
 
-    int stops() const override { return m_can_try ? 1 : 0; }
+    int stops() const override { return m_button ? 1 : 0; }
     float step(passed t) override;
     void draw(painter& p, const paints& c) override;
 
 private:
-    void pressed(int) override { m_tools.segno.try_again(); }
+    void pressed(int) override;
     void show();
     const page_tools& m_tools;
-    const float m_button_width;
+    const wchar_t* m_button = nullptr; // its word
+    float m_button_width = 0;
+    std::optional<service::dislike> m_undo;
     std::wstring m_words;
     std::wstring m_notice;
     float m_leaves = never; // seconds until the notice goes
-    bool m_can_try = false;
     point m_at{};
 };
 

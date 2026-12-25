@@ -57,11 +57,14 @@ public:
     // A line that runs clockwise along a circle, part of the way round (0 to 1), from the top or from another part of the way.
     void ring(point middle, float radius, float thick, float part, const colour& c, float from = 0);
     void disc(point middle, float radius, const colour& c);
+    // A sign made of curves: a point, and three for each curve (cubic), moved to `to`. thick: its line; 0: filled.
+    void sign(std::span<const point> curve, point to, float thick, const colour& c);
     // Boxes in one colour that changes from top to foot.
     void boxes(std::span<const rect> all, float corner, const colour& top, const colour& foot);
     // One line of text, cut with dots, in the vertical middle.
     void text(type t, std::wstring_view s, const rect& r, const colour& c, side at = side::left);
     float text_width(type t, std::wstring_view s) const;
+    std::vector<std::wstring> lines(type t, std::wstring_view s, float w) const; // a longer text, broken to this width
     // Which text at this place of the panel does not fit and is cut, for its tooltip: known after the next drawing, else empty.
     void look_at(std::optional<point> place) { m_look_at = place, m_cut_text.clear(); }
     const std::wstring& cut_text() const { return m_cut_text; }

@@ -35,6 +35,8 @@ public:
     };
     struct actions {
         std::function<void(size_t)> open, play;
+        std::function<menu(size_t)> menu_of; // FB-UI-05
+        std::function<dragged(size_t)> drag_of;
         std::function<void(int)> pointed; // the one the mouse has rested on, or -1
     };
     tiles(const page_tools& t, look l, actions a) : m_tools(t), m_look(l), m_do(std::move(a)) {}
@@ -54,9 +56,11 @@ public:
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override;
     hint tip() const override;
-    bool press(point at, bool twice) override;
+    bool press(point at, mouse_press c) override;
+    void drag(point at) override { m_drag.drag(at, m_tools); }
     void release(point at) override;
-    void cancel() override { m_pressed = {}; }
+    void cancel() override { m_pressed = {}, m_drag.over(); }
+    menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_all.empty() ? 0 : 1; }
     void focus(int stop) override;
     rect focus_place() const override { return grown(place_of(m_chosen), measure_ring); }
@@ -82,7 +86,6 @@ private:
     bool has_play(const tile& t) const;
     rect play_place(const rect& cover) const;
     void draw_tile(painter& p, const paints& c, size_t index);
-    void draw_mosaic(painter& p, const paints& c, const rect& r, const std::vector<cover_id>& four);
     void draw_marks(painter& p, const paints& c, const tile& t, const rect& r, bool pointed) const;
 
     const page_tools& m_tools;
@@ -95,6 +98,7 @@ private:
     float m_side = 0;
 
     target m_pointed, m_pressed;
+    drag_start m_drag;
     float m_rested = 0;            // how long the mouse has been on this cover
     spring m_play{0, 40}, m_way{1, 24};
     float m_way_side = 0;
@@ -102,6 +106,7 @@ private:
 
 // What draws a cover from the pictures, fading in when it has just come.
 void draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id);
+void draw_mosaic(painter& p, const paints& c, const rect& r, pictures& covers, const std::vector<cover_id>& four);
 void draw_round(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id); // an artist's
 
 } // namespace segno

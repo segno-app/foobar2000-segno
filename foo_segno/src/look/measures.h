@@ -14,6 +14,7 @@ constexpr float sections_gap = 8; // between Back and the sections
 constexpr float section_side = 14; // left and right of a section's word
 constexpr float mark_width = 16, mark_height = 3, mark_up = 1; // the short bar under the section that is shown
 constexpr float search_width = 240, search_least = 100, search_height = 32, search_gap = 24;
+constexpr float search_letters = 34; // from the box's edge, right of its sign
 
 // The page
 constexpr float margin = 32;
@@ -31,8 +32,9 @@ constexpr float queue_edge_slack = 3;  // a click may shake this much without be
 constexpr float queue_edge_rest = 0.15f; // seconds until the edge shows its line
 constexpr float queue_corner = 8;
 constexpr float queue_side = 24, queue_top = 18, queue_title_line = 28;
+constexpr float queue_empty = 214; // what stands there while nothing is queued
 constexpr float queue_row = 32, queue_album = 56, queue_album_above = 12, queue_cover = 44, queue_cover_gap = 12;
-constexpr float queue_single = 48, queue_single_cover = 36;
+constexpr float queue_single = 48;
 
 // Rows of songs
 constexpr float plate_out = 12; // a row's plate stands out of the words' edges
@@ -46,7 +48,14 @@ constexpr float player_wave = 480, player_wave_high = 32;
 constexpr float player_song = 352, player_song_narrow = 190;
 constexpr float player_narrow = 1300;  // in a narrower panel song, waveform and volume give way
 constexpr float player_others = 752;   // what all but the waveform takes then
-constexpr float player_volume = 100, player_volume_narrow = 64, player_device = 147;
+constexpr float player_volume = 100, player_volume_narrow = 64;
+constexpr float device_high = 32, device_more = 83; // Play On, and how much wider than the volume it is while another device plays
+constexpr float device_side = 10, device_gap = 8, device_least = 68, device_name = 100; // in Now Playing as wide as the name
+
+// The results of a search
+constexpr float result_high = 64, result_least = 280, result_picture = 52, result_side = 12, result_gap = 16, result_row_gap = 4;
+constexpr float results_apart = 20, results_top = 8; // between the kinds, and below the tabs when there is one kind
+constexpr float result_song_cover = 40, return_sign = 14;
 
 // An album's page
 constexpr float page_cover_share = 0.42f, page_cover_most = 400, page_gap = 40; // of the width between the margins
@@ -54,6 +63,8 @@ constexpr float album_title_line = 52, album_title_up = 8; // its letters begin 
 constexpr float page_artist_line = 28, page_facts_gap = 4, page_buttons_gap = 18, page_songs_gap = 22;
 constexpr float song_row = 40, disc_row = 40;
 constexpr float word_button_side = 16, word_button_end = 18, word_button_gap = 9, flat_button_side = 14, flat_button_gap = 6;
+constexpr float ways_button = 36;                            // beside Play, with the other ways to play
+constexpr float page_caption_line = 18, comment_line = 20;    // over the title of a playlist, and under its picture
 constexpr float details_gap = 20, details_line = 28, details_label = 92, details_row = 20, details_row_gap = 6;
 
 // Artists: their circles in the list, and the one on an artist's own page
@@ -84,7 +95,27 @@ constexpr float field_high = 40, field_side = 12, field_name_gap = 6;
 constexpr float field_message = 26;        // below each field, kept free so that nothing jumps
 
 // The line about the connection, and other news
-constexpr float news_line = 40, news_up = 16, news_side = 16, news_rest = 5; // seconds
+constexpr float news_line = 40, news_up = 16, news_side = 16;
+constexpr float news_rest = 5, news_rest_undo = 8; // seconds
+// A question over everything
+constexpr float dialog_wide = 520, dialog_side = 24, dialog_corner = 8, dialog_button = 112, dialog_gap = 8;
+constexpr float dialog_title = 28, dialog_line = 20, dialog_apart = 20;
+
+// What the mouse carries, and where it can land
+constexpr float drag_least = 4;                 // a click may shake less than this
+constexpr float drag_right = 14, drag_down = 16; // from the pointer
+constexpr float drag_cover = 28, drag_side = 6, drag_words = 232; // about 32 letters
+constexpr float drop_line = 2, drop_scroll = 700; // the line where it lands; how fast a list scrolls at its ends, in a second
+
+// Flyouts: Play On, the DJs, the queues
+constexpr float flyout_side = 6, flyout_top = 14, flyout_away = 4, flyout_corner = 8, flyout_edge = 8; // edge: free to the panel's
+constexpr float flyout_words = 12, flyout_head = 20, flyout_below = 16, flyout_head_gap = 6, flyout_note_gap = 12; // lines and what is under them
+constexpr float flyout_line = 9, flyout_command = 32, flyout_most = 420;
+constexpr float flyout_row_side = 10, flyout_picture_gap = 12, flyout_check = 13;
+constexpr float djs_wide = 360, dj_row = 52, dj_picture = 32, dj_name = 100; // the name beside the button at most
+constexpr float queues_wide = 380, queues_row = 52, queues_strip = 194;      // the strip of covers at the end of each
+constexpr float strip_cover = 30, strip_gap = 4, strip_before = 20, strip_after = 30; // where it goes on it fades: at its start, at its end
+constexpr float devices_wide = 300, device_row = 44, device_picture = 28;
 
 // Shapes
 constexpr float corner = 4;       // buttons and plates

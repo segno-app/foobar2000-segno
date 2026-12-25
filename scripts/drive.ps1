@@ -8,7 +8,7 @@
   While no screen is connected (a Remote Desktop session that was left), a picture after a change of size can show what was there
   before: take it again.
   Steps are separated by ";", places are logical pixels from the panel's upper left corner, keys are numbers (VK_...):
-    size W H    m X Y   click X Y   twice X Y   drag X Y X2 Y2   wheel X Y NOTCHES   key [ctrl+][alt+][shift+]VK
+    size W H    m X Y   click X Y   twice X Y   drag X Y X2 Y2   hold X Y X2 Y2 (a drag that is not let go)   wheel X Y NOTCHES   key [ctrl+][alt+][shift+]VK
     wait MS     shot NAME (a picture of the window)     stat [NAME] (frames since the last stat, and the time each took)
     text WORDS (typed into the text field that has the keyboard)
 .EXAMPLE
@@ -22,8 +22,8 @@ param(
     [string]$Pictures = '.',
     [ValidateSet('Debug', 'Release')] [string]$Install, # puts this build into the test copy first; without -Foobar the build to show, usually Release
     # With or without movements, whatever Windows says. The others are for the invented music: 3,000 albums, a light cover that plays, an
-    # open queue, answers that come late or fail, and the sign-in page, also after Segno has signed this computer out.
-    [ValidateSet('moving', 'still', 'signed-out', 'refused', 'many', 'light', 'queue', 'slow', 'fails')] [string[]]$Test = @()
+    # open queue, a DJ that plays, nothing queued, answers that come late or fail, another device that plays or was lost, and the sign-in page, also after Segno has signed this computer out.
+    [ValidateSet('moving', 'still', 'signed-out', 'refused', 'many', 'light', 'queue', 'slow', 'fails', 'elsewhere', 'lost', 'dj', 'empty')] [string[]]$Test = @()
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -130,11 +130,11 @@ try {
                 Send-Mouse 0x200 $a[0] $a[1]; Send-Mouse 0x201 $a[0] $a[1] 1; Send-Mouse 0x202 $a[0] $a[1]
                 if ($do -eq 'twice') { Send-Mouse 0x203 $a[0] $a[1] 1; Send-Mouse 0x202 $a[0] $a[1] }
             }
-            drag {
+            { $_ -in 'drag', 'hold' } {
                 $x, $y, $x2, $y2 = [double[]]$a
                 Send-Mouse 0x200 $x $y; Send-Mouse 0x201 $x $y 1
                 for ($i = 1; $i -le 20; $i++) { Send-Mouse 0x200 ($x + ($x2 - $x) * $i / 20) ($y + ($y2 - $y) * $i / 20) 1; Start-Sleep -Milliseconds 15 }
-                Send-Mouse 0x202 $x2 $y2
+                if ($do -eq 'drag') { Send-Mouse 0x202 $x2 $y2 }
             }
             wheel { Send-Mouse 0x200 $a[0] $a[1]; Send-Mouse 0x20A $a[0] $a[1] ([int]$a[2] * 120 * 65536) }
             key {
@@ -168,7 +168,8 @@ try {
     }
 } finally {
     if (-not $process.HasExited) {
-        [void]$process.CloseMainWindow()
+        # Windows does not always know which one the main window is.
+        if ($window) { [void][SegnoDrive]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) } else { [void]$process.CloseMainWindow() }
         if (-not $process.WaitForExit(10000)) { Stop-Process -Id $process.Id -Force; Write-Warning "$program did not close and was stopped" }
     }
 }

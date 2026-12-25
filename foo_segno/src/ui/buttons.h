@@ -13,7 +13,7 @@ public:
     float step(passed t) override;
     void hover(std::optional<point> at) override;
     hint tip() const override;
-    bool press(point at, bool twice) override;
+    bool press(point at, mouse_press c) override;
     void drag(point at) override { hover(at); }
     void release(point at) override;
     void cancel() override { m_down = -1; }

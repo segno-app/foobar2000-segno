@@ -4,6 +4,7 @@
 #include "look/measures.h"
 #include "ui/album_view.h"
 #include "ui/facts.h"
+#include "ui/menus.h"
 #include "ui/playing.h"
 
 namespace segno {
@@ -14,8 +15,9 @@ artist_view::artist_view(const page_tools& t, std::string id, std::wstring name)
     : m_tools(t), m_artist{.id = std::move(id), .name = std::move(name)},
       m_covers(t, {.gap = new_gap, .most = new_most, .words = true},
           {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_albums[i])); },
-              .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_albums[i]); }}),
-      m_trouble(t, [this] { load(); }) {
+              .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_albums[i]); },
+              .menu_of = [this](size_t i) { return album_menu(m_tools, m_albums[i], false); }, .drag_of = [this](size_t i) { return dragged_album(m_albums[i]); }}),
+      m_trouble(t, [this] { load(); }), m_picture(t, 0, [this] { return m_loaded ? std::optional(dragged_artist(m_artist)) : std::nullopt; }) {
     load();
 }
 
@@ -49,6 +51,11 @@ void artist_view::changed(change c) {
     if (c == change::library || c == change::rating || (c == change::connection && m_failed)) load();
 }
 
+menu artist_view::menu_at(std::optional<point> at) {
+    if (menu made = page::menu_at(at); !made.empty() || !at || !m_loaded) return made;
+    return at->y + m_scroll.y() < m_picture.area().bottom ? artist_menu(m_tools, m_artist) : menu{};
+}
+
 void artist_view::place(const rect& r) {
     part::place(r);
     lay();
@@ -58,22 +65,22 @@ void artist_view::lay() {
     const rect& r = area();
     if (width(r) <= 0) return;
     const float left = r.left + margin, right = r.right - margin, top = r.top + page_top;
-    m_picture = at(left, top, artist_picture, artist_picture);
-    const float y = m_picture.bottom + shelf_gap;
+    m_picture.place(at(left, top, artist_picture, artist_picture));
+    const float y = m_picture.area().bottom + shelf_gap;
     float high = 0;
     if (m_failed) {
-        consist_of({&m_trouble});
+        consist_of({&m_picture, &m_trouble});
         m_trouble.lay(left, y, right - left);
     } else {
-        consist_of({&m_covers});
+        consist_of({&m_picture, &m_covers});
         high = m_covers.lay(left, y, right - left);
     }
     m_scroll.place({left, r.top, right, r.bottom}, y + high + margin - r.top);
 }
 
 void artist_view::draw_words(painter& p, const paints& c) {
-    draw_round(p, c, m_picture, m_tools.covers, m_artist.cover);
-    const float left = m_picture.right + new_gap, right = area().right - margin, y = centre(m_picture).y;
+    draw_round(p, c, m_picture.area(), m_tools.covers, m_artist.cover);
+    const float left = m_picture.area().right + new_gap, right = area().right - margin, y = centre(m_picture.area()).y;
     p.text(type::album_title, m_artist.name, {left, y - 42, right, y - 42 + album_title_line}, c.ink);
     if (m_loaded) p.text(type::body, count_of(static_cast<int>(m_albums.size()), L"album"), {left, y + 14, right, y + 34}, c.ink_secondary);
 }

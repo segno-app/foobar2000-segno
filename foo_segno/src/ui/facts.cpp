@@ -36,7 +36,7 @@ std::wstring month(int64_t when) {
     return std::wstring(months[d.tm_mon]).substr(0, 3) + L" " + std::to_wstring(1900 + d.tm_year);
 }
 
-std::wstring gone_by(int64_t when, std::time_t now) {
+std::wstring gone_by(int64_t when, std::time_t now, bool finer) {
     const std::time_t then = when / 1000;
     std::tm a = day_of(then), b = day_of(now);
     const std::tm day = a;
@@ -44,6 +44,10 @@ std::wstring gone_by(int64_t when, std::time_t now) {
     a.tm_hour = b.tm_hour = 12;
     a.tm_min = b.tm_min = a.tm_sec = b.tm_sec = 0;
     const auto days = static_cast<int>((std::mktime(&b) - std::mktime(&a) + 43200) / 86400);
+    if (days <= 0 && finer) {
+        const auto minutes = static_cast<int>(std::max<std::time_t>(0, now - then) / 60);
+        return minutes < 1 ? L"now" : minutes < 60 ? count_of(minutes, L"minute") + L" ago" : count_of(minutes / 60, L"hour") + L" ago";
+    }
     if (days <= 0) return L"today";
     if (days == 1) return L"yesterday";
     if (days < 7) return std::to_wstring(days) + L" days ago";

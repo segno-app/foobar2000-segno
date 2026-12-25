@@ -1,0 +1,34 @@
+#pragma once
+
+#include "ui/song_list.h"
+
+namespace segno {
+
+// The live queue's songs, beside the page and in Now Playing. They can be removed and moved, and music can be dropped between them
+// (REQ-QUE-02). What is moved stays where it is until Segno's list has it at its new place. UI thread only.
+class queue_list : public song_scroll {
+public:
+    queue_list(const page_tools& t, song_list::look l);
+
+    // The mouse carries something over it, or nothing any more. Where it could land stands a line.
+    void carry(std::optional<point> at, const dragged& what);
+    void drop(const dragged& what); // where the line stands
+
+    float step(passed t) override; // scrolls while something is carried at its ends
+    void draw(painter& p, const paints& c) override;
+    bool key(const key_press& k) override; // Del, and Alt with Up and Down
+
+private:
+    std::string id_at(size_t row) const; // of the queue, as it is shown
+    void move(std::vector<service::queue_row> rows, size_t gap);
+    std::optional<size_t> gap_beside(size_t line, bool down) const; // one song further, or one album when it is one
+    told answered();
+
+    const page_tools& m_tools;
+    std::optional<point> m_over;
+    std::optional<song_list::gap> m_gap;
+    std::string m_before, m_after; // beside it
+    bool m_waits = false;          // for the answer to an edit: until then the keys have nothing to go on from
+};
+
+} // namespace segno

@@ -15,7 +15,7 @@ public:
     float step(passed) override { return never; }
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override { m_pointed = at ? star_at(*at) : 0; }
-    bool press(point at, bool twice) override;
+    bool press(point at, mouse_press c) override;
     void release(point at) override;
     void cancel() override { m_down = 0; }
     int stops() const override { return m_album.empty() ? 0 : 1; }

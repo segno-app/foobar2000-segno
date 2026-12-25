@@ -1,0 +1,184 @@
+#include "bench.h"
+#include "choose.h"
+#include "sheet.h"
+#include "ui/album_view.h"
+#include "ui/menus.h"
+#include "ui/playlist_view.h"
+
+using namespace segno;
+
+namespace {
+
+// A page by itself, with the menus that its buttons open.
+template <class P>
+struct with_menus {
+    bench b;
+    menu opened;
+    point where{};
+    page_tools tools;
+    std::unique_ptr<P> page;
+    with_menus() : tools(b.f.tools()) {
+        tools.show_menu = [this](menu m, point at) { opened = std::move(m), where = at; };
+    }
+    template <class K>
+    void make(const K& known) {
+        page = std::make_unique<P>(tools, known);
+        page->place({0, 0, 1400, 800});
+        settle();
+        b.segno.done.clear();
+    }
+    void settle() { b.settle(), page->step(at_once); }
+    void press(int stop) { page->focus(stop), page->key({VK_RETURN}); }
+};
+playlist list_of(const bench& b, size_t n) { return b.segno.lists[n]; }
+
+// Tab goes to Delete, which stands before Cancel.
+void say_yes(bench& b) { b.f.tab(true), b.f.key({VK_RETURN}), b.settle(); }
+
+} // namespace
+
+TEST(playlist_plays, "Design guide §8: Play on a playlist's page pauses what was started from it, and a song starts it there") {
+    with_menus<playlist_view> a;
+    a.make(list_of(a.b, 0));
+    CHECK(a.page->stops() == 5 && a.page->first_stop() == 0); // Play, its menu, Shuffle, more, the songs
+    a.press(0);
+    CHECK(a.b.segno.count("play p1") == 1);
+    a.page->changed(change::live);
+    a.press(0);
+    CHECK(a.b.segno.count("play p1") == 1 && a.b.segno.now.state == live::state::paused);
+    a.page->focus(4);
+    a.page->key({VK_DOWN}), a.page->key({VK_RETURN});
+    CHECK(a.b.segno.count("play p1") == 2 && a.b.segno.now.current == 1);
+}
+
+TEST(playlist_twice, "Design guide §5: of a song that is in the playlist twice only the one that plays has the colour") {
+    with_menus<playlist_view> a;
+    a.make(list_of(a.b, 0));
+    sheet s(1400, 800);
+    a.b.p.use(s.dc.Get());
+    a.page->focus(4);
+    const rect first = a.page->focus_place();
+    a.page->key({VK_END});
+    const rect last = a.page->focus_place();
+    const auto coloured = [&](const rect& row) { // beside the cover, in the title's line
+        int all = 0;
+        for (int y = static_cast<int>(row.top); y < static_cast<int>(centre(row).y); ++y)
+            for (int x = static_cast<int>(row.left) + 80; x < static_cast<int>(row.left) + 160; ++x) all += std::abs(s.red(x, y) - s.green(x, y));
+        return all > 500;
+    };
+    for (const size_t plays : {0, 8}) {
+        a.b.segno.play(service::playlist_id{"p1"}, plays, 0);
+        a.page->changed(change::live);
+        s.draw([&] { a.page->draw(a.b.p, page_paints(standard_album)); });
+        CHECK(coloured(first) == (plays == 0) && coloured(last) == (plays == 8));
+    }
+}
+
+TEST(playlist_menus, "Design guide §8, REQ-BRW-12: beside Play are the other ways to play, and Delete stands only in the menu of the user's own") {
+    with_menus<playlist_view> a;
+    a.make(list_of(a.b, 0));
+    a.press(1);
+    CHECK(words_of(a.opened) == L"Play next, Add to queue" && a.where.y > 100);
+    a.b.segno.play(service::playlist_id{"p1"}, 0, 0);
+    a.page->changed(change::live);
+    a.press(1);
+    CHECK(words_of(a.opened) == L"Play from start, Play next, Add to queue");
+    a.press(3);
+    CHECK(words_of(a.opened) == L"Pause, Play from start, Shuffle, Play next, Add to queue, -, Delete playlist…");
+    CHECK(words_of(a.page->menu_at(point{500, 60})) == words_of(a.opened) && words_of(a.page->menu_at(point{100, 100})) == words_of(a.opened));
+
+    with_menus<playlist_view> other;
+    other.make(list_of(other.b, 1));
+    CHECK(other.page->stops() == 4);
+}
+
+TEST(playlist_empty, "Design guide §6: on the page of an empty playlist Play, its menu and Shuffle are off, and it can still be deleted") {
+    with_menus<playlist_view> a;
+    a.make(list_of(a.b, 2));
+    for (const int stop : {0, 1, 2}) a.press(stop);
+    CHECK(a.b.segno.done.empty() && a.opened.empty());
+    a.press(3);
+    CHECK(words_of(a.opened) == L"Delete playlist…");
+}
+
+TEST(playlist_gone, "A playlist that Segno does not have any more says so, without Try Again") {
+    with_menus<playlist_view> a;
+    a.make(playlist{.id = "none", .name = L"None"});
+    CHECK(a.page->stops() == 0 && a.page->colour().kind == page_colour::own);
+}
+
+TEST(album_ways, "REQ-BRW-04: an album's page offers Play from Start also while it plays") {
+    with_menus<album_view> a;
+    a.make(a.b.segno.all[0]);
+    a.b.segno.play(service::album_id{a.b.segno.all[0].id}, 2, 5000);
+    a.page->changed(change::live);
+    a.press(a.page->first_stop() + 1);
+    CHECK(words_of(a.opened) == L"Play from start, Play next, Add to queue");
+    choose(a.opened, L"Play from start");
+    CHECK(a.b.segno.now.current == 0);
+}
+
+TEST(start_narrow, "Design guide §8: without room Resume Song 12 says Resume, and then Shuffle has only its sign") {
+    bench b;
+    start_buttons s(b.f.tools(), {});
+    s.show(L"Resume song 12", true, true);
+    s.lay(0, 0, 600);
+    const float full = width(s.area());
+    s.lay(0, 0, full - 1);
+    const float less = width(s.area());
+    s.hover(point{less - 50, 10});
+    CHECK(less < full - 30 && s.tip().words.empty());
+    s.lay(0, 0, less - 1);
+    s.hover(point{width(s.area()) - 50, 10});
+    CHECK(width(s.area()) < less - 20 && s.tip().words == L"Shuffle");
+}
+
+// ---- Deleting ---------------------------------------------------------------------------------------------------------
+
+TEST(playlist_delete, "REQ-BRW-12: a playlist is deleted after a question, as the version that was seen; its pages go, and Back does not lead to them") {
+    bench b;
+    const playlist l = list_of(b, 0);
+    const auto show = [&] { b.f.tools().open(std::make_unique<playlist_view>(b.f.tools(), l)), b.settle(); };
+    show();
+    b.f.tools().open(std::make_unique<album_view>(b.f.tools(), b.segno.all[3]));
+    show();
+    b.segno.done.clear();
+    choose(playlist_menu(b.f.tools(), l), L"Delete playlist…");
+    b.settle();
+    CHECK(b.f.key({VK_RETURN}) && b.segno.count("delete") == 0); // Cancel had the keyboard
+    choose(playlist_menu(b.f.tools(), l), L"Delete playlist…");
+    b.settle();
+    say_yes(b);
+    CHECK(b.segno.count("delete p1 7") == 1 && b.f.can_go(-1) && !b.f.can_go(1) && b.segno.count("album " + b.segno.all[3].id) == 2); // shown again, and the library is another
+    b.f.go(-1);
+    CHECK(!b.f.can_go(-1) && b.f.can_go(1)); // only Home and the album are left
+}
+
+TEST(playlist_delete_changed, "REQ-BRW-12: a playlist that was changed meanwhile stays, with its page, and a line says so") {
+    bench b;
+    const playlist l = list_of(b, 0);
+    b.f.tools().open(std::make_unique<playlist_view>(b.f.tools(), l));
+    b.settle();
+    b.segno.deleting = outcome::changed;
+    choose(playlist_menu(b.f.tools(), l), L"Delete playlist…");
+    b.settle();
+    b.f.tab(true), b.f.key({VK_RETURN});
+    b.segno.done.clear();
+    b.settle();
+    CHECK(b.f.can_go(-1) && !b.f.key({VK_ESCAPE}) && b.segno.count("playlist p1") == 1); // the question has gone, the page read again
+}
+
+TEST(stack_drop, "REQ-BRW-12: pages that are taken out leave the one before in front, and the last one stays") {
+    struct one : page {};
+    page_stack s(std::make_unique<one>(), section::home);
+    const page* const home = &s.top();
+    s.open(std::make_unique<one>());
+    const page* const second = &s.top();
+    s.open(std::make_unique<one>());
+    const page* const third = &s.top();
+    s.go(-1);
+    CHECK(s.drop([&](const page& p) { return &p == home; }).size() == 1 && &s.top() == second && !s.can_go(-1) && s.can_go(1));
+    s.go(1);
+    CHECK(s.drop([&](const page& p) { return &p == third; }).size() == 1 && &s.top() == second && !s.can_go(1));
+    CHECK(s.drop([](const page&) { return true; }).empty() && &s.top() == second);
+}

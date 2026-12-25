@@ -26,6 +26,10 @@ public:
     segno::live now;
     void start(size_t album, int song, int64_t ms, bool playing);
     std::wstring said; // the notice
+    std::optional<dislike> can_undo;
+    std::vector<segno::earlier_queue> queues;
+    segno::outcome saving = segno::outcome::done, deleting = segno::outcome::done; // of the next playlist
+    std::vector<segno::playlist> lists;
     segno::connection state;
     bool refused = false; // Segno has signed this computer out
     segno::sign_in_fault fault = segno::sign_in_fault::none; // of the next sign-in
@@ -35,6 +39,8 @@ public:
     int64_t place() const override { return static_cast<int64_t>(m_place); }
     std::optional<segno::accent> colour() const override { return state == segno::connection::signed_out ? std::nullopt : m_colour; }
     std::wstring notice() const override { return said; }
+    std::optional<dislike> notice_undo() const override { return can_undo; }
+    const std::vector<segno::earlier_queue>& earlier_queues() const override { return queues; }
     rated_album rated() const override { return m_rated; }
     void listen(life l, std::function<void(segno::change)> f) override { m_listeners.push_back({std::move(l), std::move(f)}); }
 
@@ -50,7 +56,10 @@ public:
     void playlists(life, segno::done<std::vector<segno::playlist>>) override;
     void album(std::string id, life, segno::done<segno::album_page>) override;
     void artist(std::string id, life, segno::done<segno::artist_page>) override;
-    void search(std::wstring, life, segno::done<segno::search_results>) override {}
+    // Names that hold the words. best: the first kind that has any.
+    void search(std::wstring, life, segno::done<segno::search_results>) override;
+    segno::search_results find_all(const std::wstring& words) const;
+    void search_more(std::wstring, segno::result_kind, int offset, int count, life, segno::done<segno::search_results>) override;
     void cover(const segno::cover_id&, int side, life, segno::done<std::vector<uint32_t>>) override;
     void waveform(std::string song_id, life, segno::done<std::vector<float>>) override;
 
@@ -59,14 +68,35 @@ public:
     void seek(int64_t ms) override;
     void jump(size_t index) override;
     void play(music, size_t index, int64_t ms) override;
-    void play_next(music) override {}
-    void append(music) override {}
-    void insert(music, size_t) override {}
-    void remove(std::vector<size_t>) override {}
-    void move(std::vector<size_t>, size_t) override {}
+    void play_next(music m) override;
+    void append(music m) override;
+    void insert(music m, size_t at) override;
+    void insert_at(source of, queue_gap gap, life, segno::told) override; // also an artist
+    void move_rows(std::vector<queue_row> rows, size_t to, life l, segno::told then) override {
+        service::move_rows(std::move(rows), to, std::move(l), [&](segno::outcome o) {
+            if (o != segno::outcome::done) done.push_back("refused");
+            then(o);
+        });
+    }
+    void empty(); // nothing is queued
+    void remove(std::vector<size_t> rows) override;
+    void move(std::vector<size_t> rows, size_t to) override;
+    void play_artist(std::string id, artist_order o, bool mixed) override;
+    void play_artist_next(std::string id) override { done.push_back("artist next " + id); }
+    void append_artist(std::string id) override { done.push_back("artist append " + id); }
     void shuffle(bool on) override;
+    void read_playlist(std::string id, life, segno::done<segno::playlist_page>) override;
+    void delete_playlist(std::string id, int64_t version, life, segno::told) override;
+    void djs(life, segno::done<std::vector<segno::dj>>) override;
+    void new_queue() override { done.push_back("new queue"), empty(); }
+    void go_on_with(std::string id) override { done.push_back("go on " + id); }
+    void save_queue(std::wstring name, std::string queue_id, life, segno::told) override;
+    void play_dj(std::string id) override;
+    void skip_album(life, segno::told) override;
+    void dislike_album(std::string id, life, segno::told) override;
+    void undo(dislike what) override;
     void repeat(enum segno::live::repeat r) override;
-    void play_on(std::string) override {}
+    void play_on(std::string device) override; // the music is there after two answers' time
     void rate(std::string album_id, int rating, int was) override;
 
     void showing(const segno::cover_id&, std::optional<segno::accent>) override;
@@ -89,8 +119,12 @@ private:
     void give(mood m, life to, segno::done<T> f, F make);
     segno::album* find(std::string_view id);
     void set_song(int row, int64_t ms);
+    std::vector<segno::song> songs_of(const music& m);
+    void put(std::vector<segno::song> songs, size_t at);
     std::vector<segno::album> sorted(segno::album_order o) const;
+    std::vector<segno::artist> all_artists() const;
 
+    std::shared_ptr<int> m_alive = std::make_shared<int>();
     double m_time = 0, m_place = 0;
     std::deque<letter> m_letters;
     struct listener {
@@ -108,4 +142,5 @@ private:
 // The invented music, and its covers as pixels, drawn by Windows' own software device.
 const std::vector<segno::album>& invented_albums();
 std::vector<segno::song> invented_songs(const segno::album& a);
+std::vector<segno::song> playlist_songs(); // of every playlist
 std::vector<uint32_t> invented_cover(const std::string& name, int side); // nothing: there is no such picture

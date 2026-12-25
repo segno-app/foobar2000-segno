@@ -27,7 +27,7 @@ frame_layout lay_out(float w, float h, float queue_wide, float queue_open) {
     return l;
 }
 
-bar_layout lay_out_bar(const rect& area, std::span<const float> section_words) {
+bar_layout lay_out_bar(const rect& area, std::span<const float> section_words, float dj_words) {
     bar_layout l;
     const float top = centre(area).y - button / 2;
     float x = area.left + bar_side;
@@ -40,8 +40,9 @@ bar_layout lay_out_bar(const rect& area, std::span<const float> section_words) {
     }
     float right = area.right - bar_side;
     for (size_t i = l.tools.size(); i-- > 0;) {
-        l.tools[i] = at(right - button, top, button, button);
-        right -= button + button_gap;
+        const float wide = button + (i == static_cast<size_t>(tool::dj) ? dj_words : 0);
+        l.tools[i] = at(right - wide, top, wide, button);
+        right -= wide + button_gap;
     }
     // In the middle of the panel; when the sides need the room it leaves the middle, and only then it gets narrower.
     const float from = x + search_gap, to = l.tools[0].left - search_gap;

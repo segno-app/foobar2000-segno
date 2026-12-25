@@ -48,7 +48,7 @@ void composite::hover(std::optional<point> at) {
     if (over) over->hover(inside_point(*at));
 }
 
-bool composite::press(point at, bool twice) {
+bool composite::press(point at, mouse_press c) {
     if (m_scroll.on_bar(at)) {
         m_scroll.grab(at);
         return m_on_bar = true;
@@ -56,13 +56,27 @@ bool composite::press(point at, bool twice) {
     hover(at);
     part* const over = m_hovered;
     if (!over) return false;
-    const bool taken = over->press(inside_point(at), twice);
-    if (over->focused() >= 0) {
-        m_focused = over;
-        over->show_ring(m_ring);
-    }
+    const bool taken = over->press(inside_point(at), c);
+    take_focus(*over);
     if (taken) m_pressed = over;
     return taken;
+}
+
+void composite::take_focus(part& over) {
+    if (over.focused() < 0) return;
+    if (m_focused && m_focused != &over) m_focused->focus(-1);
+    m_focused = &over;
+    over.show_ring(m_ring);
+}
+
+menu composite::menu_at(std::optional<point> at) {
+    if (!at) return m_focused ? m_focused->menu_at({}) : menu{};
+    hover(at);
+    part* const over = m_hovered;
+    if (!over) return {};
+    menu made = over->menu_at(inside_point(*at));
+    take_focus(*over);
+    return made;
 }
 
 void composite::drag(point at) {

@@ -21,7 +21,8 @@ struct frame_layout {
 // queue_open: 0 to 1, for the queue's way in and out.
 frame_layout lay_out(float w, float h, float queue_wide, float queue_open);
 
-// The bar at the top. The places at the right are in the order of `tool`; search is empty when there is no room for it.
+// The bar at the top. The places at the right are in the order of `tool`; search is empty when there is no room for it. dj_words: how much
+// wider the DJ's button is, which moves what stands left of it.
 enum class tool { menu, dj, queues, show_queue, count };
 struct bar_layout {
     rect lead; // Back, or closing Now Playing
@@ -29,6 +30,6 @@ struct bar_layout {
     rect search{};
     std::array<rect, static_cast<size_t>(tool::count)> tools;
 };
-bar_layout lay_out_bar(const rect& area, std::span<const float> section_words);
+bar_layout lay_out_bar(const rect& area, std::span<const float> section_words, float dj_words = 0);
 
 } // namespace segno

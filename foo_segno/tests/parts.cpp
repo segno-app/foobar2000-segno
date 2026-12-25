@@ -270,7 +270,7 @@ TEST(press_of_another, "REQ-QUE-09, FB-UI-03: what was pressed before the song c
 TEST(double_click_on_one, "REQ-P-05: a double click plays only when both clicks were on the same song") {
     bench b;
     int played = 0;
-    song_list l(b.f.tools(), {.row = 40}, [&](size_t) { ++played; });
+    song_list l(b.f.tools(), {.row = 40}, {.play = [&](const song_line&) { ++played; }});
     const auto show = [&](const wchar_t* title) { l.show({{.title = title}}), l.lay(0, 0, 300); };
     show(L"One");
     l.press({50, 10}, false);
@@ -287,7 +287,7 @@ TEST(row_ring, "Design guide §10: a row has the focus ring when the keyboard ch
     sheet s(300, 80);
     b.p.use(s.dc.Get());
     const paints c = page_paints(standard_album);
-    song_list l(b.f.tools(), {40, type::row, type::row_strong, type::facts, 32, 56}, [](size_t) {});
+    song_list l(b.f.tools(), {40, type::row, type::row_strong, type::facts, 32, 56}, {});
     l.show({{.title = L"One"}, {.title = L"Two"}});
     l.lay(0, 0, 300);
     l.show_ring(true);

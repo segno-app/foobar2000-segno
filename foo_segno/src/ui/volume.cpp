@@ -6,7 +6,7 @@ namespace segno {
 
 using namespace measure;
 
-bool volume::press(point at, bool) {
+bool volume::press(point at, mouse_press) {
     drag(at);
     return true;
 }

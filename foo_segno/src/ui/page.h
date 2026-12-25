@@ -2,8 +2,11 @@
 
 #include "segno/service.h"
 #include "ui/composite.h"
+#include "ui/dragging.h"
+#include "ui/menu.h"
 #include "ui/pictures.h"
 #include "ui/post_box.h"
+#include "ui/question.h"
 
 #include <functional>
 #include <tuple>
@@ -47,6 +50,11 @@ struct page_tools {
     const frame_memory& memory;
     std::function<void(const frame_memory&)> remember;
     std::function<void(std::unique_ptr<page>)> open; // another page, on top of the one that is shown
+    std::function<void(dragged)> drag;               // the mouse carries this from now on, until it is let go
+    std::function<void(question)> ask;               // in a dialog over everything
+    std::function<void(menu, point)> show_menu;      // at this place of the panel
+    std::function<void(std::string)> forget_playlist; // it was deleted: its page goes
+    service::life alive;                             // the frame's, for what goes on without the page that began it
 
     // For the functions that the service calls: it does so outside of the window's messages. The box brings them in, so that the
     // time before them has passed for all that moves, and a frame comes after them.

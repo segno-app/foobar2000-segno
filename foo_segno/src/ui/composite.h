@@ -14,11 +14,12 @@ public:
     float step(passed t) override;
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override;
-    bool press(point at, bool twice) override;
+    bool press(point at, mouse_press c) override;
     void drag(point at) override;
     void release(point at) override;
     void cancel() override;
     void wheel(float notches) override;
+    menu menu_at(std::optional<point> at) override;
     bool resizing() const override;
     hint tip() const override;
 
@@ -30,6 +31,7 @@ public:
     bool key(const key_press& k) override; // the part that has the keyboard first, then the keys that scroll
 
 protected:
+    point below(const rect& r) const { return {r.left, r.bottom - m_scroll.y()}; } // where a menu of this button opens, on the panel
     // In reading order. Not while one of them is being pressed: what replaces them comes with an answer or a change.
     void consist_of(std::vector<part*> parts);
     const std::vector<part*>& parts() const { return m_parts; }
@@ -41,6 +43,7 @@ protected:
 private:
     point inside_point(point at) const { return {at.x, at.y + m_scroll.y()}; }
     void show_focus();
+    void take_focus(part& over); // it has taken the keyboard itself
 
     std::vector<part*> m_parts;
     part* m_hovered = nullptr;

@@ -25,7 +25,7 @@ struct list_page : segno::page {
     float step(segno::passed t) override { return scroll.step(t); }
     void draw(segno::painter&, const segno::paints& c) override { painted = c.accent; }
     void hover(std::optional<segno::point> at) override { pointed = at ? static_cast<int>((at->y - area().top + scroll.y()) / row) : -1; }
-    bool press(segno::point, bool) override {
+    bool press(segno::point, segno::mouse_press) override {
         if (on_press) on_press();
         return on_press != nullptr;
     }

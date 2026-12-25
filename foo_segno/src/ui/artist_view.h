@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/music_handle.h"
 #include "ui/steady_cover.h"
 #include "ui/tiles.h"
 #include "ui/trouble.h"
@@ -16,6 +17,7 @@ public:
     void changed(change c) override;
     void place(const rect& area) override;
     void draw_words(painter& p, const paints& c) override;
+    menu menu_at(std::optional<point> at) override; // the artist's, on the picture and the name
 
 private:
     void load();
@@ -24,7 +26,7 @@ private:
     artist m_artist;
     std::vector<album> m_albums;
     bool m_loaded = false, m_failed = false;
-    rect m_picture{};
+    music_handle m_picture;
     tiles m_covers;
     trouble m_trouble;
 };

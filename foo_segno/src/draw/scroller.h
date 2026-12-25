@@ -30,6 +30,8 @@ public:
 
     float step(passed t); // as in spring.h
 
+    bool fades = true; // off for what does not stand on the ground
+
     // The content is drawn between begin and end, cut to the area. Both ends fade into the ground.
     void begin(painter& p) const;
     void end(painter& p, const paints& c) const;

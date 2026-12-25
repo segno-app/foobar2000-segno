@@ -23,7 +23,7 @@ int stars::star_at(point p) const {
     return std::clamp(static_cast<int>((p.x - area().left + star_gap / 2) / (star + star_gap)) + 1, 1, count);
 }
 
-bool stars::press(point at, bool) {
+bool stars::press(point at, mouse_press) {
     m_down = star_at(at);
     return m_down > 0;
 }

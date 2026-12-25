@@ -1,9 +1,9 @@
 #pragma once
 
-#include "ui/buttons.h"
+#include "ui/music_handle.h"
+#include "ui/output.h"
 #include "ui/steady_cover.h"
 #include "ui/transport.h"
-#include "ui/volume.h"
 #include "ui/waveform.h"
 
 #include <functional>
@@ -11,28 +11,29 @@
 namespace segno {
 
 float until_next_second(const live& l, int64_t place); // when the time beside the waveform changes; never while nothing plays
-// The speaker beside the volume, or in the place of both the name of the other device that plays (REQ-QUE-06).
-void draw_where_it_plays(painter& p, const paints& c, const live& l, const rect& volume);
 
-// The bar at the foot of every page: the song, whose cover opens Now Playing, the buttons, the waveform and the volume (REQ-QUE-06).
+// The bar at the foot of every page: the song, whose cover opens Now Playing, the buttons, the waveform, and where it
+// plays (REQ-QUE-06).
 class player_bar : public composite {
 public:
-    player_bar(const page_tools& t, std::function<void()> open_now_playing);
+    player_bar(const page_tools& t, std::function<void()> open_now_playing, std::function<void(const rect&)> open_play_on);
     void changed(change c);
 
     void place(const rect& area) override;
     float step(passed t) override;
     void draw_words(painter& p, const paints& c) override;
+    void skip_album() { m_transport.skip_album(); } // while a DJ plays
     point cover() const { return centre(m_cover_place); }
 
 private:
-    struct song : buttons {
-        explicit song(player_bar& b) : buttons(1), of(b) {}
+    struct song : music_handle {
+        explicit song(player_bar& b) : music_handle(b.m_tools, 1, [&b] { return dragged_playing(b.m_tools.segno.live()); }), of(b) {}
         void lay(const rect& area) { place(area), m_buttons[0].at = area; }
         void draw(painter& p, const paints& c) override;
         void pressed(int) override { of.m_open(); }
         // Only over the cover: beside it a cut title has its own.
         void hover(std::optional<point> at) override { buttons::hover(at), on_cover = at && inside(of.m_cover_place, *at); }
+        menu menu_at(std::optional<point>) override;
         hint tip() const override { return on_cover ? hint{L"Show Now Playing (Ctrl+Alt+N)", of.m_cover_place} : hint{}; }
         player_bar& of;
         bool on_cover = false;
@@ -44,7 +45,7 @@ private:
     steady_cover m_cover;
     transport m_transport;
     waveform m_wave;
-    volume m_volume;
+    output m_output;
 };
 
 } // namespace segno

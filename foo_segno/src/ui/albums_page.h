@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/buttons.h"
+#include "ui/tab_line.h"
 #include "ui/tiles.h"
 #include "ui/trouble.h"
 
@@ -17,15 +17,8 @@ public:
     void draw_words(painter& p, const paints& c) override;
 
 private:
-    struct tabs : buttons {
-        explicit tabs(albums_page& a);
-        void lay(float left, float top);
-        void draw(painter& p, const paints& c) override;
-        void pressed(int index) override;
-        albums_page& of;
-        std::vector<float> words; // their widths
-    };
     void load();
+    void choose(album_order order);
     void show();
     void lay();
 
@@ -33,7 +26,7 @@ private:
     album_list m_list;
     bool m_loaded = false, m_failed = false;
     rect m_count{};
-    tabs m_tabs;
+    tab_line m_tabs;
     tiles m_covers;
     trouble m_trouble;
 };

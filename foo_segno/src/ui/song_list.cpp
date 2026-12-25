@@ -1,6 +1,7 @@
 #include "ui/song_list.h"
 
 #include "look/measures.h"
+#include "ui/result_tiles.h"
 #include "ui/tiles.h"
 
 #include <algorithm>
@@ -11,11 +12,37 @@ namespace segno {
 using namespace measure;
 
 void song_list::show(std::vector<song_line> lines) {
+    keep_selection(lines);
     m_lines = std::move(lines);
     m_tops.assign(1, 0.f);
     for (const auto& l : m_lines) m_tops.push_back(m_tops.back() + height_of(l));
-    m_pointed = -1;
-    if (m_chosen >= static_cast<int>(m_lines.size())) m_chosen = -1;
+    m_pointed = m_select_later = -1;
+}
+
+// Nothing tells two entries with the same song apart: the nearest one is meant.
+void song_list::keep_selection(const std::vector<song_line>& next) {
+    std::vector<bool> selected(next.size());
+    const auto same = [](const song_line& a, const song_line& b) {
+        return a.is_song() == b.is_song() && (a.is_song() ? a.song_id == b.song_id : a.of == b.of && a.title == b.title);
+    };
+    const auto place_in_next = [&](size_t line, bool taken_too) {
+        std::optional<size_t> best;
+        const auto away = [line](size_t i) { return i > line ? i - line : line - i; };
+        for (size_t i = 0; i < next.size(); ++i)
+            if (same(next[i], m_lines[line]) && (taken_too || !selected[i]) && (!best || away(i) < away(*best))) best = i;
+        return best;
+    };
+    if (next != m_lines) {
+        for (size_t i = 0; i < m_lines.size(); ++i)
+            if (m_selected[i])
+                if (const auto to = place_in_next(i, false)) selected[*to] = true;
+        // The one after a removed row has the keyboard next.
+        std::optional<size_t> chosen;
+        for (size_t i = static_cast<size_t>(std::max(0, m_chosen)); m_chosen >= 0 && !chosen && i < m_lines.size(); ++i) chosen = place_in_next(i, true);
+        m_chosen = chosen ? static_cast<int>(*chosen) : std::min(m_chosen, static_cast<int>(next.size()) - 1);
+        m_selected = std::move(selected);
+        m_from = static_cast<size_t>(std::max(0, m_chosen));
+    }
 }
 
 void song_list::playing(std::optional<size_t> index, wchar_t playing_mark) {
@@ -53,48 +80,135 @@ int song_list::find(point at) const {
     return inside(place_of(static_cast<size_t>(i)), at) ? static_cast<int>(i) : -1;
 }
 
-bool song_list::press(point at, bool twice) {
-    m_chosen = find(at);
+// ---- What is selected -------------------------------------------------------------------------------------------------
+
+std::pair<size_t, size_t> song_list::songs_of(size_t line) const {
+    if (m_lines[line].is_song()) return {line, line + 1};
+    size_t end = line + 1;
+    while (end < m_lines.size() && m_lines[end].of == song_line::kind::song) ++end;
+    return {line + 1, end};
+}
+
+bool song_list::is_selected(size_t line) const {
+    const auto [from, to] = songs_of(line);
+    for (size_t i = from; i < to; ++i)
+        if (!m_selected[i]) return false;
+    return from < to;
+}
+
+void song_list::select(size_t line, bool more, bool range) {
+    const bool on = !(more && is_selected(line));
+    if (!more) m_selected.assign(m_lines.size(), false);
+    auto [from, to] = songs_of(line);
+    if (range) from = std::min(from, songs_of(m_from).first), to = std::max(to, songs_of(m_from).second);
+    else m_from = line;
+    for (size_t i = from; i < to; ++i) m_selected[i] = on && m_lines[i].is_song();
+}
+
+bool song_list::forget_selection() {
+    const bool any = std::ranges::find(m_selected, true) != m_selected.end();
+    m_selected.assign(m_lines.size(), false);
+    return any;
+}
+
+std::vector<service::queue_row> song_list::rows_of(size_t line) const {
+    std::vector<service::queue_row> rows;
+    const auto [from, to] = songs_of(line);
+    const bool all = m_lines[line].is_song() && m_selected[line];
+    for (size_t i = all ? 0 : from; i < (all ? m_lines.size() : to); ++i)
+        if (!all || m_selected[i]) rows.push_back({m_lines[i].index, m_lines[i].song_id});
+    return rows;
+}
+
+std::vector<const song*> song_list::songs_from(const std::vector<song>& all, size_t line) const {
+    std::vector<const song*> songs;
+    for (const auto& row : rows_of(line)) songs.push_back(&all[row.index]);
+    return songs;
+}
+
+std::optional<song_list::gap> song_list::gap_at(float y) const {
+    if (m_lines.empty()) return {};
+    const auto after = std::ranges::upper_bound(m_tops, y - area().top) - m_tops.begin();
+    const auto i = static_cast<size_t>(std::clamp<ptrdiff_t>(after - 1, 0, static_cast<ptrdiff_t>(m_lines.size()) - 1));
+    const rect r = place_of(i);
+    if (y < centre(r).y) return gap{m_lines[i].index, r.top};
+    return gap{m_lines[i].index + (m_lines[i].is_song() ? 1 : 0), r.bottom};
+}
+
+// ---- Mouse and keyboard -----------------------------------------------------------------------------------------------
+
+bool song_list::press(point at, mouse_press c) {
+    const int line = find(at);
     const auto before = std::exchange(m_clicked, std::nullopt);
-    if (m_chosen < 0) return false;
+    m_chosen = line;
+    m_select_later = -1;
+    if (line < 0) {
+        forget_selection();
+        const auto disc = std::ranges::upper_bound(m_tops, at.y - area().top) - m_tops.begin() - 1; // its heading is dragged, not selected
+        if (!m_do.drag_of || disc < 0 || disc >= static_cast<ptrdiff_t>(m_lines.size()) || m_lines[static_cast<size_t>(disc)].of != song_line::kind::disc) return false;
+        m_drag.press(at, m_do.drag_of(static_cast<size_t>(disc)));
+        return true;
+    }
     part::focus(0); // the arrow keys and Enter go on from here
     m_keys = false;
-    m_clicked = m_lines[static_cast<size_t>(m_chosen)];
-    if (twice && before == m_clicked) m_play(m_clicked->index);
-    return false;
+    m_clicked = m_lines[static_cast<size_t>(line)];
+    if (c.twice && before == m_clicked) return m_do.play(*m_clicked), false;
+    if (!c.ctrl && !c.shift && is_selected(static_cast<size_t>(line))) m_select_later = line;
+    else select(static_cast<size_t>(line), c.ctrl, c.shift);
+    m_drag.press(at, m_do.drag_of && is_selected(static_cast<size_t>(line)) ? std::optional(m_do.drag_of(static_cast<size_t>(line))) : std::nullopt);
+    return true;
+}
+
+void song_list::release(point) {
+    m_drag.over();
+    if (const int line = std::exchange(m_select_later, -1); line >= 0) select(static_cast<size_t>(line), false, false);
+}
+
+menu song_list::menu_at(std::optional<point> at) {
+    const int line = at ? find(*at) : m_chosen;
+    if (line < 0 || !m_do.menu_of) return {};
+    if (at) {
+        part::focus(0);
+        m_keys = false;
+        m_chosen = line;
+        if (!is_selected(static_cast<size_t>(line))) select(static_cast<size_t>(line), false, false);
+    }
+    return m_do.menu_of(static_cast<size_t>(line));
 }
 
 void song_list::focus(int stop) {
     part::focus(stop);
     m_keys = true;
-    if (stop >= 0 && m_chosen < 0) choose(0, 1);
-    if (stop < 0) m_chosen = -1;
+    if (stop >= 0 && m_chosen < 0) choose(0, 1, false);
 }
 
-void song_list::choose(int from, int by) {
+void song_list::choose(int from, int by, bool range) {
     m_keys = true;
     for (int i = from; i >= 0 && i < static_cast<int>(m_lines.size()); i += by)
         if (m_lines[static_cast<size_t>(i)].of != song_line::kind::disc) {
             m_chosen = i;
-            return;
+            return select(static_cast<size_t>(i), false, range);
         }
 }
 
 bool song_list::key(const key_press& k) {
-    if (!k.plain() || m_lines.empty()) return false;
+    if (k.ctrl || k.alt || m_lines.empty()) return false;
     const int last = static_cast<int>(m_lines.size()) - 1;
     switch (k.code) {
     case VK_RETURN:
-        if (m_chosen < 0) return false;
-        m_play(m_lines[static_cast<size_t>(m_chosen)].index);
+        if (m_chosen < 0 || k.shift) return false;
+        m_do.play(m_lines[static_cast<size_t>(m_chosen)]);
         return true;
-    case VK_UP: choose(m_chosen - 1, -1); return true;
-    case VK_DOWN: choose(m_chosen + 1, 1); return true;
-    case VK_HOME: choose(0, 1); return true;
-    case VK_END: choose(last, -1); return true;
+    case VK_ESCAPE: return !k.shift && forget_selection();
+    case VK_UP: choose(m_chosen - 1, -1, k.shift); return true;
+    case VK_DOWN: choose(m_chosen + 1, 1, k.shift); return true;
+    case VK_HOME: choose(0, 1, k.shift); return true;
+    case VK_END: choose(last, -1, k.shift); return true;
     default: return false;
     }
 }
+
+// ---- Drawing ----------------------------------------------------------------------------------------------------------
 
 void song_list::draw(painter& p, const paints& c) {
     const rect sight = p.in_sight();
@@ -105,7 +219,8 @@ void song_list::draw(painter& p, const paints& c) {
 void song_list::draw_line(painter& p, const paints& c, size_t i) const {
     const song_line& l = m_lines[i];
     const rect r = place_of(i);
-    if (m_chosen == static_cast<int>(i)) p.box(r, corner, c.plate_on);
+    if (l.of != song_line::kind::disc && is_selected(i)) p.box(r, corner, c.plate_on);
+    else if (l.best) draw_best(p, c, r, m_pointed == static_cast<int>(i));
     else if (m_pointed == static_cast<int>(i)) p.box(r, corner, c.row);
     if (m_chosen == static_cast<int>(i) && m_keys && stop() == 0) p.edge(r, corner, focus_line, c.ink);
 
@@ -122,10 +237,11 @@ void song_list::draw_line(painter& p, const paints& c, size_t i) const {
         return;
     }
     const bool album = l.of == song_line::kind::album;
-    const float side = album ? queue_cover : queue_single_cover, middle = centre(in).y;
+    const float side = album ? queue_cover : m_look.cover, middle = centre(in).y;
     draw_picture(p, c, at(in.left, middle - side / 2, side, side), m_tools.covers, l.cover);
     float left = in.left + side + queue_cover_gap;
-    const float right = album ? in.right : in.right - m_look.length;
+    const float end = in.right - (l.best ? return_sign + result_side : 0);
+    const float right = album ? in.right : end - m_look.length;
     const float words = left;
     if (now) {
         p.icon(m_sign, {left + row_sign / 2, middle - 9}, row_sign, c.accent_text);
@@ -133,7 +249,7 @@ void song_list::draw_line(painter& p, const paints& c, size_t i) const {
     }
     p.text(album ? type::strong : type::body, l.title, {left, middle - 18, right, middle + 1}, ink);
     p.text(type::minor, l.line, {words, middle + 1, right, middle + 17}, c.ink_secondary);
-    if (!album) p.text(m_look.fine, l.length, {right, in.top, in.right, in.bottom}, c.ink_faint, side::right);
+    if (!album) p.text(m_look.fine, l.length, {right, in.top, end, in.bottom}, c.ink_faint, side::right);
 }
 
 // ---- With a place of its own ------------------------------------------------------------------------------------------

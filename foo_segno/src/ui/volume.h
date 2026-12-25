@@ -9,7 +9,7 @@ class volume : public part {
 public:
     explicit volume(const page_tools& t) : m_tools(t) {}
     void draw(painter& p, const paints& c) override;
-    bool press(point at, bool twice) override;
+    bool press(point at, mouse_press c) override;
     void drag(point at) override;
     void wheel(float notches) override { by(notches * 0.05f); }
     int stops() const override { return 1; }

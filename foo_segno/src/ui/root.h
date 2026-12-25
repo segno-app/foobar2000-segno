@@ -26,11 +26,14 @@ public:
     virtual caption_colours caption() const = 0;
     virtual void windows_colours_changed() = 0; // high contrast on or off
 
+    bool carries() const { return m_carries; } // see carry()
     void pointer(std::optional<point> at); // nothing: the mouse has left
-    void press(point at, bool twice);
+    void press(point at, mouse_press c);
     void release(point at);
     void cancel_press();
     void wheel(float notches);
+    // For what is at this place, or, without one, for what has the keyboard: then `at` gets the place to open it at.
+    menu menu_at(std::optional<point>& at);
     bool resizing() const; // the mouse needs the shape for changing a width
     hint tip() const;      // for where the mouse is, after draw()
 
@@ -45,12 +48,23 @@ protected:
     // Those that can be used now, in reading order. Where two lie over each other, the later one gets the mouse.
     virtual std::vector<part*> parts() = 0;
     virtual part* find(point at);
+    virtual bool keeps_keyboard() const { return false; } // Tab goes round in what there is
 
     // Around everything that changes which parts there are: nothing is told to a part that is not shown any more. If that
     // one has the keyboard, it goes to the first stop of `front`, as soon as that has any. What was shown must still exist then.
     void let_go();
     void take_up(part& front);
     void set_focus(part* to, int stop);
+    // From now on the mouse carries something through the panel, and no part gets it: carried() says where it is, put_down() where it was let
+    // go, or without a place that it was taken away.
+    void carry();
+    virtual void carried(point) {}
+    virtual void put_down(std::optional<point>) {}
+    void go_into(part& to); // its first stop has the keyboard, as soon as it has any
+    // Something lies over all others for a while. The keyboard, when it is in use, goes there, and afterwards back to where it was.
+    void go_over(part& over, bool with_keyboard = false);
+    void come_back();
+    bool has_keyboard(const part& p) const { return &p == m_focused && has_keyboard(); }
 
     // Time for all of these. A part can move under a mouse that rests, so what the mouse is on is worked out again.
     float step_parts(passed t, std::span<part* const> all);
@@ -63,7 +77,10 @@ private:
     void go_to_first();
     bool has_keyboard() const { return m_focused && m_focused->focused() >= 0; }
     part* m_focused = nullptr; // after a click its stop is -1: Tab goes on from there, but Space stays foobar2000's
+    bool m_carries = false;
     bool m_waits = false;      // for the first stop of m_focused, which has none yet
+    part* m_under = nullptr;   // what had the keyboard before go_over(); it can be gone meanwhile
+    int m_under_stop = -1;
     bool m_keyboard = true;
 };
 

@@ -168,6 +168,14 @@ TEST(ground_flat, "FB-UI-03: Now Playing's ground is the cover's own colour ever
     CHECK(s.green(200, 305) < 20);
 }
 
+TEST(field_on_light, "FB-UI-03: a text field over a light Now Playing is light too, with dark letters") {
+    auto colours = standard_now_playing;
+    std::swap(colours.ground, colours.ink);
+    const auto page = caption_of(now_playing_paints(colours));
+    const auto field = field_of(now_playing_paints(colours));
+    CHECK(field.ground == page.ground && field.here == page.ground && field.ink == page.ink);
+}
+
 TEST(shadow_ends, "FB-UI-03: the shadow on the flat ground has no straight steps: one colour gives way to the next pixel by pixel") {
     painter p;
     sheet s(800, 800);

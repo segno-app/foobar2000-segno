@@ -1,6 +1,7 @@
 #include "ui/text_field.h"
 
 #include "look/measures.h"
+#include "ui/keys.h"
 
 #include <commctrl.h>
 
@@ -12,6 +13,8 @@ namespace segno {
 
 using namespace measure;
 
+constexpr WPARAM ctrl_f = 6, ctrl_backspace = 0x7F; // as letters
+
 void text_field::open() {
     if (m_edit || !m_tools.window) return;
     const auto instance = reinterpret_cast<HINSTANCE>(GetWindowLongPtrW(m_tools.window, GWLP_HINSTANCE));
@@ -22,10 +25,12 @@ void text_field::open() {
     SetWindowSubclass(m_edit, procedure, 0, reinterpret_cast<DWORD_PTR>(this));
     m_place = {};
     m_height = 0;
+    text(std::exchange(m_text, {}));
 }
 
 void text_field::close() {
     if (m_edit) {
+        if (here()) SetFocus(m_tools.window);
         RemoveWindowSubclass(m_edit, procedure, 0);
         DestroyWindow(std::exchange(m_edit, nullptr));
     }
@@ -34,13 +39,22 @@ void text_field::close() {
 }
 
 std::wstring text_field::text() const {
-    std::wstring t(m_edit ? static_cast<size_t>(GetWindowTextLengthW(m_edit)) : 0, L'\0');
+    if (!m_edit) return m_text;
+    std::wstring t(static_cast<size_t>(GetWindowTextLengthW(m_edit)), L'\0');
     if (!t.empty()) t.resize(static_cast<size_t>(GetWindowTextW(m_edit, t.data(), static_cast<int>(t.size()) + 1)));
     return t;
 }
 
 void text_field::text(const std::wstring& t) {
-    if (m_edit) SetWindowTextW(m_edit, t.c_str());
+    if (!m_edit) {
+        m_text = t;
+        return;
+    }
+    SetWindowTextW(m_edit, t.c_str());
+}
+
+void text_field::select_all() {
+    if (m_edit) SendMessageW(m_edit, EM_SETSEL, 0, -1);
 }
 
 void text_field::lock(bool on) {
@@ -61,13 +75,13 @@ void text_field::show(const rect& area, float scrolled) {
         m_height = high;
     }
     const float middle = centre(area).y - scrolled;
-    const RECT to{pixels(area.left + field_side), pixels(middle - 10), pixels(area.right - field_side), pixels(middle + 10)};
+    const RECT to{pixels(area.left + (m_letters_from > 0 ? m_letters_from : field_side)), pixels(middle - 10), pixels(area.right - field_side), pixels(middle + 10)};
     if (EqualRect(&to, &m_place)) return;
     m_place = to;
     SetWindowPos(m_edit, nullptr, to.left, to.top, to.right - to.left, to.bottom - to.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-bool text_field::press(point, bool) {
+bool text_field::press(point, mouse_press) {
     focus(0);
     return false;
 }
@@ -96,10 +110,14 @@ void text_field::draw(painter& p, const paints& c) {
     p.edge(r, corner, 1, c.field_edge);
     const float line = here ? 2.f : 1.f;
     p.box({r.left + 1, r.bottom - line, r.right - 1, r.bottom}, 0, here ? c.accent : c.field_line);
-    if (const auto now = field_of(c); now != m_colours) {
-        m_colours = now;
-        if (m_edit) InvalidateRect(m_edit, nullptr, TRUE);
-    }
+    take_colours(c);
+}
+
+void text_field::take_colours(const paints& c) {
+    const auto now = field_of(c);
+    if (now == m_colours) return;
+    m_colours = now;
+    if (m_edit) InvalidateRect(m_edit, nullptr, TRUE);
 }
 
 // ---- Its window -------------------------------------------------------------------------------------------------------
@@ -115,13 +133,20 @@ LRESULT CALLBACK text_field::procedure(HWND w, UINT m, WPARAM wp, LPARAM lp, UIN
 LRESULT text_field::message(UINT m, WPARAM wp, LPARAM lp) {
     const HWND w = m_edit;
     switch (m) {
+    case WM_COMMAND: // from this window itself, by way of the panel's
+        if (HIWORD(wp) == EN_CHANGE && m_do.changed) later(m_do.changed);
+        return 0;
+    case WM_SYSKEYDOWN:
+        if (m_do.key && !alt_gr() && m_do.key(key_now(wp))) return 0;
+        break;
     case WM_KEYDOWN:
+        if (m_do.key && !alt_gr() && m_do.key(key_now(wp))) return 0;
         if (wp == VK_TAB) return SendMessageW(m_tools.window, m, wp, lp);
         if (wp == VK_RETURN) return later(m_do.entered), 0;
         if (wp == VK_ESCAPE) return later(m_do.escaped), 0;
         break;
     case WM_CHAR:
-        if (wp == L'\t' || wp == L'\r' || wp == VK_ESCAPE) return 0; // done above; Windows would beep
+        if (wp == L'\t' || wp == L'\r' || wp == VK_ESCAPE || wp == ctrl_f || wp == ctrl_backspace) return 0; // done above; Windows would beep
         break;
     case WM_SETFOCUS:
     case WM_KILLFOCUS:

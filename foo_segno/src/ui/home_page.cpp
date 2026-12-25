@@ -3,7 +3,9 @@
 #include "look/measures.h"
 #include "ui/album_view.h"
 #include "ui/facts.h"
+#include "ui/menus.h"
 #include "ui/playing.h"
+#include "ui/playlist_view.h"
 
 #include <cmath>
 #include <iterator>
@@ -24,9 +26,9 @@ home_page::home_page(const page_tools& t)
       m_beside(t, L"Recently played", {.gap = home_gap, .most = home_most, .rows = 2}, albums_of(recent, 1)),
       m_added(t, L"New in library", {.gap = new_gap, .most = new_most, .words = true, .rows = 1}, albums_of(added)),
       m_best(t, L"Best new", {.gap = best_gap, .most = best_most, .rows = 2}, albums_of(best)),
-      // There is no page for a playlist yet, so its cover only plays it.
       m_lists(t, L"Playlists", {.gap = new_gap, .most = new_most, .words = true},
-          {.play = [this](size_t i) { m_tools.segno.play(service::playlist_id{m_playlists[i].id}); }}),
+          {.open = [this](size_t i) { m_tools.open(std::make_unique<playlist_view>(m_tools, m_playlists[i])); }, .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_playlists[i]); },
+              .menu_of = [this](size_t i) { return playlist_menu(m_tools, m_playlists[i]); }, .drag_of = [this](size_t i) { return dragged_playlist(m_playlists[i]); }}),
       m_trouble(t, [this] { load(); }) {
     load();
 }
@@ -34,7 +36,7 @@ home_page::home_page(const page_tools& t)
 tiles::actions home_page::albums_of(int which, size_t skip) {
     const auto of = [this, which, skip](size_t i) -> const album& { return (which == recent ? m_recent : m_got[static_cast<size_t>(which)].albums)[i + skip]; };
     return {.open = [this, of](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, of(i))); },
-        .play = [this, of](size_t i) { play_or_go_on(m_tools.segno, of(i)); }};
+        .play = [this, of](size_t i) { play_or_go_on(m_tools.segno, of(i)); }, .menu_of = [this, of](size_t i) { return album_menu(m_tools, of(i)); }, .drag_of = [of](size_t i) { return dragged_album(of(i)); }};
 }
 
 void home_page::load() {

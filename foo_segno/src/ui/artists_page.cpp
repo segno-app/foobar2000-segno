@@ -3,6 +3,7 @@
 #include "look/measures.h"
 #include "ui/artist_view.h"
 #include "ui/facts.h"
+#include "ui/menus.h"
 
 namespace segno {
 
@@ -11,7 +12,8 @@ using namespace measure;
 artists_page::artists_page(const page_tools& t)
     : m_tools(t),
       m_covers(t, {.gap = artists_gap, .most = artists_most, .words = true},
-          {.open = [this](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, m_artists[i].id, m_artists[i].name)); }}),
+          {.open = [this](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, m_artists[i].id, m_artists[i].name)); },
+              .menu_of = [this](size_t i) { return artist_menu(m_tools, m_artists[i]); }, .drag_of = [this](size_t i) { return dragged_artist(m_artists[i]); }}),
       m_trouble(t, [this] { load(); }) {
     load();
 }

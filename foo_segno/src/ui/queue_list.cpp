@@ -1,0 +1,117 @@
+#include "ui/queue_list.h"
+
+#include "look/measures.h"
+#include "ui/facts.h"
+#include "ui/menus.h"
+#include "ui/queue_lines.h"
+
+namespace segno {
+
+using namespace measure;
+
+static dragged dragged_rows(const page_tools& t, const song_list& list, size_t line) {
+    const auto& of = list.lines()[line];
+    dragged made{.rows = list.rows_of(line), .title = of.title, .cover = of.cover};
+    if (of.is_song() && made.rows.size() > 1) made.title = count_of(static_cast<int>(made.rows.size()), L"song");
+    const auto& entries = t.segno.live().entries; // a song in an album's block has no cover of its own to show
+    if (const size_t first = made.rows.empty() ? entries.size() : made.rows.front().index; first < entries.size() && entries[first].song) made.cover = entries[first].song->cover;
+    return made;
+}
+
+queue_list::queue_list(const page_tools& t, song_list::look l)
+    : song_scroll(t, l, {.play = [&t](const song_line& line) { t.segno.jump_to({line.index, line.song_id}); },
+                            .menu_of = [&t, this](size_t line) { return queue_menu(t, m_rows, line); },
+                            .drag_of = [&t, this](size_t line) { return dragged_rows(t, m_rows, line); }}),
+      m_tools(t) {}
+
+told queue_list::answered() {
+    m_waits = true;
+    return m_tools.arrives<outcome>(alive(), [this](outcome) { m_waits = false; }); // a line for the user comes by itself
+}
+
+// ---- What the mouse carries -------------------------------------------------------------------------------------------
+
+std::string queue_list::id_at(size_t row) const {
+    for (const auto& l : m_rows.lines())
+        if (l.is_song() && l.index == row) return l.song_id;
+    const auto& all = m_tools.segno.live().entries; // it is beyond the part that is shown
+    return row < all.size() ? all[row].song_id : "";
+}
+
+static bool stays(const std::vector<service::queue_row>& rows, size_t gap) {
+    return !rows.empty() && rows.back().index - rows.front().index + 1 == rows.size() && index_in_gap(rows, gap) == rows.front().index;
+}
+
+void queue_list::carry(std::optional<point> at, const dragged& what) {
+    m_over = at;
+    m_gap = at ? m_rows.gap_at(std::clamp(at->y, area().top, area().bottom) + m_scroll.y()) : std::nullopt;
+    if (m_gap && stays(what.rows, m_gap->before)) m_gap.reset();
+    if (!m_gap) return;
+    m_before = m_gap->before ? id_at(m_gap->before - 1) : "";
+    m_after = id_at(m_gap->before);
+}
+
+void queue_list::drop(const dragged& what) {
+    const auto gap = std::exchange(m_gap, std::nullopt);
+    m_over.reset();
+    if (!gap) return;
+    if (!what.rows.empty()) move(what.rows, gap->before);
+    else m_tools.segno.insert_at(what.of, {gap->before, m_before, m_after}, alive(), answered());
+}
+
+float queue_list::step(passed t) {
+    const float next = song_scroll::step(t);
+    if (!m_over || m_scroll.most() <= 0) return next;
+    const float above = area().top + scroll_strip - m_over->y, below = m_over->y - (area().bottom - scroll_strip);
+    const float by = above > 0 && m_scroll.y() > 0 ? -1.f : below > 0 && m_scroll.y() < m_scroll.most() ? 1.f : 0.f;
+    if (by == 0) return next;
+    m_scroll.by(by * drop_scroll * t.seconds);
+    return 0;
+}
+
+void queue_list::draw(painter& p, const paints& c) {
+    song_scroll::draw(p, c);
+    if (!m_gap) return;
+    const float y = std::clamp(m_gap->line - m_scroll.y(), area().top + drop_line, area().bottom - drop_line);
+    p.box({area().left + plate_out, y - drop_line / 2, area().right - plate_out, y + drop_line / 2}, drop_line / 2, c.accent);
+}
+
+// ---- The keyboard, and the edits --------------------------------------------------------------------------------------
+
+void queue_list::move(std::vector<service::queue_row> rows, size_t gap) {
+    const size_t to = index_in_gap(rows, gap);
+    m_tools.segno.move_rows(std::move(rows), to, alive(), answered());
+}
+
+std::optional<size_t> queue_list::gap_beside(size_t line, bool down) const {
+    const auto& lines = m_rows.lines();
+    const auto rows = m_rows.rows_of(line);
+    if (rows.empty()) return {};
+    const size_t first = rows.front().index, last = rows.back().index;
+    const bool album = !lines[line].is_song();
+    if (down) {
+        size_t next = line;
+        while (next < lines.size() && (!lines[next].is_song() || lines[next].index <= last)) ++next; // the first song after them
+        if (next >= lines.size()) return {};
+        if (album && !lines[next - 1].is_song()) return m_rows.rows_of(next - 1).back().index + 1;
+        return lines[next].index + 1;
+    }
+    size_t before = line;
+    while (before > 0 && (!lines[before].is_song() || lines[before].index >= first)) --before;
+    if (!lines[before].is_song() || lines[before].index >= first) return {};
+    while (album && lines[before].of == song_line::kind::song && before > 0) --before; // to its heading
+    return lines[before].index;
+}
+
+bool queue_list::key(const key_press& k) {
+    const int line = m_rows.focused() < 0 ? -1 : m_rows.chosen();
+    const bool moves = k.alt && !k.ctrl && !k.shift && (k.code == VK_UP || k.code == VK_DOWN), removes = k.plain() && k.code == VK_DELETE;
+    if (line < 0 || (!moves && !removes)) return song_scroll::key(k);
+    if (m_waits || (removes && k.again)) return true; // a key that is held would empty the queue
+    const auto at = static_cast<size_t>(line);
+    if (removes) m_tools.segno.remove_rows(m_rows.rows_of(at), alive(), answered());
+    else if (const auto gap = gap_beside(at, k.code == VK_DOWN)) move(m_rows.rows_of(at), *gap);
+    return true;
+}
+
+} // namespace segno

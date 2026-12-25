@@ -14,4 +14,7 @@ std::vector<song_line> queue_lines(const live& l);
 std::pair<size_t, size_t> playing_part(const live& l);
 std::vector<song_line> part_lines(const live& l, std::pair<size_t, size_t> part);
 
+// Where the first of these rows stands once they are moved into the gap before the row `gap`.
+size_t index_in_gap(const std::vector<service::queue_row>& rows, size_t gap);
+
 } // namespace segno
