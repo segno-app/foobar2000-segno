@@ -190,6 +190,8 @@ void player::stopped(stop_by how) {
     if (ended_badly()) return;
     let_go();
     if (!m_heard && m_place == 0 && !m_starts.has_given_sound(opened)) return tell(segno_unplayable, std::exchange(m_start, 0));
+    // foobar2000 calls it the end of the file, too, when its output cannot be opened or goes away.
+    if (!m_starts.has_finished(opened)) return tell(segno_no_output, std::exchange(m_start, 0), static_cast<uint64_t>(m_place));
     heard();
     // Without a gap to the next one: foobar2000 also stops there when it could not open that. Then the core takes it out (REQ-SND-07).
     const bool next_is_fine = m_starts.fate_of(m_next) == starts::fate::fine;

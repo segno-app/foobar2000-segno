@@ -113,9 +113,11 @@ TEST(player_goes_on_without_a_gap, "the next song is told as advanced and heard 
 TEST(player_ends, "the end of the last song, and foobar2000's Stop After Current") {
     stage s;
     s.sounds(1);
+    s.all.finished(1, true);
     s.play.stopped(player::stop_by::end);
     CHECK((s.told == stage::list{"ended 1 0"}) && s.pressed.empty() && !s.all.allowed(1));
     s.sounds(2, 3);
+    s.all.finished(2, true);
     s.play.stopped(player::stop_by::after_current);
     CHECK(s.told.empty() && (s.pressed == stage::list{"pause"}));
     s.sounds(4);
@@ -142,8 +144,22 @@ TEST(player_says_why_a_song_failed, "broken bytes, a damaged file and one that n
     // One so short that no place was seen was heard all the same.
     s.load(5);
     s.all.gave_sound(5);
+    s.all.finished(5, true);
     s.play.stopped(player::stop_by::end);
     CHECK(s.told.back() == "ended 5 0" && s.told[s.told.size() - 2] == "sounding 5 0");
+}
+
+TEST(player_has_no_output, "an output that cannot be opened or goes away pauses the live queue at its place, though foobar2000 calls it the end (FB-PLY-01)") {
+    stage s;
+    s.load(1);
+    s.play.plays(1);
+    s.clear();
+    s.all.gave_sound(1); // foobar2000 opens its output for the first samples
+    s.play.stopped(player::stop_by::end);
+    CHECK((s.told == stage::list{"no output 1 0"}) && s.pressed.empty() && !s.play.plays_segno());
+    s.sounds(2, 3);
+    s.play.stopped(player::stop_by::after_current); // the next one waits, so it looks like that
+    CHECK((s.told == stage::list{"no output 2 100"}) && s.pressed.empty() && !s.all.allowed(3));
 }
 
 TEST(player_is_silent_after_stop, "a stop ends a start that has not sounded yet, and what foobar2000 opens late may not sound") {
@@ -258,6 +274,7 @@ TEST(player_skips_a_next_song_that_does_not_open, "a next song that cannot be op
     s.play.plays(2);                                              // foobar2000 says so all the same
     CHECK((s.told == stage::list{"advanced 1 2", "unplayable 2 0"}) && s.out.said.back() == "stop" && !s.play.plays_segno());
     s.sounds(3, 4);
+    s.all.finished(3, true);
     s.all.ended_badly(4, starts::fate::broke);
     s.play.stopped(player::stop_by::after_current); // or it stops there
     CHECK((s.told == stage::list{"ended 3 0"}) && s.pressed.empty() && s.out.said.empty());
@@ -355,6 +372,7 @@ TEST(player_drops_what_was_decoded_ahead, "a next song that is replaced after fo
     s.clear();
     s.play.plays(3); // it passes by without a sample
     CHECK(s.told.empty() && s.out.said.empty());
+    s.all.finished(1, true);
     s.play.stopped(player::stop_by::end);
     CHECK((s.told == stage::list{"ended 1 0"}));
 }

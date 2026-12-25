@@ -65,7 +65,7 @@ smallest size in Windows' question for it, `WM_GETMINMAXINFO`.
 
 | Id | Requirement | Check |
 |---|---|---|
-| FB-PLY-01 | foobar2000 plays Segno's songs with its own output, volume and signal processing. | S, H |
+| FB-PLY-01 | foobar2000 plays Segno's songs with its own output, volume and signal processing. When that output cannot be opened or goes away, the live queue is paused at its place, and a notice says why. | T, S, H |
 | FB-PLY-02 | foobar2000's Play, Pause, Stop, Next, Previous and seek commands and the media keys control the live queue while music from Segno plays here. | S, H |
 | FB-PLY-03 | When the user starts a file of their own, it plays, and the live queue is paused at its place. It is never changed by that. | T, S |
 | FB-PLY-04 | A file of the user's own gives way to a start on this computer and to Play On from another device. It does not give way when Play is pressed on another device: that start fails there. | T, S |
