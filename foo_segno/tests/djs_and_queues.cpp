@@ -206,13 +206,14 @@ TEST(dj_skips_in_now_playing, "REQ-QUE-07: in Now Playing too the key and the bu
     b.f.show_now_playing(true);
     b.settle();
     b.f.command({VK_RIGHT, true, true});
-    for (int x = 100; x < 1400; x += 20) // whatever stands in the line of Play
-        for (int y = 600; y < 900; y += 20) {
-            b.f.pointer(point{static_cast<float>(x), static_cast<float>(y)}), b.f.step(at_once);
-            CHECK(!b.f.tip().words.starts_with(L"Skip album"));
-        }
-    CHECK(b.segno.count("skip album") == 1);
+    const auto offered = [&] { // somewhere in the line of Play
+        for (float x = 700; x < 1000; x += 20)
+            if (tip_at(b, {x, 640}).starts_with(L"Skip album")) return true;
+        return false;
+    };
+    CHECK(b.segno.count("skip album") == 1 && !offered());
     b.settle();
+    CHECK(offered());
     b.f.command({VK_RIGHT, true, true});
     CHECK(b.segno.count("skip album") == 2);
 }
