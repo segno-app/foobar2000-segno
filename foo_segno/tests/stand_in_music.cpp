@@ -10,26 +10,24 @@ struct sketch {
     const char* cover;
     const wchar_t *name, *artist;
     int rating, heard; // per cent
-    int year, accent;
+    int year;
 };
 constexpr std::array sketches = std::to_array<sketch>({
-    {"light", L"Paper Garden", L"Odalys Finch", 4, 0, 2025, 0}, {"11", L"Blue Blocks", L"Tessel", 0, 0, 2019, 0},
-    {"17", L"Amber Range", L"Corin Vale", 5, 0, 2021, 1}, {"15", L"Soft Collisions", L"Neve Arbour", 0, 45, 2022, 0},
-    {"06", L"Reed Music", L"Orrin Tam", 0, 0, 2018, 2}, {"21", L"Spruce Hour", L"Lanternfold", 4, 0, 2020, 2},
-    {"03", L"Quarter Turns", L"Tessel", 3, 0, 2017, 1}, {"12", L"Orbit Practice", L"Mave Ostrow", 0, 70, 2024, 0},
-    {"05", L"Fire Season", L"Lanternfold", 0, 0, 2023, 1}, {"09", L"Cold Harbour", L"Corin Vale", 4, 0, 2016, 0},
-    {"19", L"Red Notice", L"Tessel", 0, 0, 2024, 1}, {"23", L"Night Swim", L"Neve Arbour", 5, 25, 2023, 0},
-    {"14", L"Rose Static", L"Orrin Tam", 0, 0, 2021, 1}, {"00", L"Harbour Sun", L"Vesper Mill", 4, 0, 2015, 1},
-    {"01", L"Pink Massif", L"Corin Vale", 0, 0, 2022, 1}, {"10", L"Contour", L"Isobar Club", 0, 60, 2020, 0},
-    {"04", L"Spirograph", L"Mave Ostrow", 3, 0, 2019, 1}, {"13", L"Wine Forest", L"Lanternfold", 0, 0, 2018, 1},
-    {"22", L"Green Signal", L"Orrin Tam", 5, 0, 2024, 2}, {"08", L"White Night", L"Vesper Mill", 0, 0, 2017, 0},
-    {"02", L"Heartland Map", L"Isobar Club", 4, 0, 2023, 2}, {"20", L"Zero Orbit", L"Mave Ostrow", 0, 0, 2025, 0},
-    {"16", L"Paper Moon Bay", L"Vesper Mill", 0, 35, 2016, 0}, {"07", L"Smoke Study", L"Neve Arbour", 0, 0, 2015, 0},
-    {"green", L"Terraces", L"Field & Ferro", 4, 0, 2024, 2}, {"red", L"The Long Red Hour", L"Halcyon Rook", 5, 0, 2025, 1},
-    {"18", L"Gold Isobars", L"Isobar Club", 0, 0, 2021, 1},
+    {"light", L"Paper Garden", L"Odalys Finch", 4, 0, 2025}, {"11", L"Blue Blocks", L"Tessel", 0, 0, 2019},
+    {"17", L"Amber Range", L"Corin Vale", 5, 0, 2021}, {"15", L"Soft Collisions", L"Neve Arbour", 0, 45, 2022},
+    {"06", L"Reed Music", L"Orrin Tam", 0, 0, 2018}, {"21", L"Spruce Hour", L"Lanternfold", 4, 0, 2020},
+    {"03", L"Quarter Turns", L"Tessel", 3, 0, 2017}, {"12", L"Orbit Practice", L"Mave Ostrow", 0, 70, 2024},
+    {"05", L"Fire Season", L"Lanternfold", 0, 0, 2023}, {"09", L"Cold Harbour", L"Corin Vale", 4, 0, 2016},
+    {"19", L"Red Notice", L"Tessel", 0, 0, 2024}, {"23", L"Night Swim", L"Neve Arbour", 5, 25, 2023},
+    {"14", L"Rose Static", L"Orrin Tam", 0, 0, 2021}, {"00", L"Harbour Sun", L"Vesper Mill", 4, 0, 2015},
+    {"01", L"Pink Massif", L"Corin Vale", 0, 0, 2022}, {"10", L"Contour", L"Isobar Club", 0, 60, 2020},
+    {"04", L"Spirograph", L"Mave Ostrow", 3, 0, 2019}, {"13", L"Wine Forest", L"Lanternfold", 0, 0, 2018},
+    {"22", L"Green Signal", L"Orrin Tam", 5, 0, 2024}, {"08", L"White Night", L"Vesper Mill", 0, 0, 2017},
+    {"02", L"Heartland Map", L"Isobar Club", 4, 0, 2023}, {"20", L"Zero Orbit", L"Mave Ostrow", 0, 0, 2025},
+    {"16", L"Paper Moon Bay", L"Vesper Mill", 0, 35, 2016}, {"07", L"Smoke Study", L"Neve Arbour", 0, 0, 2015},
+    {"green", L"Terraces", L"Field & Ferro", 4, 0, 2024}, {"red", L"The Long Red Hour", L"Halcyon Rook", 5, 0, 2025},
+    {"18", L"Gold Isobars", L"Isobar Club", 0, 0, 2021},
 });
-// As Segno would serve them. The first is its own fallback.
-constexpr accent accents[] = {{0x47949C, 0x68BEC7, 0xFFFFFF, 0x3A7B82}, {0xC9573A, 0xF0957B, 0xFFFFFF, 0xA8432C}, {0x5C9A6E, 0x8CC79B, 0xFFFFFF, 0x47805A}};
 
 struct line {
     const wchar_t* title;
@@ -61,7 +59,6 @@ const std::vector<album>& invented_albums() {
             a.by = {{s.artist, artist_id}};
             a.year = a.original_year = s.year;
             a.cover = {s.cover};
-            a.accent = accents[s.accent];
             a.rating = s.rating;
             a.media = L"CD";
             for (const line& l : lines_of(s.cover)) a.duration += (l.minutes * 60 + l.seconds) * 1000, ++a.song_count;

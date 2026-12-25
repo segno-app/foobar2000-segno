@@ -30,7 +30,7 @@ stand_in::stand_in(int album_count, bool signed_in) : state(signed_in ? connecti
     }
     now.devices = {{"here", L"Studio", L"foobar2000", true, device_kind::desktop, true}, {"phone", L"Pixel 9", L"Segno", false, device_kind::phone},
         {"kitchen", L"Kitchen", L"Segno", false, device_kind::web}};
-    lists = {{.id = "p1", .name = L"Road Trip", .song_count = 9, .duration = 2820000, .cover = {"17"}, .accent = all[0].accent, .read_only = false, .version = 7},
+    lists = {{.id = "p1", .name = L"Road Trip", .song_count = 9, .duration = 2820000, .cover = {"17"}, .read_only = false, .version = 7},
         {.id = "p2", .name = L"Quiet Mornings", .song_count = 9, .duration = 2820000, .mosaic = {all[1].cover, all[2].cover, all[3].cover, all[4].cover}},
         {.id = "p3", .name = L"Someday", .read_only = false}};
     // Earlier queues: the live one, one that stopped in its third album of eight, one of a single album, one that was played to its end.
@@ -120,7 +120,6 @@ void stand_in::set_song(int row, int64_t ms) {
     now.can_go_next = row + 1 < static_cast<int>(m_queue.size());
     now.now = live::playing{s.id, s.album_id, a->by.front().artist_id, s.title, s.artist_name, s.album_name, s.year, s.cover, a->rating, s.duration};
     m_place = static_cast<double>(ms);
-    if (!m_colour_of_page) showing_playing();
 }
 
 void stand_in::press(button b) {
@@ -386,24 +385,6 @@ void stand_in::rate(std::string id, int rating, int was) {
     if (auto* const a = find(id)) a->rating = m_rated.rating;
     if (now.now && now.now->album_id == id) now.now->album_rating = m_rated.rating;
     tell(change::rating);
-}
-
-// ---- The colour of the window -----------------------------------------------------------------------------------------
-
-void stand_in::showing(const cover_id&, std::optional<accent> a) {
-    m_colour_of_page = true;
-    if (!a || a == m_colour) return;
-    m_colour = a;
-    tell(change::colour);
-}
-
-void stand_in::showing_playing() {
-    m_colour_of_page = false;
-    const auto* const a = now.now ? find(now.now->album_id) : nullptr;
-    const auto to = a ? a->accent : std::nullopt;
-    if (to == m_colour) return;
-    m_colour = to;
-    tell(change::colour);
 }
 
 // ---- The library ------------------------------------------------------------------------------------------------------

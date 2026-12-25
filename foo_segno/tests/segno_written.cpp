@@ -25,12 +25,11 @@ json written() {
 template <class T>
 T update_of(const json& j) { return std::get<T>(read_update(j.dump())); }
 
-constexpr accent colours{0x102030, 0xFFFFFF, 0x000001, 0x000010, 0.5};
 const cover_id first{"cv_1"}, second{"cv_2"};
 
 void check_all(const album& a) {
     CHECK(a.id == "al_1" && a.name == L"Blue" && a.artist_name == L"Ann" && a.by.at(0).text == L"Ann" && a.by[0].artist_id == "ar_1");
-    CHECK(a.year == 2024 && a.original_year == 1999 && a.song_count == 4 && a.duration == 240000 && a.cover == first && a.accent == colours);
+    CHECK(a.year == 2024 && a.original_year == 1999 && a.song_count == 4 && a.duration == 240000 && a.cover == first);
     CHECK(a.rating == 3 && a.progress == progress::unfinished && near_to(a.heard, 0.375f));
     CHECK(a.resume && a.resume->index == 1 && a.resume->ms == 30000 && a.resume->device == L"Phone");
     CHECK(a.genres == std::vector<std::wstring>{L"Folk"} && a.label == L"Label" && a.catalogue == L"C 1" && a.edition == L"Remaster");
@@ -47,7 +46,7 @@ void check_all(const artist& a) {
 }
 void check_all(const playlist& p) {
     CHECK(p.id == "pl_1" && p.name == L"Mix" && p.owner == L"alice" && p.song_count == 9 && p.duration == 540000);
-    CHECK(p.mosaic == std::vector{first} && p.comment == L"For the road" && p.accent == colours && p.read_only && p.version == 3);
+    CHECK(p.mosaic == std::vector{first} && p.comment == L"For the road" && p.read_only && p.version == 3);
 }
 
 } // namespace
@@ -87,7 +86,6 @@ TEST(what_the_bridge_writes_about_the_queue, "every member of the bridge's updat
     const auto songs = update_of<songs_update>(all.at("songs"));
     check_all(songs.songs.at(0));
     CHECK((songs.missing == std::vector<std::string>{"so_2", "so_3", "so_4"}));
-    CHECK(update_of<accent>(all.at("colour")) == colours);
     const auto rated = update_of<rated_update>(all.at("rated"));
     CHECK(rated.album_id == "al_1" && rated.rating == 4);
     const auto notice = update_of<notice_update>(all.at("notice"));

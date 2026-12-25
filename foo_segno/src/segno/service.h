@@ -21,7 +21,6 @@ struct foobar_menus {
 enum class change {
     connection,
     live,    // the queue, the song, playing or paused; not the place that moves on
-    colour,  // of the window
     library, // what a visible page shows may be different: ask for it again
     rating,  // rated() has the album
     notice,  // notice() has the line for the user
@@ -56,7 +55,6 @@ public:
     virtual segno::connection connection() const = 0;
     virtual const segno::live& live() const = 0; // until the next change::live
     virtual int64_t place() const = 0;           // in the song, at this moment
-    virtual std::optional<accent> colour() const = 0;
     virtual std::wstring notice() const = 0;
     struct dislike { std::string dj_id, album_id; };
     virtual std::optional<dislike> notice_undo() const = 0; // the notice says that this was done, and Undo takes it back
@@ -154,11 +152,6 @@ public:
     virtual void repeat(enum live::repeat) = 0;
     virtual void play_on(std::string device_id) = 0;
     virtual void rate(std::string album_id, int rating, int was) = 0;
-
-    // The colour of the page in front, for Segno Core: nothing while it loads or when it has none.
-    virtual void showing(const cover_id&, std::optional<accent>) = 0;
-    virtual void showing_playing() = 0; // Now Playing, or a page without a colour of its own
-    virtual void showing_loading() = 0;
 
     // ---- foobar2000
     virtual float volume() const = 0; // 0 to 1, as its own slider shows it

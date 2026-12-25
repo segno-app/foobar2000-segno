@@ -15,13 +15,6 @@ struct cover_id {
     bool operator==(const cover_id&) const = default;
 };
 
-// 0xRRGGBB, as Segno gives them (§6.7). look/colours.h makes paints of them.
-struct accent {
-    uint32_t raw, text, on_accent, backdrop;
-    double strength = 0; // of the backdrop
-    bool operator==(const accent&) const = default;
-};
-
 // Artist names with the way to each artist: the texts in a row make the whole line.
 struct credit_part {
     std::wstring text;
@@ -39,7 +32,6 @@ struct album {
     int song_count = 0;
     int64_t duration = 0;
     cover_id cover;
-    std::optional<segno::accent> accent;
     int rating = 0; // 0: none
     segno::progress progress = progress::other;
     float heard = 0; // of an unfinished one, 0 to 1
@@ -91,7 +83,6 @@ struct playlist {
     int64_t duration = 0;
     cover_id cover;
     std::vector<cover_id> mosaic;
-    std::optional<segno::accent> accent;
     bool read_only = true; // not the user's own: it cannot be deleted
     int64_t version = 0;   // for deleting this one, and not a newer one
 };

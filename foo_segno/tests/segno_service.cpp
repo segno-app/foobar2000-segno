@@ -543,10 +543,6 @@ TEST(edits_name_their_songs, "edits say which songs were meant, and Segno Core l
            json{{"press", "load"}, {"what", {{"songs", {{"ids", {"so_8"}}}}}}, {"index", 0}, {"ms", 5}}));
     s.update({{"type", "notice"}, {"notice", "notAdded"}, {"about", nullptr}, {"reason", "empty"}});
     CHECK(s.segno->notice() == L"There are no songs in it");
-    s.segno->showing({"co"}, accent{1, 2, 3, 0xABCDEF, 0.5});
-    const json palette{{"raw", "#000001"}, {"text", "#000002"}, {"onAccent", "#000003"},
-                       {"backdrop", {{"color", "#abcdef"}, {"strength", 0.5}}}};
-    CHECK((s.bridge.presses.back()["page"]["own"] == json{{"cover", {{"id", "co"}, {"generated", false}}}, {"palette", palette}}));
 }
 
 TEST(edits_say_what_became_of_them,
@@ -849,8 +845,6 @@ TEST(the_bridges_json, "all that a page shows of an album, and headings in the w
                    {"userRating", 4},
                    {"createdAt", "2026-12-22T04:00:01.123Z"},
                    {"lastListenedAt", nullptr},
-                   {"accent",
-                    {{"raw", "#102030"}, {"text", "#ffffff"}, {"onAccent", "#000000"}, {"backdrop", {{"color", "#0a0B0c"}, {"strength", 0.25}}}}},
                    {"songCount", 4},
                    {"progress", "unfinished"},
                    {"resume",
@@ -866,7 +860,6 @@ TEST(the_bridges_json, "all that a page shows of an album, and headings in the w
     const auto& a = list.albums.at(0);
     CHECK(a.by.size() == 2 && a.by[0].artist_id == "ar" && a.by[1].artist_id.empty() && a.original_year == 1999);
     CHECK(a.edition == L"Remaster" && a.rating == 4 && a.created == 1797912001000 && a.last_heard == 0);
-    CHECK((a.accent == accent{0x102030, 0xFFFFFF, 0, 0x0A0B0C, 0.25}));
     CHECK(near_to(a.heard, 0.375f) && a.resume->device == L"Kitchen" && a.progress == progress::unfinished);
     std::vector<std::wstring> headings;
     for (const auto& h : list.headings) headings.push_back(h.text);

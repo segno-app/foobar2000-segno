@@ -175,10 +175,6 @@ void bridge_service::take(update u) {
                    },
                    [this](live_update& l) { take_live(std::move(l)); },
                    [this](songs_update& s) { take_songs(std::move(s)); },
-                   [this](accent a) {
-                       m_colour = a;
-                       tell(change::colour);
-                   },
                    [this](rated_update& r) {
                        if (m_live.now && m_live.now->album_id == r.album_id) m_live.now->album_rating = r.rating;
                        m_rated = {std::move(r.album_id), r.rating};
@@ -299,7 +295,6 @@ void bridge_service::forget() {
     m_place = {};
     m_songs.clear();
     m_missing.clear();
-    m_colour.reset();
     m_rated = {};
     m_known = {};
     m_earlier.clear();
@@ -312,7 +307,6 @@ void bridge_service::forget() {
     tell_later(change::connection);
     tell_later(change::live);
     tell_later(change::queues);
-    tell_later(change::colour);
 }
 
 void bridge_service::end_session(bool refused) {
@@ -649,17 +643,5 @@ void bridge_service::play_on(std::string device_id) {
 void bridge_service::rate(std::string album_id, int rating, int was) {
     m_bridge.press({{"press", "rate"}, {"albumId", album_id}, {"rating", rating}, {"was", was}});
 }
-
-void bridge_service::showing(const cover_id& cover, std::optional<accent> a) {
-    json palette;
-    if (a)
-        palette = {{"raw", colour_name(a->raw)},
-                   {"text", colour_name(a->text)},
-                   {"onAccent", colour_name(a->on_accent)},
-                   {"backdrop", {{"color", colour_name(a->backdrop)}, {"strength", a->strength}}}};
-    m_bridge.press({{"press", "showing"}, {"page", {{"own", {{"cover", to_json(cover)}, {"palette", palette}}}}}});
-}
-void bridge_service::showing_playing() { m_bridge.press({{"press", "showing"}, {"page", "playing"}}); }
-void bridge_service::showing_loading() { m_bridge.press({{"press", "showing"}, {"page", "loading"}}); }
 
 } // namespace segno

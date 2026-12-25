@@ -5,9 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include <charconv>
 #include <cstdio>
-#include <format>
 
 namespace segno {
 namespace {
@@ -37,20 +35,6 @@ std::vector<T> all(const json& j, T (*read)(const json&)) {
 
 cover_id to_cover(const json& j) { return {at(j, "id"), value(j, "generated", false)}; }
 cover_id cover(const json& j) { return has(j, "cover") ? to_cover(j["cover"]) : cover_id{}; }
-
-uint32_t to_colour(const json& j) {
-    const auto& name = j.get_ref<const std::string&>();
-    uint32_t colour = 0;
-    const char* const end = name.data() + name.size();
-    if (name.size() != 7 || name[0] != '#' || std::from_chars(name.data() + 1, end, colour, 16).ptr != end)
-        throw std::invalid_argument("not a colour");
-    return colour;
-}
-accent to_accent(const json& j) {
-    const auto& backdrop = at(j, "backdrop");
-    return {to_colour(at(j, "raw")), to_colour(at(j, "text")), to_colour(at(j, "onAccent")), to_colour(at(backdrop, "color")),
-            at(backdrop, "strength")};
-}
 
 // "2026-12-22T04:00:00.123Z" as milliseconds since 1970. Nothing shows less than a second.
 int64_t time(const json& j, const char* key) {
@@ -87,7 +71,6 @@ album to_album(const json& j) {
     a.song_count = value(j, "songCount", 0);
     a.duration = value<int64_t>(j, "durationMs");
     a.cover = cover(j);
-    if (has(j, "accent")) a.accent = to_accent(j["accent"]);
     a.rating = value(j, "userRating", 0);
     a.progress = to_progress(id(j, "progress"));
     if (has(j, "resume")) {
@@ -145,7 +128,6 @@ playlist to_playlist(const json& j) {
     p.duration = value<int64_t>(j, "durationMs");
     p.cover = cover(j);
     if (has(j, "mosaic")) p.mosaic = all(j["mosaic"], to_cover);
-    if (has(j, "accent")) p.accent = to_accent(j["accent"]);
     p.read_only = at(j, "readOnly");
     p.version = value<int64_t>(j, "version");
     return p;
@@ -302,7 +284,6 @@ update read_update(std::string_view text) {
     if (type == "connection") return to_connection(at(j, "state"));
     if (type == "live") return to_live(j);
     if (type == "songs") return songs_update{all(at(j, "songs"), to_song), at(j, "missing").get<std::vector<std::string>>()};
-    if (type == "colour") return to_accent(at(j, "palette"));
     if (type == "rated") return rated_update{at(j, "albumId"), at(j, "rating")};
     if (type == "readPageAgain") return library_changed{};
     if (type == "versions") return notice_update{words::versions(id(j, "versions"))};
@@ -354,8 +335,6 @@ search_results read_search(std::string_view text) {
 outcome read_deletion(std::string_view text) { return at(json::parse(text), "deleted") ? outcome::done : outcome::changed; }
 
 std::vector<float> read_waveform(std::string_view text) { return json::parse(text).get<std::vector<float>>(); }
-
-std::string colour_name(uint32_t colour) { return std::format("#{:06x}", colour); }
 
 player_command read_command(std::string_view text) {
     const json j = json::parse(text);

@@ -38,7 +38,6 @@ public:
     segno::connection connection() const override { return state; }
     const segno::live& live() const override { return now; }
     int64_t place() const override { return static_cast<int64_t>(m_place); }
-    std::optional<segno::accent> colour() const override { return state == segno::connection::signed_out ? std::nullopt : m_colour; }
     std::wstring notice() const override { return said; }
     std::optional<dislike> notice_undo() const override { return can_undo; }
     const std::vector<segno::earlier_queue>& earlier_queues() const override { return queues; }
@@ -99,10 +98,6 @@ public:
     void play_on(std::string device) override; // the music is there after two answers' time
     void rate(std::string album_id, int rating, int was) override;
 
-    void showing(const segno::cover_id&, std::optional<segno::accent>) override;
-    void showing_playing() override;
-    void showing_loading() override {} // the colour stays until the page has one
-
     float volume() const override { return m_volume; }
     void set_volume(float v) override { m_volume = v; }
     segno::foobar_menus foobar_menus() override;
@@ -134,8 +129,6 @@ private:
     };
     std::vector<listener> m_listeners;
     std::vector<segno::song> m_queue; // what now.entries point to
-    std::optional<segno::accent> m_colour;
-    bool m_colour_of_page = false;
     rated_album m_rated{};
     float m_volume = 0.68f;
 };

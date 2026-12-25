@@ -49,7 +49,7 @@ struct queues_update {
     std::vector<std::string> played_by; // the ids of their devices
 };
 struct nothing_new {}; // what no page shows, and what a later bridge may add
-using update = std::variant<nothing_new, connection, live_update, songs_update, accent, rated_update, library_changed, notice_update,
+using update = std::variant<nothing_new, connection, live_update, songs_update, rated_update, library_changed, notice_update,
                             pressed_update, queues_update>;
 update read_update(std::string_view json);
 
@@ -65,7 +65,6 @@ std::vector<float> read_waveform(std::string_view json);
 
 outcome read_deletion(std::string_view json); // done, or changed: it is another version by now
 
-std::string colour_name(uint32_t colour); // "#rrggbb"
 
 // What foobar2000 has to play
 struct cue {

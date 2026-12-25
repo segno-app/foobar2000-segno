@@ -59,7 +59,6 @@ public:
     segno::connection connection() const override { return m_connection; }
     const segno::live& live() const override { return m_live; }
     int64_t place() const override { return m_place.now(); }
-    std::optional<accent> colour() const override { return m_colour; }
     std::wstring notice() const override { return m_notice; }
     std::optional<dislike> notice_undo() const override { return m_undo; }
     const std::vector<earlier_queue>& earlier_queues() const override { return m_earlier; }
@@ -116,10 +115,6 @@ public:
     void repeat(enum live::repeat) override;
     void play_on(std::string device_id) override;
     void rate(std::string album_id, int rating, int was) override;
-
-    void showing(const cover_id&, std::optional<accent>) override;
-    void showing_playing() override;
-    void showing_loading() override;
 
     float volume() const override { return m_host.volume(); }
     void set_volume(float v) override { m_host.set_volume(v); }
@@ -210,7 +205,6 @@ private:
     running_place m_place;
     std::unordered_map<std::string, song> m_songs;
     std::vector<std::string> m_missing;
-    std::optional<accent> m_colour;
     std::wstring m_notice;
     rated_album m_rated{};
     struct listener {
