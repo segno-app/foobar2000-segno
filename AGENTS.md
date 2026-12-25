@@ -51,6 +51,8 @@ it, so a new clone and a new worktree do not have it yet: put it there before yo
 1. It builds without warnings, and its tests pass. A fixed fault has a test that failed before, where one is possible.
    The component: `scripts/check.ps1` ends with "all checks passed", with a screen connected, or it leaves some checks out and
    says so. In `bridge/`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked`.
+   `bridge/written.json` is what the bridge writes. When its test fails after a wanted change, put in what the test prints, then
+   run the component's tests.
 2. You looked at every page you changed, in the running foobar2000. `scripts/drive.ps1` steers a portable copy and takes
    pictures; `-Test moving` and `-Test still` show it with and without animations.
 3. The documents say what is true now, in the same commit.
