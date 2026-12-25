@@ -51,6 +51,12 @@ TEST(title_fits, "FB-UI-03: a title is as large as its line allows, a longer one
     p.look_at(point{100, 20});
     s.draw([&] { h.draw(p, {10, 10}, colour()); });
     CHECK(p.cut_text() == long_title);
+    h.fit(p, L"Donaudampfschifffahrtsgesellschaftskapitänsmützenband", 480, wide); // one word that no line has room for
+    s.draw([&] { h.draw(p, {10, 10}, standard_playing.ink); });
+    CHECK(h.lines() == 2);
+    int second = 0;
+    for (int x = 10; x < 490; ++x) second += s.red(x, 10 + 40 + 22) > 0;
+    CHECK(second > 100);
     h.fit(p, L"Salt Road", 400, {44, 28});
     p.look_at(point{100, 20});
     s.draw([&] { h.draw(p, {10, 10}, colour()); });

@@ -213,7 +213,7 @@ std::vector<std::wstring> painter::lines(type t, std::wstring_view s, float w) c
 ComPtr<IDWriteTextLayout> painter::title(std::wstring_view s, float size, float w, float line, int lines) const {
     ComPtr<IDWriteTextFormat> f;
     m_write->CreateTextFormat(m_titles, nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", &f);
-    f->SetWordWrapping(lines > 1 ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
+    f->SetWordWrapping(lines > 1 ? DWRITE_WORD_WRAPPING_EMERGENCY_BREAK : DWRITE_WORD_WRAPPING_NO_WRAP); // a word that is too long for a line goes on in the next
     f->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, line, line * 0.81f); // the same whatever font has the letters
     end_in_dots(f.Get());
     ComPtr<IDWriteTextLayout> layout;
