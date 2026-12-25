@@ -1,0 +1,48 @@
+[package]
+name = "segno-bridge"
+description = "Segno Core for the foobar2000 component: a C interface, with foobar2000 as the player"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+name = "segno_bridge"
+crate-type = ["cdylib"]
+
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+
+[dependencies]
+# Segno Core at a fixed commit. A newer one is a change of its own.
+segno-client = { git = "https://github.com/segno-app/segno-desktop.git", rev = "caf3738c815ad58f3fbeef346f0ca65c4f592352" }
+# The JSON that crosses the border.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Runs the core's futures: what pages read, signing in and out, and the updates.
+tokio = { version = "1.55", features = ["rt", "macros", "sync", "net", "time"] }
+# The core reports through tracing. This writes it into the log file (REQ-QLT-02).
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry", "std"] }
+# Windows' time zone, for the headings of dates (REQ-BRW-03).
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Time"] }
+
+[dev-dependencies]
+# The push channel of the fake Segno.
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+tokio = { version = "1.55", features = ["rt-multi-thread", "io-util"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"

@@ -1,2 +1,12 @@
 Segno for foobar2000
 Copyright 2026 The Segno Authors
+
+The component is built with these, which are not part of this repository:
+
+foobar2000 SDK, Copyright (c) Peter Pawlowski, under the BSD-like licence in its sdk-license.txt.
+pfc, part of that SDK, Copyright (C) Peter Pawlowski, under the zlib-like licence in its pfc-license.txt.
+Columns UI SDK (https://github.com/reupen/columns_ui-sdk), under the Zero-Clause BSD licence.
+Segno Core (https://github.com/segno-app/segno-desktop), Copyright 2026 The Segno Authors, under the Apache License 2.0,
+and the Rust crates it needs, each named with its version in bridge/Cargo.lock and under its own licence.
+
+A package of the component carries the licence texts of all of them.

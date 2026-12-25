@@ -47,6 +47,7 @@ it, so a new clone and a new worktree do not have it yet: put it there before yo
 ## When a change is ready
 
 1. It builds without warnings, and its tests pass. A fixed fault has a test that failed before, where one is possible.
+   In `bridge/`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked`.
 2. You looked at every page you changed, in the running foobar2000.
 3. The documents say what is true now, in the same commit.
 4. Somebody who did not write it has reviewed it, also for history notes, private names and missing document changes.

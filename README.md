@@ -5,7 +5,7 @@ A component that makes [foobar2000](https://www.foobar2000.org) for Windows a pl
 server in a window that the component draws itself, foobar2000 plays the music, and the live queue is shared with every
 other device that is signed in.
 
-**It is at the beginning: the repository holds the requirements and rules, and there is nothing to install yet.**
+**It is at the beginning: there is nothing to install yet.**
 
 ## How it fits together
 
@@ -15,6 +15,7 @@ other device that is signed in.
 | foobar2000 | Decodes and plays the songs |
 | [Columns UI](https://github.com/reupen/columns_ui) | Gives the component its place in foobar2000's window |
 | This component, `foo_segno` (C++) | Draws the pages with Direct2D and connects the three |
+| `bridge/` (Rust) | Segno Core as a DLL with a C interface, `bridge/include/segno_bridge.h`. It ships beside the component |
 
 ## Documents
 
@@ -25,6 +26,18 @@ other device that is signed in.
 | [SECURITY.md](SECURITY.md) | How to report a security problem |
 | [Design guide](https://github.com/segno-app/segno-desktop/blob/main/docs/design-guide.md) of the Segno desktop apps | The look and words. The requirements say which parts apply here |
 | [Segno's API](https://github.com/segno-app/segno/blob/v0.42.0/docs/api/api-v1.md) | What the server does |
+
+## Building
+
+The bridge needs [rustup](https://rustup.rs), which picks the version in `bridge/rust-toolchain.toml`, and Visual Studio 2022
+or its Build Tools with C++. In `bridge/`:
+
+```powershell
+cargo build --release --locked
+```
+
+The results are `target/release/segno_bridge.dll` and its import library `segno_bridge.dll.lib`. The first build fetches the
+crates and Segno Core.
 
 ## Taking part
 
