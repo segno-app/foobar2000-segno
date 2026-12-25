@@ -63,6 +63,8 @@ constexpr float album_title_line = 52, album_title_up = 8; // its letters begin 
 constexpr float page_artist_line = 28, page_facts_gap = 4, page_buttons_gap = 18, page_songs_gap = 22;
 constexpr float song_row = 40, disc_row = 40;
 constexpr float word_button_side = 16, word_button_end = 18, word_button_gap = 9, flat_button_side = 14, flat_button_gap = 6;
+constexpr float ways_button = 36;                            // beside Play, with the other ways to play
+constexpr float page_caption_line = 18, comment_line = 20;    // over the title of a playlist, and under its picture
 constexpr float details_gap = 20, details_line = 28, details_label = 92, details_row = 20, details_row_gap = 6;
 
 // Artists: their circles in the list, and the one on an artist's own page

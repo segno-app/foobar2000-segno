@@ -78,6 +78,7 @@ public:
     virtual void playlists(life, done<std::vector<playlist>>) = 0;
     virtual void album(std::string id, life, done<album_page>) = 0;
     virtual void artist(std::string id, life, done<artist_page>) = 0;
+    virtual void read_playlist(std::string /*id*/, life, done<playlist_page> then) { then({}); }
     virtual void djs(life, done<std::vector<dj>> then) { then({}); }
     virtual void search(std::wstring text, life, done<search_results>) = 0;
     // More of one kind, from this one on; 100 at most.
@@ -150,6 +151,9 @@ public:
     virtual void new_queue() {}                       // an empty one
     virtual void go_on_with(std::string /*queue_id*/) {} // an earlier one, where it stopped
     virtual void save_queue(std::wstring /*name*/, std::string /*queue_id*/, life, told then) { then(outcome::refused); } // as a new playlist; no notice
+
+    // changed: it is not this version any more, and nothing was deleted. One that is gone already is done.
+    virtual void delete_playlist(std::string /*id*/, int64_t /*version*/, life, told then) { then(outcome::refused); }
 
     // While a DJ plays. told: once another album plays.
     virtual void play_dj(std::string /*id*/) {}

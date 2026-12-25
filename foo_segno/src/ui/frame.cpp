@@ -5,7 +5,9 @@
 #include "ui/albums_page.h"
 #include "ui/artists_page.h"
 #include "ui/home_page.h"
+#include "ui/playlist_view.h"
 #include "ui/queues.h"
+#include "window/popup_menu.h"
 
 #include <cmath>
 
@@ -28,7 +30,8 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
       m_playing_colours(now_playing_paints(standard_now_playing)), m_covers(p, s, box),
       m_tools{p, m_covers, s, std::move(box), window, m_memory,
           [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
-          [this](question q) { ask(std::move(q)); }, m_alive},
+          [this](question q) { ask(std::move(q)); }, [this](menu m, point at) { show_menu(std::move(m), at); },
+          [this](const std::string& id) { forget_playlist(id); }, m_alive},
       m_pages(make_page(m_tools, section::home), section::home),
       m_now_playing(m_tools, [this] { show_now_playing(false); }), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
           [this](int stop) { set_focus(&m_sign_in, stop); }),
@@ -112,6 +115,16 @@ void frame::take_cover() {
 void frame::windows_colours_changed() {
     m_page_colours.go(page_paints(m_album));
     m_playing_colours.go(now_playing_paints(m_cover_colours));
+}
+
+// Later, as below. Afterwards nothing of the frame is touched: it can be gone.
+void frame::show_menu(menu m, point at) {
+    m_tools.box->post(m_alive, [this, m = std::move(m), at] {
+        if (!m_tools.window) return;
+        POINT p{std::lround(at.x * m_painter.scale()), std::lround(at.y * m_painter.scale())};
+        ClientToScreen(m_tools.window, &p);
+        segno::show_menu(m_tools.window, p, m, caption().dark);
+    });
 }
 
 void frame::open_menu(const rect& button) {
@@ -209,6 +222,19 @@ void frame::turn(int by) {
     m_pages.top().shown();
     come_from(static_cast<float>(by));
     take_up();
+}
+
+// Back and Forward do not lead to it, and what was before it is in front (REQ-BRW-12).
+void frame::forget_playlist(const std::string& id) {
+    close_flyout();
+    let_go();
+    const page* const shown = &m_pages.top();
+    const auto out = m_pages.drop([&](const page& p) {
+        const auto* const one = dynamic_cast<const playlist_view*>(&p);
+        return one && one->id() == id;
+    });
+    if (&m_pages.top() != shown) m_pages.top().shown(), come_from(-1);
+    take_up(); // while what had the keyboard is still there
 }
 
 // ---- Search -----------------------------------------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 #include "bench.h"
+#include "choose.h"
 #include "look/measures.h"
 #include "ui/menus.h"
 #include "ui/queue_lines.h"
@@ -6,16 +7,6 @@
 
 using namespace segno;
 
-static std::wstring words_of(const menu& m) {
-    std::wstring all;
-    for (const auto& item : m) all += (all.empty() ? L"" : L", ") + (item.words.empty() ? L"-" : item.words);
-    return all;
-}
-static void choose(const menu& m, std::wstring_view words) {
-    const auto item = std::ranges::find(m, words, &menu_item::words);
-    CHECK(item != m.end() && item->run);
-    if (item != m.end() && item->run) item->run();
-}
 static album album_with(const bench& b, std::string_view id) { return *std::ranges::find(b.segno.all, id, &album::id); }
 
 TEST(menu_album, "FB-UI-05: an album's menu has the guide's words in its order, and the first word says what its Play does") {
@@ -75,6 +66,8 @@ TEST(menu_playlist, "FB-UI-05: a playlist that plays can be paused and started a
     choose(playlist_menu(t, l), L"Pause");
     CHECK(words_of(playlist_menu(t, l)).starts_with(L"Resume, "));
     CHECK(playlist_menu(t, {.id = "p2"}).empty()); // without songs
+    CHECK(words_of(playlist_menu(t, {.id = "p2", .song_count = 9, .read_only = false})) == L"Play, Shuffle, Play next, Add to queue, -, Delete playlist…");
+    CHECK(words_of(playlist_menu(t, {.id = "p2", .read_only = false})) == L"Delete playlist…");
 }
 
 TEST(menu_queue_row, "FB-UI-05: a right click on a song in the queue selects it, unless it is one of several that are selected") {

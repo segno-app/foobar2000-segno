@@ -46,7 +46,7 @@ void dialog::run() {
     m_field.lock(true);
     m_asked.run(words(), alive(), m_tools.arrives<outcome>(alive(), [this, turn = m_turn](outcome o) {
         if (turn != m_turn) return;
-        if (o == outcome::done) return m_close();
+        if (o == outcome::done || !m_asked.fault) return m_close();
         m_waits = false;
         m_field.lock(false);
         m_fault = m_asked.fault(o);

@@ -2,6 +2,7 @@
 
 #include "ui/page.h"
 
+#include <functional>
 #include <vector>
 
 namespace segno {
@@ -28,6 +29,9 @@ public:
     void open(std::unique_ptr<page> p) { add(std::move(p), from(), false); }      // one opened from the page that is shown
     bool can_go(int by) const;
     void go(int by); // -1 back, 1 forward; nothing happens at the end
+    // Takes these out, wherever they are, and gives them away, so that the caller says when they end. In the place of the one that is
+    // shown comes the one before. The last one that is left stays.
+    std::vector<std::unique_ptr<page>> drop(const std::function<bool(const page&)>& these);
 
 private:
     struct entry {

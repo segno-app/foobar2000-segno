@@ -30,6 +30,9 @@ stand_in::stand_in(int album_count, bool signed_in) : state(signed_in ? connecti
     }
     now.devices = {{"here", L"Studio", L"foobar2000", true, device_kind::desktop, true}, {"phone", L"Pixel 9", L"Segno", false, device_kind::phone},
         {"kitchen", L"Kitchen", L"Segno", false, device_kind::web}};
+    lists = {{.id = "p1", .name = L"Road Trip", .song_count = 9, .duration = 2820000, .cover = {"17"}, .accent = all[0].accent, .read_only = false, .version = 7},
+        {.id = "p2", .name = L"Quiet Mornings", .song_count = 9, .duration = 2820000, .mosaic = {all[1].cover, all[2].cover, all[3].cover, all[4].cover}},
+        {.id = "p3", .name = L"Someday", .read_only = false}};
     // Earlier queues: the live one, one that stopped in its third album of eight, one of a single album, one that was played to its end.
     const auto queue = [&](const char* id, const wchar_t* title, int64_t minutes_ago, std::optional<device_kind> by, const wchar_t* device, size_t from, size_t count, int resume, int songs) {
         segno::earlier_queue q{.id = id, .title = title, .played_at = (std::time(nullptr) - minutes_ago * 60) * 1000, .played_by = by, .device = device, .resume = resume, .done = songs};
@@ -199,7 +202,7 @@ std::vector<segno::song> stand_in::songs_of(const music& m) {
             for (auto& s : invented_songs(*find(std::string_view(id).substr(0, id.rfind('-')))))
                 if (s.id == id) songs.push_back(std::move(s));
     } else if (const auto* const a = std::get_if<album_id>(&m)) songs = invented_songs(*find(a->id));
-    else songs = playlist_songs();
+    else if (const auto l = std::ranges::find(lists, std::get<playlist_id>(m).id, &playlist::id); l == lists.end() || l->song_count) songs = playlist_songs();
     return songs;
 }
 
@@ -473,8 +476,26 @@ void stand_in::artists(life to, segno::done<std::vector<segno::artist>> f) {
 }
 
 void stand_in::playlists(life to, segno::done<std::vector<playlist>> f) {
-    give(library, std::move(to), std::move(f), [] {
-        return std::vector<playlist>{{"p1", L"Road Trip", L"", 42, 9900000, {"17"}, {}}, {"p2", L"Quiet Mornings", L"", 9, 2820000, {"06"}, {}}};
+    give(library, std::move(to), std::move(f), [this] { return lists; });
+}
+
+void stand_in::read_playlist(std::string id, life to, segno::done<playlist_page> f) {
+    done.push_back("playlist " + id);
+    const auto one = std::ranges::find(lists, id, &playlist::id);
+    give(one == lists.end() ? mood::gone : library, std::move(to), std::move(f), [this, id] {
+        playlist_page p{*std::ranges::find(lists, id, &playlist::id), songs_of(playlist_id{id})};
+        p.playlist.comment = L"For the long way north. What was good last time stays, and the rest is new.";
+        return p;
+    });
+}
+
+void stand_in::delete_playlist(std::string id, int64_t version, life to, segno::told then) {
+    done.push_back("delete " + id + " " + std::to_string(version));
+    later(std::move(to), [this, id, then] {
+        if (deleting == outcome::done) std::erase_if(lists, [&](const auto& l) { return l.id == id; });
+        else said = L"The playlist has changed. Try again.", tell(change::notice);
+        then(deleting);
+        tell(change::library);
     });
 }
 

@@ -168,7 +168,8 @@ try {
     }
 } finally {
     if (-not $process.HasExited) {
-        [void]$process.CloseMainWindow()
+        # Windows does not always know which one the main window is.
+        if ($window) { [void][SegnoDrive]::PostMessage($window, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) } else { [void]$process.CloseMainWindow() }
         if (-not $process.WaitForExit(10000)) { Stop-Process -Id $process.Id -Force; Write-Warning "$program did not close and was stopped" }
     }
 }

@@ -64,6 +64,7 @@ public:
     // One line of text, cut with dots, in the vertical middle.
     void text(type t, std::wstring_view s, const rect& r, const colour& c, side at = side::left);
     float text_width(type t, std::wstring_view s) const;
+    std::vector<std::wstring> lines(type t, std::wstring_view s, float w) const; // a longer text, broken to this width
     // Which text at this place of the panel does not fit and is cut, for its tooltip: known after the next drawing, else empty.
     void look_at(std::optional<point> place) { m_look_at = place, m_cut_text.clear(); }
     const std::wstring& cut_text() const { return m_cut_text; }

@@ -53,6 +53,17 @@ menu of_album(const page_tools& t, const album& a, bool to_album, bool to_artist
     return m;
 }
 
+// Segno cannot bring it back. The queue made from it plays on.
+question delete_playlist(const page_tools& t, const playlist& l) {
+    return {.title = L"Delete “" + l.name + L"”?", .lines = {L"The playlist disappears on all your devices. Its songs stay in the library."}, .button = L"Delete",
+        .run = [&t, id = l.id, version = l.version](std::wstring, service::life to, told then) {
+            t.segno.delete_playlist(id, version, std::move(to), [then, gone = t.arrives<outcome>(t.alive, [&t, id](outcome o) { if (o == outcome::done) t.forget_playlist(id); })](outcome o) {
+                then(o); // the dialog closes first
+                gone(o);
+            });
+        }};
+}
+
 } // namespace
 
 menu album_menu(const page_tools& t, const album& a, bool to_artist) { return of_album(t, a, false, to_artist); }
@@ -82,14 +93,32 @@ menu artist_menu(const page_tools& t, const artist& a) {
 menu playlist_menu(const page_tools& t, const playlist& l) {
     auto& s = t.segno;
     const service::playlist_id id{l.id};
-    const auto& now = s.live();
-    const bool in_queue = now.now && !l.id.empty() && now.playlist_id == l.id;
     const auto play = [&s, id] { s.play(id); };
     menu m;
-    if (!l.song_count) return m;
-    add_play(m, s, !in_queue ? L"Play" : now.state == live::state::playing ? L"Pause" : L"Resume", in_queue, play, play);
-    m.push_back({L"Shuffle", [&s, id, n = l.song_count] { shuffle(s, id, n); }});
-    add_queue(m, s, id);
+    if (l.song_count) {
+        add_play(m, s, play_word(s.live(), l), is_playing_playlist(s.live(), l.id), play, play);
+        m.push_back({L"Shuffle", [&s, id, n = l.song_count] { shuffle(s, id, n); }});
+        add_queue(m, s, id);
+    }
+    if (l.read_only) return m;
+    if (!m.empty()) m.push_back({});
+    m.push_back({L"Delete playlist…", [&t, l] { t.ask(delete_playlist(t, l)); }});
+    return m;
+}
+
+menu playlist_ways(const page_tools& t, const playlist& l) {
+    auto& s = t.segno;
+    menu m;
+    if (play_word(s.live(), l) != L"Play") m.push_back({L"Play from start", [&s, id = service::playlist_id{l.id}] { s.play(id); }});
+    add_queue(m, s, service::playlist_id{l.id});
+    return m;
+}
+
+menu album_ways(const page_tools& t, const album& a) {
+    auto& s = t.segno;
+    menu m;
+    if (play_word(s.live(), a.id, left_in(a)) != L"Play") m.push_back({L"Play from start", [&s, id = service::album_id{a.id}] { s.play(id); }});
+    add_queue(m, s, service::album_id{a.id});
     return m;
 }
 

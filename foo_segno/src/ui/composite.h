@@ -31,6 +31,7 @@ public:
     bool key(const key_press& k) override; // the part that has the keyboard first, then the keys that scroll
 
 protected:
+    point below(const rect& r) const { return {r.left, r.bottom - m_scroll.y()}; } // where a menu of this button opens, on the panel
     // In reading order. Not while one of them is being pressed: what replaces them comes with an answer or a change.
     void consist_of(std::vector<part*> parts);
     const std::vector<part*>& parts() const { return m_parts; }

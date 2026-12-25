@@ -28,7 +28,8 @@ public:
     std::wstring said; // the notice
     std::optional<dislike> can_undo;
     std::vector<segno::earlier_queue> queues;
-    segno::outcome saving = segno::outcome::done; // of the next playlist
+    segno::outcome saving = segno::outcome::done, deleting = segno::outcome::done; // of the next playlist
+    std::vector<segno::playlist> lists;
     segno::connection state;
     bool refused = false; // Segno has signed this computer out
     segno::sign_in_fault fault = segno::sign_in_fault::none; // of the next sign-in
@@ -84,6 +85,8 @@ public:
     void play_artist_next(std::string id) override { done.push_back("artist next " + id); }
     void append_artist(std::string id) override { done.push_back("artist append " + id); }
     void shuffle(bool on) override;
+    void read_playlist(std::string id, life, segno::done<segno::playlist_page>) override;
+    void delete_playlist(std::string id, int64_t version, life, segno::told) override;
     void djs(life, segno::done<std::vector<segno::dj>>) override;
     void new_queue() override { done.push_back("new queue"), empty(); }
     void go_on_with(std::string id) override { done.push_back("go on " + id); }

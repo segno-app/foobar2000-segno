@@ -168,7 +168,7 @@ void tiles::release(point at) {
     const target down = std::exchange(m_pressed, {});
     if (down.index < 0 || find(at) != down) return;
     if (down.on_play && m_do.play) m_do.play(static_cast<size_t>(down.index));
-    else if (!down.on_play && m_do.open) m_do.open(static_cast<size_t>(down.index));
+    else if (!down.on_play) m_do.open(static_cast<size_t>(down.index));
 }
 
 menu tiles::menu_at(std::optional<point> at) {
@@ -190,8 +190,7 @@ bool tiles::key(const key_press& k) {
     size_t to = m_chosen;
     switch (k.code) {
     case VK_RETURN:
-        if (m_do.open) m_do.open(m_chosen);
-        else if (m_do.play) m_do.play(m_chosen);
+        m_do.open(m_chosen);
         return true;
     case VK_LEFT: to = m_chosen > from ? m_chosen - 1 : m_chosen; break;
     case VK_RIGHT: to = std::min(m_chosen + 1, end - 1); break;
@@ -239,7 +238,7 @@ void tiles::draw_tile(painter& p, const paints& c, size_t index) {
         draw_round(p, c, r, m_tools.covers, t.cover);
     } else {
         if (t.mosaic.size() < 4) draw_picture(p, c, r, m_tools.covers, t.cover);
-        else draw_mosaic(p, c, r, t.mosaic);
+        else draw_mosaic(p, c, r, m_tools.covers, t.mosaic);
         draw_marks(p, c, t, r, m_pointed.index == static_cast<int>(index));
     }
     if (m_look.words) {
@@ -252,11 +251,11 @@ void tiles::draw_tile(painter& p, const paints& c, size_t index) {
 }
 
 // Square inside, so that only the whole has round corners: the ground's own colour would show between them.
-void tiles::draw_mosaic(painter& p, const paints& c, const rect& r, const std::vector<cover_id>& four) {
+void draw_mosaic(painter& p, const paints& c, const rect& r, pictures& covers, const std::vector<cover_id>& four) {
     const float half = width(r) / 2;
     p.box(r, cover_corner(width(r)), c.cover_tile);
     for (int i = 0; i < 4; ++i) {
-        const auto found = m_tools.covers.find(four[static_cast<size_t>(i)], half);
+        const auto found = covers.find(four[static_cast<size_t>(i)], half);
         if (!found.bits) continue;
         const painter::moved coming(p, found.seen, 0, 0);
         p.picture(found.bits, at(r.left + static_cast<float>(i % 2) * half, r.top + static_cast<float>(i / 2) * half, half, half), 0);

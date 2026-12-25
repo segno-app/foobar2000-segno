@@ -77,6 +77,8 @@ private:
     void open_djs(const rect& button);
     void save();                // the queue as a playlist
     void ask(question q);
+    void show_menu(menu m, point at);
+    void forget_playlist(const std::string& id);
     void close_dialog();
     void arrange();             // gives every part its place
     void drag_queue(float wider_by);

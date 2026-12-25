@@ -86,7 +86,6 @@ private:
     bool has_play(const tile& t) const;
     rect play_place(const rect& cover) const;
     void draw_tile(painter& p, const paints& c, size_t index);
-    void draw_mosaic(painter& p, const paints& c, const rect& r, const std::vector<cover_id>& four);
     void draw_marks(painter& p, const paints& c, const tile& t, const rect& r, bool pointed) const;
 
     const page_tools& m_tools;
@@ -107,6 +106,7 @@ private:
 
 // What draws a cover from the pictures, fading in when it has just come.
 void draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id);
+void draw_mosaic(painter& p, const paints& c, const rect& r, pictures& covers, const std::vector<cover_id>& four);
 void draw_round(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id); // an artist's
 
 } // namespace segno

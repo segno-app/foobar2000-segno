@@ -30,16 +30,28 @@ wchar_t playing_sign(const live& l) {
 
 bool is_playing_album(const live& l, std::string_view album_id) { return l.now && !album_id.empty() && l.now->album_id == album_id; }
 
+bool is_playing_playlist(const live& l, std::string_view id) { return l.now && !id.empty() && l.playlist_id == id; }
+
 int left_in(const album& a) { return a.progress == progress::unfinished && a.resume ? a.resume->index + 1 : 0; }
 
+static const wchar_t* word_of_live(const live& l) { return l.state == live::state::playing ? L"Pause" : L"Resume"; }
+
 std::wstring play_word(const live& l, std::string_view album_id, int song) {
-    if (is_playing_album(l, album_id)) return l.state == live::state::playing ? L"Pause" : L"Resume";
+    if (is_playing_album(l, album_id)) return word_of_live(l);
     return song ? L"Resume song " + std::to_wstring(song) : L"Play";
 }
+std::wstring play_word(const live& l, const playlist& of) { return is_playing_playlist(l, of.id) ? word_of_live(l) : L"Play"; }
+
+static void turn(service& s) { s.press(s.live().state == live::state::playing ? service::button::pause : service::button::play); }
 
 void play_or_go_on(service& s, const album& a) {
-    if (is_playing_album(s.live(), a.id)) s.press(s.live().state == live::state::playing ? service::button::pause : service::button::play);
+    if (is_playing_album(s.live(), a.id)) turn(s);
     else start(s, a);
+}
+
+void play_or_go_on(service& s, const playlist& of) {
+    if (is_playing_playlist(s.live(), of.id)) turn(s);
+    else s.play(service::playlist_id{of.id});
 }
 
 void start(service& s, const album& a) {

@@ -86,11 +86,12 @@ struct artist {
 
 struct playlist {
     std::string id;
-    std::wstring name, owner;
+    std::wstring name, owner, comment;
     int song_count = 0;
     int64_t duration = 0;
     cover_id cover;
     std::vector<cover_id> mosaic;
+    std::optional<segno::accent> accent;
     bool read_only = true; // not the user's own: it cannot be deleted
     int64_t version = 0;   // for deleting this one, and not a newer one
 };
@@ -113,6 +114,10 @@ struct album_page {
 struct artist_page {
     segno::artist artist;
     std::vector<album> albums;
+};
+struct playlist_page {
+    segno::playlist playlist;
+    std::vector<song> songs;
 };
 enum class result_kind { artists, albums, songs };
 struct search_results {
