@@ -1,0 +1,45 @@
+#pragma once
+
+#include "ui/root.h"
+
+#include <functional>
+#include <memory>
+#include <optional>
+
+namespace segno {
+
+// Tells Windows' UI Automation, and by it a screen reader, what a panel shows (FB-UI-06). Made by hand because Windows sees one window
+// without anything in it. The panel's parts are groups with their names, in them stands what the Tab key reaches, and in a list its
+// rows. Windows' own text fields and menus speak for themselves.
+//
+// UI thread only, elements too: UI Automation brings its calls to the thread that has made them, when that is a COM apartment as
+// foobar2000's main thread is. panel_window owns this. The elements belong to whoever holds them and can outlive page and panel:
+// they are numbers, and what these stand for is looked up in every call.
+class automation {
+public:
+    // act: does something to what is shown as a message of the window does it, with its time and its next frame.
+    automation(HWND window, root& shown, std::function<void(const std::function<void()>&)> act);
+    ~automation();
+    automation(const automation&) = delete;
+    automation& operator=(const automation&) = delete;
+
+    std::optional<LRESULT> asked(WPARAM wp, LPARAM lp) const; // WM_GETOBJECT
+    // After everything that can have changed something: while somebody listens, what has the keyboard is told when it is another one or
+    // is different now, and the words that have come. A slider's value only after a key: a song's place changes all the time.
+    void follow(bool key);
+
+    struct panel;
+    struct place { // in the panel: a part's number, a stop of it, a row of that; 0 and -1: the whole of it
+        int part = 0, stop = -1, row = -1;
+        bool operator==(const place&) const = default;
+    };
+
+private:
+    const std::shared_ptr<panel> m_panel; // with the elements
+    place m_place;                        // what was told last
+    spoken m_told;
+    bool m_key = false;
+    std::vector<std::wstring> m_said;
+};
+
+} // namespace segno

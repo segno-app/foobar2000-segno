@@ -6,7 +6,8 @@ server in a window that the component draws itself, foobar2000 plays the music, 
 other device that is signed in.
 
 **It is at the beginning.** It plays, shows and searches the library, edits the live queue, moves the music to another device, and
-has Segno's DJs. Support for screen readers is missing, and there is no release: build it yourself.
+has Segno's DJs. It gives screen readers names and states, but has not been tried with one yet, and there is no release: build it
+yourself.
 
 ## How it fits together
 

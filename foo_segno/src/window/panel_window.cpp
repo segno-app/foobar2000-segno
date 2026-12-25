@@ -33,7 +33,7 @@ LARGE_INTEGER ticks() {
 panel_window::panel_window(HWND window, panel_options options)
     : m_window(window), m_options(std::move(options)),
       m_box(std::make_shared<post_box>([window] { PostMessageW(window, msg_post, 0, 0); })), m_surface(window),
-      m_root(m_options.make(m_painter, m_box)), m_caption(window), m_tooltip(window), m_last(ticks()), m_clock(window, msg_refresh) {
+      m_root(m_options.make(m_painter, m_box)), m_automation(window, *m_root, [this](const std::function<void()>& what) { act(what); }), m_caption(window), m_tooltip(window), m_last(ticks()), m_clock(window, msg_refresh) {
     read_settings();
 }
 
@@ -109,6 +109,20 @@ void panel_window::count(LARGE_INTEGER from) {
 // ---- Messages ---------------------------------------------------------------------------------------------------------
 
 std::optional<LRESULT> panel_window::message(UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_GETOBJECT) return m_automation.asked(wp, lp);
+    const auto done = handle(msg, wp, lp);
+    m_automation.follow(msg == WM_KEYDOWN);
+    return done;
+}
+
+void panel_window::act(const std::function<void()>& what) {
+    if (!m_clock.running() && !m_showing) pass_time(); // as before a message
+    what();
+    wake();
+    m_automation.follow(true);
+}
+
+std::optional<LRESULT> panel_window::handle(UINT msg, WPARAM wp, LPARAM lp) {
     const float scale = static_cast<float>(GetDpiForWindow(m_window)) / 96;
     const point at{static_cast<float>(GET_X_LPARAM(lp)) / scale, static_cast<float>(GET_Y_LPARAM(lp)) / scale}; // for the mouse's messages
 

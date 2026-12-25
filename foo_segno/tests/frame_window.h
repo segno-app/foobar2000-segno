@@ -3,7 +3,7 @@
 #include "bench.h"
 #include "window/panel_window.h"
 
-// A frame in a message window, where Windows' own text fields work.
+// A frame in a message window, where Windows' own text fields work. seen: in one that Windows shows, beside every screen.
 struct frame_window {
     stand_in segno;
     segno::frame* f = nullptr;
@@ -11,10 +11,11 @@ struct frame_window {
     std::unique_ptr<segno::panel_window> content;
     int shortcuts = 0, remembered = 0;
 
-    frame_window() {
+    explicit frame_window(bool seen = false) {
         const WNDCLASSW c{.lpfnWndProc = procedure, .lpszClassName = L"foo_segno_frame_test"};
         RegisterClassW(&c);
-        window = CreateWindowExW(0, c.lpszClassName, L"", 0, 0, 0, 1400, 900, HWND_MESSAGE, nullptr, nullptr, nullptr);
+        window = CreateWindowExW(seen ? WS_EX_TOOLWINDOW : 0, c.lpszClassName, L"", seen ? WS_POPUP : 0, seen ? -30000 : 0, 0, 1400, 900, seen ? nullptr : HWND_MESSAGE, nullptr, nullptr, nullptr);
+        if (seen) ShowWindow(window, SW_SHOWNOACTIVATE), ShowWindow(window, SW_SHOWNOACTIVATE); // the first call may do what the program's starter wants
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
         content = std::make_unique<segno::panel_window>(window, segno::panel_options{
             .make = [this](segno::painter& p, std::shared_ptr<segno::post_box> box) {

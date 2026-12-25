@@ -2,6 +2,7 @@
 
 #include "ui/post_box.h"
 #include "ui/root.h"
+#include "window/automation.h"
 #include "window/caption.h"
 #include "window/screen_clock.h"
 #include "window/surface.h"
@@ -34,6 +35,8 @@ public:
     std::optional<LRESULT> message(UINT msg, WPARAM wp, LPARAM lp); // nothing: not used
 
 private:
+    std::optional<LRESULT> handle(UINT msg, WPARAM wp, LPARAM lp);
+    void act(const std::function<void()>& what); // for a screen reader
     float pass_time();   // since the last call, given to what is shown
     void show();         // the next frame, now
     void wake();         // something changed: draw at the next refresh. message() has let the time pass before
@@ -52,6 +55,7 @@ private:
     painter m_painter; // before what uses it
     surface m_surface;
     const std::unique_ptr<root> m_root;
+    automation m_automation;
     caption m_caption;
     tooltip m_tooltip;
     LARGE_INTEGER m_last{};
