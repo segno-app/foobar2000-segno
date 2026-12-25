@@ -19,13 +19,13 @@ bool word(std::wstring_view w) {
 
 struct shown {
     stand_in segno{word(L"many") ? 3000 : 27, !word(L"signed-out")};
-    std::unique_ptr<panel_window> content;
+    std::shared_ptr<panel_window> content; // held during each message, as in foobar2000: a menu can still be open when the window goes
     ULONGLONG last = GetTickCount64();
 
     LRESULT message(HWND w, UINT m, WPARAM wp, LPARAM lp) {
         if (m == WM_CREATE) {
             const auto moves = word(L"moving") ? std::optional(true) : word(L"still") ? std::optional(false) : std::nullopt;
-            content = std::make_unique<panel_window>(w, panel_options{
+            content = std::make_shared<panel_window>(w, panel_options{
                 .make = [&](painter& p, std::shared_ptr<post_box> box) {
                     const auto light = [] { return word(L"day") || windows_is_light(); };
                     return std::make_unique<frame>(p, segno, std::move(box), w, frame_memory{.queue_open = word(L"queue")}, [](const frame_memory&) {}, light);
@@ -39,8 +39,8 @@ struct shown {
             return 0;
         }
         if (m == WM_DESTROY) content.reset();
-        if (content)
-            if (const auto r = content->message(m, wp, lp)) return *r;
+        if (const auto held = content)
+            if (const auto r = held->message(m, wp, lp)) return *r;
         return DefWindowProcW(w, m, wp, lp);
     }
 };

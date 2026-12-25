@@ -117,9 +117,14 @@ struct heard_window {
         other.join();
         if (ends) std::rethrow_exception(ends);
     }
+    // Until it is so, however busy the machine is. False: it does not come.
+    template <class F>
+    bool comes(F so) {
+        for (const auto from = GetTickCount64(); !so() && GetTickCount64() - from < 20000;) MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT), w.settle();
+        return so();
+    }
     void hears(const std::wstring& what) {
-        for (int i = 0; i < 200 && !heard->has(what); ++i) MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT), w.settle();
-        if (heard->has(what)) return;
+        if (comes([&] { return heard->has(what); })) return;
         std::printf("  not heard: %ls\n", what.c_str());
         heard->print();
         CHECK(!"heard");
@@ -269,13 +274,10 @@ TEST(client_hears, "FB-UI-06: what has the keyboard is told when it changes, its
     on(L"Seek");
     h.hears(L"focus Seek");
     for (int i = 0; i < 40; ++i) h.w.segno.pass(0.1), h.w.settle();
-    const auto told_time = [&](int turns) {
-        for (int i = 0; i < turns && !h.heard->has_time(); ++i) MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT), h.w.settle();
-        return h.heard->has_time();
-    };
-    CHECK(!told_time(40)); // the song goes on meanwhile
+    for (int i = 0; i < 40; ++i) MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT), h.w.settle(); // the song goes on meanwhile
+    CHECK(!h.heard->has_time());
     h.w.key(VK_RIGHT);
-    CHECK(told_time(200));
+    CHECK(h.comes([&] { return h.heard->has_time(); }));
     h.w.segno.said = L"Added to the queue", h.w.segno.tell(change::notice);
     h.hears(L"said Added to the queue");
     h.w.key('S', {VK_CONTROL});
@@ -325,19 +327,19 @@ TEST(client_keeps, "FB-UI-06: what a screen reader still holds does nothing once
     gone([&] { return toggle->Toggle(); });
 
     h.w.f->show_now_playing(true), h.w.settle();
-    keep(L"Album rating", UIA_SliderControlTypeId);
-    h.ask([&] { value = h.pattern<IUIAutomationRangeValuePattern>(kept.Get(), UIA_RangeValuePatternId); });
-    const std::string album = segno.now.now->album_id;
-    segno.start(0, 1, 0, true), segno.tell(change::live), h.w.settle();
-    CHECK(segno.now.now->album_id != album);
     const auto rated = [&] {
         const part& page = *h.w.f->parts()[0];
         for (int i = 0; i < page.stops(); ++i)
-            if (const spoken s = page.told(i); s.name == L"Album rating") return s.id;
+            if (const spoken s = page.told(i); s.name == L"Album rating") return s.id.substr(s.id.find(' ') + 1); // the page has put something before it
         return std::string();
     };
-    for (int i = 0; i < 200 && rated() == album; ++i) MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT), h.w.settle(); // until then the stars are still the last album's
-    CHECK(rated() != album);
+    const std::string album = segno.now.now->album_id;
+    CHECK(h.comes([&] { return rated() == album; })); // until its colours are there the stars are the last album's
+    keep(L"Album rating", UIA_SliderControlTypeId);
+    h.ask([&] { value = h.pattern<IUIAutomationRangeValuePattern>(kept.Get(), UIA_RangeValuePatternId); });
+    segno.start(0, 1, 0, true), segno.tell(change::live), h.w.settle();
+    CHECK(segno.now.now->album_id != album);
+    CHECK(h.comes([&] { return rated() != album; }));
     h.ask([&] { CHECK(FAILED(value->SetValue(1))); }); // UI Automation has a word of its own for it
     h.w.f->show_now_playing(false), h.w.settle();
 
