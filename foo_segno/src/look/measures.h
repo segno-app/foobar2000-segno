@@ -5,7 +5,7 @@
 // Every measure of the frame, in logical pixels, and the pauses that belong to them. Colours are in colours.cpp.
 namespace segno::measure {
 
-// The smallest panel (FB-UI-10): 900 x 640, the smallest window of Segno's Windows app, without the caption
+// The smallest panel (FB-UI-11): 900 x 640, the smallest window of Segno's Windows app, without the caption
 constexpr int panel_least_wide = 900, panel_least_high = 608;
 
 // The bar at the top

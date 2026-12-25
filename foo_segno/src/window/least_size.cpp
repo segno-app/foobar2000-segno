@@ -25,6 +25,13 @@ RECT work_area(HWND w) {
     return i.rcWork;
 }
 
+// Snapped to a side of the screen: Windows gives its size. Windows before 10 1903 does not tell, and its headers do not name this.
+bool snapped(HWND w) {
+    using arranged = BOOL WINAPI(HWND);
+    static const auto ask = reinterpret_cast<arranged*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "IsWindowArranged"));
+    return ask && ask(w);
+}
+
 } // namespace
 
 // The layout is a child of the window, beside its toolbars and status bar. Splitters and tabs stand between it and a panel that
@@ -63,7 +70,7 @@ SIZE least_size::whole(const RECT& work) const {
 }
 
 void least_size::grow() {
-    if (!m_window || IsIconic(m_window) || IsZoomed(m_window)) return;
+    if (!m_window || IsIconic(m_window) || IsZoomed(m_window) || snapped(m_window)) return;
     if (!(GetWindowLongPtrW(m_window, GWL_STYLE) & WS_THICKFRAME)) return; // the user has locked its size
     const RECT work = work_area(m_window);
     const SIZE least = whole(work), now = outer(m_window), to{std::max(now.cx, least.cx), std::max(now.cy, least.cy)};
