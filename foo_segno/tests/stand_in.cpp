@@ -514,6 +514,7 @@ void stand_in::artists(life to, segno::done<std::vector<segno::artist>> f) {
 
 void stand_in::recent_artists(int most, life to, segno::done<std::vector<segno::artist>> f) {
     done.push_back("recent artists");
+    const double usual = std::exchange(delay, delay + played_later);
     give(library == mood::answers ? recent : library, std::move(to), std::move(f), [this, most] {
         const auto known = all_artists();
         std::vector<segno::artist> list;
@@ -524,6 +525,7 @@ void stand_in::recent_artists(int most, life to, segno::done<std::vector<segno::
         }
         return list;
     });
+    delay = usual;
 }
 
 void stand_in::playlists(life to, segno::done<std::vector<playlist>> f) {

@@ -66,11 +66,12 @@ void least_size::let_go() {
 SIZE least_size::whole(const RECT& work) const {
     const SIZE all = outer(m_window), panel = outer(m_panel), most = size_of(work);
     const int dpi = static_cast<int>(GetDpiForWindow(m_panel));
-    return {std::min<LONG>(all.cx - panel.cx + MulDiv(m_least.cx, dpi, 96), most.cx), std::min<LONG>(all.cy - panel.cy + MulDiv(m_least.cy, dpi, 96), most.cy)};
+    const auto side = [dpi](LONG around, LONG least, LONG free) { return std::min(around + MulDiv(least, dpi, 96), free); };
+    return {side(all.cx - panel.cx, m_least.cx, most.cx), side(all.cy - panel.cy, m_least.cy, most.cy)};
 }
 
 void least_size::grow() {
-    if (!m_window || IsIconic(m_window) || IsZoomed(m_window) || snapped(m_window)) return;
+    if (!m_window || IsIconic(m_window) || snapped(m_window)) return;
     if (!(GetWindowLongPtrW(m_window, GWL_STYLE) & WS_THICKFRAME)) return; // the user has locked its size
     const RECT work = work_area(m_window);
     const SIZE least = whole(work), now = outer(m_window), to{std::max(now.cx, least.cx), std::max(now.cy, least.cy)};

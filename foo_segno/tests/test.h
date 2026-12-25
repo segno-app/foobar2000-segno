@@ -21,3 +21,11 @@ inline bool near_to(float a, float b, float by = 0.01f) { return std::abs(a - b)
     static const int id##_listed = (test::all().push_back({name, id}), 0);                                                             \
     static void id()
 #define CHECK(x) check(static_cast<bool>(x), #x)
+// For what the rest of a test cannot do without: the test ends here.
+struct test_ends {};
+#define NEED(x) \
+    do { \
+        const bool has = static_cast<bool>(x); \
+        check(has, #x); \
+        if (!has) throw test_ends{}; \
+    } while (false)

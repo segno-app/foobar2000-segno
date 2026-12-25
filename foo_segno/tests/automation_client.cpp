@@ -84,7 +84,8 @@ struct heard_window {
     heard_window() {
         w.settle();
         ask([&] {
-            CHECK(SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))));
+            NEED(SUCCEEDED(CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation))));
+            automation->put_ConnectionTimeout(20000); // milliseconds, for a machine that is busy: after the usual 2000 there is no answer
             CHECK(SUCCEEDED(automation->AddFocusChangedEventHandler(nullptr, heard.Get())));
             PROPERTYID ids[] = {UIA_NamePropertyId, UIA_ToggleToggleStatePropertyId, UIA_ValueValuePropertyId, UIA_ExpandCollapseExpandCollapseStatePropertyId};
             CHECK(SUCCEEDED(automation->AddPropertyChangedEventHandlerNativeArray(panel().Get(), TreeScope_Subtree, nullptr, heard.Get(), ids, static_cast<int>(std::size(ids)))));
@@ -94,12 +95,18 @@ struct heard_window {
     ~heard_window() {
         ask([&] { automation->RemoveAllEventHandlers(), automation.Reset(); });
     }
+    // What ends the test there ends it here.
     template <class F>
     void ask(F f) {
         std::atomic<bool> done = false;
+        std::exception_ptr ends;
         std::thread other([&] {
             const HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-            f();
+            try {
+                f();
+            } catch (...) {
+                ends = std::current_exception();
+            }
             done = true;
             if (SUCCEEDED(hr)) CoUninitialize();
         });
@@ -108,6 +115,7 @@ struct heard_window {
             w.settle();
         }
         other.join();
+        if (ends) std::rethrow_exception(ends);
     }
     void hears(const std::wstring& what) {
         for (int i = 0; i < 200 && !heard->has(what); ++i) MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT), w.settle();
@@ -120,7 +128,7 @@ struct heard_window {
     // On the other thread.
     ComPtr<IUIAutomationElement> panel() {
         ComPtr<IUIAutomationElement> e;
-        CHECK(SUCCEEDED(automation->ElementFromHandle(w.window, &e)) && e);
+        NEED(SUCCEEDED(automation->ElementFromHandle(w.window, &e)) && e);
         return e;
     }
     std::vector<ComPtr<IUIAutomationElement>> all(IUIAutomationElement* in) {
@@ -150,14 +158,14 @@ struct heard_window {
         for (const auto& e : all(panel().Get()))
             if (name(e.Get()).starts_with(words)) return e;
         std::printf("  not found: %ls\n", std::wstring(words).c_str());
-        CHECK(!"found");
-        return panel();
+        NEED(!"found");
+        return {};
     }
     template <class T>
     static ComPtr<T> pattern(IUIAutomationElement* e, PATTERNID id) {
         ComPtr<T> p;
         e->GetCurrentPatternAs(id, IID_PPV_ARGS(&p));
-        CHECK(p);
+        NEED(p);
         return p;
     }
 };

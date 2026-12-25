@@ -187,6 +187,11 @@ static bool dark(const main_window& w) {
     CHECK(SUCCEEDED(DwmGetWindowAttribute(w.window, DWMWA_USE_IMMERSIVE_DARK_MODE, &on, sizeof on)));
     return on;
 }
+// With the panel's next frame, however long that takes.
+static bool gets_dark(const main_window& w) {
+    for (int i = 0; i < 100 && !dark(w); ++i) pump(50);
+    return dark(w);
+}
 
 TEST(caption_shared, "The caption has a panel's colours while one is shown that fills the window's width, and is as before after the last") {
     const main_window w;
@@ -195,15 +200,13 @@ TEST(caption_shared, "The caption has a panel's colours while one is shown that 
         const lone_panel lower(w.window, 200, 200);
         {
             const lone_panel upper(w.window, 0, 200);
-            pump(300);
-            CHECK(dark(w));
+            CHECK(gets_dark(w));
         }
         CHECK(dark(w)); // the lower one's wish holds without another frame
         ShowWindow(lower.window, SW_HIDE);
         CHECK(!dark(w));
         ShowWindow(lower.window, SW_SHOW);
-        pump(300);
-        CHECK(dark(w));
+        CHECK(gets_dark(w));
         SetWindowPos(lower.window, nullptr, 0, 0, 100, 200, SWP_NOMOVE | SWP_NOZORDER);
         pump(100);
         CHECK(!dark(w));
@@ -278,6 +281,17 @@ TEST(least_held, "FB-UI-11: the window gets no smaller than its only panel needs
     CHECK(w.left() && w.sized(300, 200).cx == 300);
 }
 
+TEST(least_on_screen, "FB-UI-11: on a screen with less room the window need not get larger than that room") {
+    const layout_window w;
+    const HWND panel = w.child(w.layout, 0);
+    w.fill(panel);
+    least_size held(panel, {9999, 9999});
+    CHECK(held.hold());
+    MONITORINFO i{.cbSize = sizeof i};
+    GetMonitorInfoW(MonitorFromWindow(w.window, MONITOR_DEFAULTTONEAREST), &i);
+    CHECK(same(w.limit(), {i.rcWork.right - i.rcWork.left, i.rcWork.bottom - i.rcWork.top}));
+}
+
 TEST(least_shared, "FB-UI-11: beside another panel, behind a tab and while it is hidden a panel holds nothing") {
     const layout_window w;
     const HWND panel = w.child(w.layout, 0);
@@ -326,9 +340,13 @@ TEST(least_grows, "FB-UI-11: a window that is too small when the panel comes gro
     const SIZE smallest = w.limit(); // the panel does not follow the window here
     held.grow();
     CHECK(same(w.size(), smallest) && smallest.cx > before.cx);
+    ShowWindow(w.window, SW_SHOWMAXIMIZED);
+    const SIZE largest = w.size();
+    held.grow();
+    CHECK(IsZoomed(w.window) && same(w.size(), largest));
     ShowWindow(w.window, SW_SHOWMINNOACTIVE);
     held.grow();
-    CHECK(IsIconic(w.window));
+    CHECK(IsIconic(w.window) && w.free()); // what a minimised window has around the panel says nothing
 }
 
 TEST(least_panel, "FB-UI-11: a panel that is shown grows its window, holds it, and lets go when it is hidden and when it ends") {

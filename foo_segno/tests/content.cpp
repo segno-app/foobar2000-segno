@@ -78,6 +78,15 @@ TEST(artists_played, "Design guide §6: Artists begins with those played last, a
     b.tell(change::connection);
     b.click(first_cover);
     CHECK(b.b.segno.count(last) == 1);
+
+    alone<artists_page> c;
+    c.b.segno.played_later = 1;
+    c.make();
+    c.click(first_cover);
+    CHECK(c.b.segno.done.empty()); // both parts come together
+    c.b.segno.pass(1), c.settle();
+    c.click(first_cover);
+    CHECK(c.b.segno.count(last) == 1);
 }
 TEST(album_songs, "REQ-P-05: on an album's page a double click plays from that song on, and Play the album or from where it was left") {
     alone<album_view> a;

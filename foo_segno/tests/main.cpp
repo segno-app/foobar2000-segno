@@ -47,7 +47,9 @@ int main(int count, char** words) {
     for (const auto& t : test::all()) {
         const int before = failed;
         running = t.name;
-        t.run();
+        try {
+            t.run();
+        } catch (const test_ends&) {}
         if (failed == before) continue;
         ++bad;
         std::printf("FAILED: %s\n", t.name);

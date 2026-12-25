@@ -16,6 +16,7 @@ public:
     double delay = 0.02; // seconds until an answer comes
     enum class mood { answers, fails, gone };
     mood library = mood::answers, recent = mood::answers, pictures = mood::answers, waveforms = mood::answers;
+    double played_later = 0; // seconds more until the artists played last come
 
     // What the pages did: "play a-red 2 0", "seek 1000", "cover red 320".
     std::vector<std::string> done;
