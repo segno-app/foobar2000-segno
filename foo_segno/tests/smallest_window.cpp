@@ -1,0 +1,95 @@
+#include "bench.h"
+#include "ui/album_view.h"
+#include "ui/artist_view.h"
+#include "ui/news.h"
+#include "ui/now_playing.h"
+#include "ui/playlist_view.h"
+#include "ui/search_page.h"
+
+using namespace segno;
+
+namespace {
+
+// The smallest window's panel, with the queue open.
+struct smallest : bench {
+    smallest() : bench({.queue_open = true}, true, 900, 608, 100) {}
+    part& page() { return *f.parts()[3]; }
+    std::vector<rect> places() {
+        std::vector<rect> all;
+        for (int i = 0; i < page().stops(); ++i)
+            if (const rect r = page().told(i).at; width(r) > 0) all.push_back(r);
+        return all;
+    }
+    template <class P, class... A>
+    void open(A... of) { f.tools().open(std::make_unique<P>(f.tools(), std::move(of)...)), settle(); }
+    void look_at(const wchar_t* where) {
+        const auto all = places();
+        bool good = !all.empty();
+        for (size_t i = 0; i < all.size(); ++i) {
+            good &= all[i].left >= 0 && all[i].right <= 640;
+            for (size_t k = 0; k < i; ++k) good &= all[i].left >= all[k].right || all[k].left >= all[i].right || all[i].top >= all[k].bottom || all[k].top >= all[i].bottom;
+        }
+        if (!good) {
+            std::printf("  on: %ls\n", where);
+            for (int i = 0; i < page().stops(); ++i) {
+                const spoken s = page().told(i);
+                std::printf("    %ls  %.0f %.0f %.0f %.0f\n", s.name.c_str(), s.at.left, s.at.top, s.at.right, s.at.bottom);
+            }
+        }
+        CHECK(good);
+    }
+    album album_named(std::string_view id) const { return *std::ranges::find(segno.all, id, &album::id); }
+};
+
+} // namespace
+
+TEST(smallest_pages, "REQ-QUE-01, FB-UI-08: in the smallest window nothing of a page is under the queue, and nothing lies over anything else") {
+    smallest b;
+    b.look_at(L"Home");
+    b.f.open(section::albums), b.settle();
+    b.look_at(L"Albums");
+    b.open<album_view>(b.album_named("a-red"));
+    b.look_at(L"the album that plays");
+    b.open<artist_view>(b.segno.all[0].by.front().artist_id, b.segno.all[0].artist_name);
+    b.look_at(L"an artist");
+    b.open<playlist_view>(b.segno.lists[0]);
+    b.look_at(L"a playlist");
+    b.open<search_page>(std::wstring(L"e"));
+    b.look_at(L"results");
+}
+
+TEST(smallest_album, "Design guide §12: without room beside the buttons the stars stand on a line of their own above them, also while the album plays, and Play keeps its words") {
+    smallest b;
+    const auto unfinished = std::ranges::find_if(b.segno.all, [](const album& a) { return left_in(a) > 0; });
+    CHECK(unfinished != b.segno.all.end());
+    b.open<album_view>(*unfinished);
+    const auto find = [&](std::wstring_view name) {
+        for (int i = 0; i < b.page().stops(); ++i)
+            if (const spoken s = b.page().told(i); s.name.starts_with(name)) return s.at;
+        return rect{};
+    };
+    const rect play = find(L"Resume song"), stars = find(L"Album rating"), shuffle = find(L"Shuffle");
+    CHECK(width(play) > 130 && width(shuffle) > 80 && stars.bottom < play.top && stars.left == play.left);
+    b.segno.play(service::album_id{unfinished->id}, 0, 0);
+    b.settle();
+    CHECK(width(find(L"Pause")) > 80 && find(L"Album rating").top == stars.top && find(L"Pause").top == play.top);
+    b.f.resize(1400, 900), b.settle();
+    CHECK(find(L"Album rating").top == find(L"Pause").top && find(L"Album rating").left > find(L"Shuffle").right);
+}
+
+TEST(news_place, "REQ-SES-07, FB-UI-08: a line stands in the middle of the page beside the queue, in Now Playing over the foot, at the sign-in in the bar, and is never wider than its room") {
+    smallest b;
+    b.segno.said = L"“The Long Red Hour” will not play on New in the library again";
+    b.segno.tell(change::notice), b.settle();
+    const auto place = [&] { return b.f.parts().back()->area(); };
+    CHECK(near_to(centre(place()).x, 320, 1) && place().right < 640 && place().bottom < 544);
+    b.f.show_now_playing(true);
+    CHECK(near_to(centre(place()).x, 450, 1) && place().top > 500);
+    b.segno.state = connection::signed_out;
+    b.segno.tell(change::connection), b.settle();
+    CHECK(near_to(centre(place()).x, 450, 1) && place().top >= 0 && place().bottom <= measure::bar);
+    news n(b.f.tools());
+    n.changed(change::notice);
+    n.lay(0, 300, 800);
+    CHECK(width(n.area()) == 300 - 2 * measure::news_side && centre(n.area()).x == 150);
+}

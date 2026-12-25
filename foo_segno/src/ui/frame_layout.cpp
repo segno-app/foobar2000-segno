@@ -9,7 +9,7 @@ namespace segno {
 using namespace measure;
 
 float queue_width(float chosen, float panel_width) {
-    const float most = std::clamp(std::floor(panel_width * queue_share), queue_least, queue_most);
+    const float most = std::clamp(std::floor(panel_width - page_least), queue_least, queue_most);
     return std::clamp(std::round(chosen > 0 ? chosen : queue), queue_least, most);
 }
 

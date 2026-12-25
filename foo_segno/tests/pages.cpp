@@ -83,11 +83,15 @@ TEST(frame_drag, "FB-UI-04: the queue's edge can be dragged between its limits, 
 
 TEST(frame_edge_click, "FB-UI-04: a click on the queue's edge changes nothing, also where the queue is narrower than was chosen") {
     bench b({.queue_open = true, .queue_width = 480});
-    b.f.resize(900, 700); // 405 at most
-    b.f.press({495, 400}, false);
-    b.f.pointer(point{496, 400}); // the hand shakes
-    b.f.release({496, 400});
+    b.f.resize(1040, 700); // 400 at most
+    b.f.press({640, 400}, false);
+    b.f.pointer(point{641, 400}); // the hand shakes
+    b.f.release({641, 400});
     CHECK(b.times == 0);
+    b.f.resize(900, 700); // no room to move
+    b.f.press({640, 400}, false);
+    b.f.release({700, 400});
+    CHECK(b.remembered.queue_width == 0 || b.remembered.queue_width == 480); // as it was chosen
 }
 
 TEST(edge_rest, "FB-UI-07: without Windows' animations the queue's edge still waits before it shows its line") {
@@ -161,6 +165,8 @@ TEST(frame_narrow, "REQ-QUE-01: a queue that lies over the page is the first tha
     bench b({.queue_open = true});
     CHECK(!b.f.key({VK_ESCAPE}));
     b.f.resize(900, 700);
+    CHECK(!b.f.key({VK_ESCAPE}));
+    b.f.resize(899, 700);
     CHECK(b.f.key({VK_ESCAPE}));
     CHECK(!b.remembered.queue_open && b.times == 1);
 }

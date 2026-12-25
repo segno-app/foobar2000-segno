@@ -7,13 +7,26 @@
 
 using namespace segno;
 
-TEST(queue_limits, "FB-UI-04: the queue's width stays between its limits and under its share of the panel") {
+TEST(queue_limits, "FB-UI-04: the queue's width stays between its limits, and the page beside it keeps its least width") {
     CHECK(queue_width(0, 1920) == 340);
     CHECK(queue_width(400, 1920) == 400);
     CHECK(queue_width(100, 1920) == 260);
     CHECK(queue_width(900, 1920) == 480);
-    CHECK(queue_width(480, 800) == 360);
+    CHECK(queue_width(480, 1000) == 360);
     CHECK(queue_width(480, 300) == 260); // the least width wins
+}
+
+TEST(queue_beside, "REQ-QUE-01, FB-UI-08: from 900 on the queue stands beside the page, 260 wide there and as wide as usual as soon as the page has its 640") {
+    for (float w = 900; w <= 1400; w += 10) {
+        const auto l = lay_out(w, 608, queue_width(0, w), 1);
+        CHECK(!l.queue_over && l.page.right == l.queue.left && width(l.page) >= 640);
+        CHECK(width(l.queue) == std::min(w - 640, 340.f));
+    }
+    CHECK(lay_out(899, 608, queue_width(0, 899), 1).queue_over);
+}
+
+TEST(page_covers, "Design guide §12: the cover of a page is 42 % of its width, at most 400 and at least 200, and gives way to the words beside it") {
+    CHECK(measure::page_cover(1400) == 400 && measure::page_cover(836) == 351 && measure::page_cover(620) == 240 && measure::page_cover(576) == 200);
 }
 
 TEST(layout_beside, "REQ-QUE-01: in a wide panel the queue stands beside the page, and what is around it keeps its size") {
@@ -28,9 +41,9 @@ TEST(layout_beside, "REQ-QUE-01: in a wide panel the queue stands beside the pag
 }
 
 TEST(layout_over, "REQ-QUE-01: in a narrow panel the queue lies over the page, which keeps its width") {
-    const auto l = lay_out(900, 700, 340, 1);
+    const auto l = lay_out(800, 700, 260, 1);
     CHECK(l.queue_over);
-    CHECK(l.page.right == 900 && l.queue.left == 560);
+    CHECK(l.page.right == 800 && l.queue.left == 540);
 }
 
 TEST(layout_queue_way, "The queue comes in from the panel's edge; closed it leaves the page the whole width") {

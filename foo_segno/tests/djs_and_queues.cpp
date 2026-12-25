@@ -271,7 +271,7 @@ TEST(news_undo, "REQ-QUE-07: Undo stands for eight seconds, once, and is no Try 
     bench b;
     b.segno.play_dj("liked");
     news n(b.f.tools());
-    n.lay(700, 800);
+    n.lay(0, 1400, 800);
     n.focus(0);
     b.segno.said = L"“Terraces” will not play on Liked again";
     b.segno.can_undo = service::dislike{"liked", "a-green"};

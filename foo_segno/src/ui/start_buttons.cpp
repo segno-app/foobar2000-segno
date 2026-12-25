@@ -8,29 +8,34 @@ namespace segno {
 
 using namespace measure;
 
-void start_buttons::show(std::wstring word, bool on, bool with_more) {
-    m_word = std::move(word);
+// Play, Pause and Resume are what every page can come to say.
+void start_buttons::show(std::wstring now, bool on, bool with_more, int song) {
+    m_word = std::move(now);
+    m_widest = std::max({word(m_word), word(L"Play"), word(L"Pause"), word(L"Resume"), song ? word(L"Resume song " + std::to_wstring(song)) : 0.f});
     m_with_more = with_more;
     m_buttons[play].on = m_buttons[ways].on = m_buttons[shuffle].on = on;
     m_buttons[more].on = with_more;
 }
 
-void start_buttons::lay(float left, float top, float most) {
-    const auto play_wide = [&] { return word_button_side + 14 + word_button_gap + std::ceil(m_tools.paint.text_width(type::strong, m_shown)) + word_button_end; };
-    const float word = std::ceil(m_tools.paint.text_width(type::body, L"Shuffle"));
-    const auto shuffle_wide = [&] { return m_shuffle_word ? 2 * flat_button_side + sign + word_button_gap + word : button; };
-    const auto wide = [&] { return play_wide() + ways_button + flat_button_gap + shuffle_wide() + (m_with_more ? flat_button_gap + button : 0); };
-    m_shown = m_word;
-    m_shuffle_word = true;
-    if (wide() > most) m_shown = m_word.substr(0, m_word.find(L' ')); // Resume song 12
-    if (wide() > most) m_shuffle_word = false;
-    m_buttons[play].at = at(left, top, play_wide(), button);
-    m_buttons[ways].at = at(m_buttons[play].at.right, top, ways_button, button);
-    m_buttons[shuffle].at = at(m_buttons[ways].at.right + flat_button_gap, top, shuffle_wide(), button);
-    m_buttons[more].at = m_with_more ? at(m_buttons[shuffle].at.right + flat_button_gap, top, button, button) : rect{};
-    place(at(left, top, wide(), button));
+float start_buttons::word(const std::wstring& of) const { return std::ceil(m_tools.paint.text_width(type::strong, of)); }
+
+static float play_wide(float word) { return word_button_side + 14 + word_button_gap + word + word_button_end; }
+
+float start_buttons::row(float word_wide, bool shuffle_word) const {
+    const float shuffle_wide = shuffle_word ? 2 * flat_button_side + sign + word_button_gap + std::ceil(m_tools.paint.text_width(type::body, L"Shuffle")) : button;
+    return play_wide(word_wide) + ways_button + flat_button_gap + shuffle_wide + (m_with_more ? flat_button_gap + button : 0);
 }
 
+void start_buttons::lay(float left, float top, float most) {
+    m_shuffle_word = row(m_widest, true) <= most;
+    m_shown = row(m_widest, false) <= most ? m_word : m_word.substr(0, m_word.find(L' ')); // Resume song 12
+    const float play_now = play_wide(word(m_shown)), wide = row(word(m_shown), m_shuffle_word), end = left + wide - (m_with_more ? flat_button_gap + button : 0);
+    m_buttons[play].at = at(left, top, play_now, button);
+    m_buttons[ways].at = at(left + play_now, top, ways_button, button);
+    m_buttons[shuffle].at = {m_buttons[ways].at.right + flat_button_gap, top, end, top + button};
+    m_buttons[more].at = m_with_more ? at(end + flat_button_gap, top, button, button) : rect{};
+    place(at(left, top, wide, button));
+}
 void start_buttons::draw(painter& p, const paints& c) {
     constexpr wchar_t sign_play = 0xF5B0, sign_pause = 0xF8AE, sign_down = 0xE70D, sign_shuffle = 0xE8B1, sign_more = 0xE712;
     const rect &a = m_buttons[play].at, &w = m_buttons[ways].at, &s = m_buttons[shuffle].at;

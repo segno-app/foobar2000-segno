@@ -122,19 +122,23 @@ TEST(album_ways, "REQ-BRW-04: an album's page offers Play from Start also while 
     CHECK(a.b.segno.now.current == 0);
 }
 
-TEST(start_narrow, "Design guide §8: without room Resume Song 12 says Resume, and then Shuffle has only its sign") {
+TEST(start_narrow, "Design guide §12: without room Shuffle has only its sign, and then Resume Song 12 says Resume; while the album plays nothing moves") {
     bench b;
     start_buttons s(b.f.tools(), {});
-    s.show(L"Resume song 12", true, true);
+    s.show(L"Resume song 12", true, true, 12);
     s.lay(0, 0, 600);
     const float full = width(s.area());
+    const auto shuffle_tip = [&] { return s.hover(point{width(s.area()) - 50, 10}), s.tip().words; };
+    CHECK(s.widest() == full && shuffle_tip().empty());
     s.lay(0, 0, full - 1);
     const float less = width(s.area());
-    s.hover(point{less - 50, 10});
-    CHECK(less < full - 30 && s.tip().words.empty());
+    CHECK(less < full - 30 && shuffle_tip() == L"Shuffle");
+    s.show(L"Pause", true, true, 12);
+    s.lay(0, 0, full - 1);
+    CHECK(s.widest() == full && shuffle_tip() == L"Shuffle");
+    s.show(L"Resume song 12", true, true, 12);
     s.lay(0, 0, less - 1);
-    s.hover(point{width(s.area()) - 50, 10});
-    CHECK(width(s.area()) < less - 20 && s.tip().words == L"Shuffle");
+    CHECK(width(s.area()) < less - 20 && s.told(0).name == L"Resume song 12");
 }
 
 // ---- Deleting ---------------------------------------------------------------------------------------------------------

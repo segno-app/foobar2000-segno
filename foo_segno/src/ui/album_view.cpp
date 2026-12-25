@@ -164,7 +164,7 @@ void album_view::follow() {
         for (size_t i = 0; i < m_songs.size(); ++i)
             if (m_songs[i].id == l.now->song_id) now = i;
     m_list.playing(now, playing_sign(l));
-    m_starts.show(play_word(l, m_album.id, left_in(m_album)), true, false);
+    m_starts.show(play_word(l, m_album.id, left_in(m_album)), true, false, left_in(m_album));
     lay();
 }
 
@@ -188,17 +188,22 @@ void album_view::place(const rect& r) {
 void album_view::lay() {
     const rect& r = area();
     if (width(r) <= 0) return;
-    const float wide = width(r) - 2 * margin, side = std::min(page_cover_most, std::floor(wide * page_cover_share));
+    const float wide = width(r) - 2 * margin, side = page_cover(wide);
     const float left = r.left + margin, top = r.top + page_top, x = left + side + page_gap, right = r.right - margin;
     m_cover_place.place(at(left, top, side, side));
     float y = top - album_title_up;
     m_title = {x, y, right, y + album_title_line};
     m_artists.lay(x, y += album_title_line, right - x, page_artist_line);
     m_line = at(x, y += page_artist_line + page_facts_gap, right - x, 20);
-    y += 20 + page_buttons_gap;
+    y += 20;
+    // Beside the buttons while all of these fit, and else on a line of their own (design guide §12).
+    const float for_stars = flat_button_gap + stars::wide();
+    const bool beside = m_starts.widest() + for_stars <= right - x;
+    if (!beside) m_stars.place(at(x, y += page_facts_gap, stars::wide(), page_stars_line)), y += page_stars_line;
+    y += page_buttons_gap;
     if (m_failed) m_trouble.lay(x, y, right - x);
-    m_starts.lay(x, y, right - x - stars::wide() - flat_button_gap);
-    m_stars.place(at(right - stars::wide(), y, stars::wide(), button));
+    if (beside) m_stars.place(at(right - stars::wide(), y, stars::wide(), button));
+    m_starts.lay(x, y, right - x - (beside ? for_stars : 0));
     y += button + page_songs_gap;
     y += m_list.lay(x, y, right - x);
     const float below = top + side + details_gap;

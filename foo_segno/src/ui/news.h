@@ -12,7 +12,7 @@ public:
     explicit news(const page_tools& t);
     void changed(change c);
     bool seen() const { return !m_words.empty(); }
-    void lay(float middle, float foot);
+    void lay(float left, float right, float foot); // in the middle of this room, and never wider
 
     int stops() const override { return m_button ? 1 : 0; }
     float step(passed t) override;
@@ -32,7 +32,7 @@ private:
     std::wstring m_state, m_notice; // one of them is shown: of the connection, or a notice
     int m_notices = 0;              // how many there were
     float m_leaves = never; // seconds until the notice goes
-    point m_at{};
+    float m_left = 0, m_right = 0, m_foot = 0; // its room
 };
 
 } // namespace segno

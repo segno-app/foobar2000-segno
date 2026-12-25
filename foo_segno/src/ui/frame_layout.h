@@ -10,7 +10,7 @@ namespace segno {
 
 // Where everything stands. Only sums, no state: the same numbers give the same places.
 
-// The queue's width (FB-UI-04). chosen: what the user dragged it to, 0 for the usual width.
+// The queue's width (FB-UI-04): as chosen, as far as the page keeps its least width. chosen: what the user dragged it to, 0 for the usual width.
 float queue_width(float chosen, float panel_width);
 
 struct frame_layout {

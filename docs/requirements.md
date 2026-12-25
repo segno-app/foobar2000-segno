@@ -50,7 +50,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-UI-05 | A right click opens a Windows menu for the music under the pointer. | V |
 | FB-UI-06 | Every action can be reached by keyboard, outside text fields foobar2000's own shortcuts keep working, except the few keys that the panel's tooltips and menus name, and a screen reader is told names and states. | V, H |
 | FB-UI-07 | Movement leads the eye and holds nobody up. It can be interrupted, and with Windows' animations off everything changes at once. | V |
-| FB-UI-08 | It works at 100 to 200 % scaling, on several screens with different scaling, and from 900 logical pixels wide. | V |
+| FB-UI-08 | It works at 100 to 200 % scaling, on several screens with different scaling, and from 900 × 608 logical pixels, which is what the smallest window leaves. From 900 on the queue stands beside the page: the page keeps at least 640, the queue has what is left, from 260 to its usual or chosen width, and nothing is cut off or covered. In a narrower panel, beside other panels, the queue lies over the page. | T, V |
 | FB-UI-09 | A page or part knows nothing of the panel that hosts it, so that a part can also become a panel of its own. | T |
 | FB-UI-10 | Now Playing and the menu of the playing song offer a rating only while an album plays: the song is in an album block of the queue (REQ-QUE-02). For a song that stands alone in the queue they show no stars. | T, V |
 

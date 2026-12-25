@@ -140,7 +140,7 @@ TEST(albums_order_fails, "REQ-BRW-03: under an order that could not load the alb
 TEST(news_line, "REQ-SES-07: while Segno does not answer a line says so and has Try Again; what did not work is said for some seconds") {
     bench b;
     news n(b.f.tools());
-    n.lay(700, 800);
+    n.lay(0, 1400, 800);
     CHECK(!n.seen());
     b.segno.state = connection::no_answer;
     n.changed(change::connection);

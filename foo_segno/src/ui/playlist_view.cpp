@@ -98,7 +98,7 @@ void playlist_view::place(const rect& r) {
 void playlist_view::lay() {
     const rect& r = area();
     if (width(r) <= 0) return;
-    const float wide = width(r) - 2 * margin, side = std::min(page_cover_most, std::floor(wide * page_cover_share));
+    const float wide = width(r) - 2 * margin, side = page_cover(wide);
     const float left = r.left + margin, top = r.top + page_top, x = left + side + page_gap, right = r.right - margin;
     m_cover_place.place(at(left, top, side, side));
     float y = top + page_caption_line - 2;

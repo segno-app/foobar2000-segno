@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+
 // Every measure of the frame, in logical pixels, and the pauses that belong to them. Colours are in colours.cpp.
 namespace segno::measure {
 
@@ -24,8 +26,8 @@ constexpr float tabs_top = 10;   // the same for a line of tabs
 
 // The queue
 constexpr float queue = 340, queue_least = 260, queue_most = 480;
-constexpr float queue_share = 0.45f;   // of the panel, at most
-constexpr float queue_over = 1100;     // in a narrower panel the queue lies over the page (REQ-QUE-01)
+constexpr float page_least = 640;      // the page beside it always has this much
+constexpr float queue_over = page_least + queue_least; // in a narrower panel the queue lies over the page (REQ-QUE-01)
 constexpr float queue_edge = 8;        // what can be dragged; invisible
 constexpr float queue_edge_step = 16;  // one press of an arrow key
 constexpr float queue_edge_slack = 3;  // a click may shake this much without being a drag
@@ -58,14 +60,18 @@ constexpr float results_apart = 20, results_top = 8; // between the kinds, and b
 constexpr float result_song_cover = 40, return_sign = 14;
 
 // An album's page
-constexpr float page_cover_share = 0.42f, page_cover_most = 400, page_gap = 40; // of the width between the margins
+// The large cover of a page that is this wide between its margins: it gives way to the words beside it (design guide §12).
+constexpr float page_cover_share = 0.42f, page_cover_least = 200, page_cover_most = 400, page_gap = 40, page_words_least = 340;
+constexpr float page_cover(float wide) {
+    return std::clamp(static_cast<float>(static_cast<int>(std::min(wide * page_cover_share, wide - page_gap - page_words_least))), page_cover_least, page_cover_most);
+}
 constexpr float album_title_line = 52, album_title_up = 8; // its letters begin at the cover's edge
 constexpr float page_artist_line = 28, page_facts_gap = 4, page_buttons_gap = 18, page_songs_gap = 22;
 constexpr float song_row = 40, disc_row = 40;
 constexpr float word_button_side = 16, word_button_end = 18, word_button_gap = 9, flat_button_side = 14, flat_button_gap = 6;
 constexpr float ways_button = 36;                            // beside Play, with the other ways to play
 constexpr float page_caption_line = 18, comment_line = 20;    // over the title of a playlist, and under its picture
-constexpr float details_gap = 20, details_line = 28, details_label = 92, details_row = 20, details_row_gap = 6;
+constexpr float page_stars_line = 24, details_gap = 20, details_line = 28, details_label = 92, details_row = 20, details_row_gap = 6;
 
 // Artists: their circles in the list, and the one on an artist's own page
 constexpr float artists_gap = 24, artists_most = 140, artist_picture = 120;

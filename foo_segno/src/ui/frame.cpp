@@ -363,8 +363,11 @@ void frame::show_queue(bool on) {
 }
 
 void frame::drag_queue(float wider_by) {
-    // Kept as it is shown, so that a drag past the end does not have to come back all the way.
-    m_memory.queue_width = m_drag_width > 0 ? queue_width(m_drag_width + wider_by, m_w) : 0;
+    // Kept as it is shown, so that a drag past the end does not have to come back all the way. Where there is no room to move, what was
+    // chosen for a wider panel stays.
+    const float now = m_drag_width > 0 ? queue_width(m_drag_width + wider_by, m_w) : 0;
+    if (now == m_queue_width) return;
+    m_memory.queue_width = now;
     arrange();
 }
 
@@ -413,7 +416,11 @@ void frame::arrange() {
     m_sign_in.place({0, 0, m_w, m_h});
     m_flyout.place({0, 0, m_w, m_h});
     m_dialog.place({0, 0, m_w, m_h});
-    m_news.lay(m_w / 2, m_signed_in && !m_playing ? l.player_bar.top - measure::news_up : l.top_bar.bottom + measure::news_line);
+    // Over what it covers least: the foot of the page or of Now Playing, and on the sign-in page the free bar, beside the menu's button.
+    constexpr float beside_menu = measure::bar_side + measure::button + measure::button_gap;
+    if (!m_signed_in) m_news.lay(beside_menu, m_w - beside_menu, (measure::bar + measure::news_line) / 2);
+    else if (m_playing) m_news.lay(l.overlay.left, l.overlay.right, l.overlay.bottom - measure::news_up);
+    else m_news.lay(l.page.left, std::min(l.page.right, l.queue.left), l.page.bottom - measure::news_up);
 }
 
 float frame::step(passed t) {
