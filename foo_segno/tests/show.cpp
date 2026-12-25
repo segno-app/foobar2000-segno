@@ -7,7 +7,8 @@ using namespace segno;
 
 // The panel in a window of its own, with the stand-in for Segno: for pictures and frame times without foobar2000 and without a server
 // (scripts/drive.ps1). FOO_SEGNO_TEST has the words that the component knows too, and these: signed-out; many (3,000 albums); light
-// (another album plays); slow, fails (Segno's answers); refused (Segno has signed this computer out).
+// (another album plays); slow, fails (Segno's answers); elsewhere, lost (another device
+// plays, or Segno lost it); refused (Segno has signed this computer out).
 namespace {
 
 bool word(std::wstring_view w) {
@@ -74,6 +75,13 @@ int show_window() {
     if (word(L"light")) s.segno.start(0, 1, 152000, true);
     if (word(L"slow")) s.segno.delay = 1.5;
     if (word(L"fails")) s.segno.library = s.segno.pictures = s.segno.waveforms = stand_in::mood::fails;
+    if (word(L"elsewhere") || word(L"lost")) s.segno.play_on("phone"), s.segno.pass(1);
+    if (word(L"lost")) {
+        s.segno.now.lost = live::lost_device{L"Pixel 9", device_kind::phone};
+        s.segno.now.elsewhere.clear();
+        s.segno.now.state = live::state::paused;
+        s.segno.now.devices.erase(s.segno.now.devices.begin() + 1);
+    }
     const HWND w = CreateWindowExW(0, top.lpszClassName, L"Segno", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, 0, 0, 1600, 1000, nullptr, nullptr, nullptr, nullptr);
     const HWND in = CreateWindowExW(WS_EX_CONTROLPARENT, panel.lpszClassName, L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, 1, 1, w, nullptr, nullptr, &s);
     SetTimer(in, 99, 15, nullptr);

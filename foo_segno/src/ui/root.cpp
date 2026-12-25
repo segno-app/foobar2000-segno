@@ -33,6 +33,23 @@ void root::go_to_first() {
     if (m_waits && m_focused->stops() > 0) set_focus(m_focused, m_focused->first_stop());
 }
 
+void root::go_over(part& over, bool with_keyboard) {
+    let_go();
+    with_keyboard |= has_keyboard();
+    m_under = m_focused;
+    m_under_stop = m_focused ? m_focused->focused() : -1;
+    set_focus(&over, -1);
+    if (with_keyboard) go_into(over);
+}
+
+void root::come_back() {
+    let_go();
+    const auto now = parts();
+    set_focus(std::ranges::find(now, m_under) == now.end() ? nullptr : m_under, m_under_stop);
+    m_under = nullptr;
+    pointer(m_pointer);
+}
+
 float root::step_parts(passed t, std::span<part* const> all) {
     for (part* p : all) p->step(t);
     go_to_first();
@@ -143,7 +160,8 @@ bool root::tab(bool back) {
     for (const part* p : all) stops.push_back(p->stops());
     std::optional<focus_place> from;
     if (const auto at = std::ranges::find(all, m_focused); at != all.end()) from = focus_place{static_cast<int>(at - all.begin()), m_focused->focused()};
-    const auto next = next_focus(stops, from, back);
+    auto next = next_focus(stops, from, back);
+    if (!next && keeps_keyboard()) next = next_focus(stops, {}, back);
     set_focus(next ? all[next->part] : nullptr, next ? next->stop : -1);
     return next.has_value();
 }

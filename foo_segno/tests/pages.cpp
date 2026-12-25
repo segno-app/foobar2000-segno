@@ -179,8 +179,8 @@ TEST(frame_tab_out, "FB-UI-06: Tab leaves the panel after its last stop and come
     int stops = 0;
     while (b.f.tab(false)) ++stops;
     // Back, three sections, the search, the menu, Show Queue; the large cover, two shelves with arrows, one that fits, the playlists; the song,
-    // five buttons, the waveform, the volume.
-    CHECK(stops == 7 + 9 + 8);
+    // five buttons, the waveform, Play On, the volume.
+    CHECK(stops == 7 + 9 + 9);
     CHECK(b.f.tab(false) && b.f.tab(false) && b.f.key({VK_RETURN})); // Home is shown already
     CHECK(!b.f.can_go(-1));
     CHECK(b.f.tab(false) && b.f.key({VK_RETURN}) && b.f.can_go(-1));
@@ -191,7 +191,7 @@ static void tabs(frame& f, int n) {
 }
 
 TEST(frame_nothing_plays, "FB-UI-06: a link or the stars that have the keyboard in Now Playing do nothing once nothing plays") {
-    for (const int stop : {7, 8, 9}) { // after four in the bar, the waveform and the cover: artist, album, stars
+    for (const int stop : {8, 9, 10}) { // after five in the bars, the waveform and the cover: artist, album, stars
         bench b;
         sheet s(1400, 900);
         b.p.use(s.dc.Get());
@@ -267,9 +267,7 @@ TEST(tips, "Design guide §8: a button with only a sign has a tooltip with its k
     b.segno.now.elsewhere = L"A device with a name that is much too long for its place";
     b.segno.tell(change::live);
     b.settle();
-    CHECK(tip_at({1300, 868}) == b.segno.now.elsewhere);
-    b.segno.now.elsewhere = L"Kitchen";
-    CHECK(tip_at({1300, 868}).empty());
+    CHECK(tip_at({1300, 868}) == L"Play on: " + b.segno.now.elsewhere + L", playing");
     CHECK(tip_at({}).empty());
 }
 

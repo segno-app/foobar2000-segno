@@ -1,9 +1,9 @@
 #pragma once
 
 #include "ui/buttons.h"
+#include "ui/output.h"
 #include "ui/steady_cover.h"
 #include "ui/transport.h"
-#include "ui/volume.h"
 #include "ui/waveform.h"
 
 #include <functional>
@@ -11,13 +11,12 @@
 namespace segno {
 
 float until_next_second(const live& l, int64_t place); // when the time beside the waveform changes; never while nothing plays
-// The speaker beside the volume, or in the place of both the name of the other device that plays (REQ-QUE-06).
-void draw_where_it_plays(painter& p, const paints& c, const live& l, const rect& volume);
 
-// The bar at the foot of every page: the song, whose cover opens Now Playing, the buttons, the waveform and the volume (REQ-QUE-06).
+// The bar at the foot of every page: the song, whose cover opens Now Playing, the buttons, the waveform, and where it
+// plays (REQ-QUE-06).
 class player_bar : public composite {
 public:
-    player_bar(const page_tools& t, std::function<void()> open_now_playing);
+    player_bar(const page_tools& t, std::function<void()> open_now_playing, std::function<void(const rect&)> open_play_on);
     void changed(change c);
 
     void place(const rect& area) override;
@@ -45,7 +44,7 @@ private:
     steady_cover m_cover;
     transport m_transport;
     waveform m_wave;
-    volume m_volume;
+    output m_output;
 };
 
 } // namespace segno

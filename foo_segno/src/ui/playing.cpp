@@ -4,9 +4,28 @@
 
 namespace segno {
 
+std::optional<other_device> device_of(const live& l) {
+    if (l.lost) return other_device{l.lost->name, l.lost->kind, false, true};
+    if (l.elsewhere.empty()) return std::nullopt;
+    return other_device{l.elsewhere, l.elsewhere_kind, l.state == live::state::playing, false};
+}
+
+wchar_t device_sign(device_kind kind) {
+    switch (kind) {
+    case device_kind::phone: return 0xE8EA;
+    case device_kind::tablet: return 0xE70A;
+    case device_kind::laptop: return 0xE7F8;
+    case device_kind::desktop: return 0xE7F4;
+    case device_kind::car: return 0xE804;
+    case device_kind::web: return 0xE774;
+    default: return 0xE7F5; // loudspeakers
+    }
+}
+
 wchar_t playing_sign(const live& l) {
-    constexpr wchar_t speaker_waves = 0xE995, speaker = 0xE992, other_device = 0xE7F5;
-    return !l.elsewhere.empty() ? other_device : l.state == live::state::playing ? speaker_waves : speaker;
+    constexpr wchar_t speaker_waves = 0xE995, speaker = 0xE992;
+    if (const auto device = device_of(l)) return device_sign(device->kind);
+    return l.state == live::state::playing ? speaker_waves : speaker;
 }
 
 bool is_playing_album(const live& l, std::string_view album_id) { return l.now && !album_id.empty() && l.now->album_id == album_id; }

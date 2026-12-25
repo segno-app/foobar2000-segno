@@ -47,6 +47,7 @@ protected:
     // Those that can be used now, in reading order. Where two lie over each other, the later one gets the mouse.
     virtual std::vector<part*> parts() = 0;
     virtual part* find(point at);
+    virtual bool keeps_keyboard() const { return false; } // Tab goes round in what there is
 
     // Around everything that changes which parts there are: nothing is told to a part that is not shown any more. If that
     // one has the keyboard, it goes to the first stop of `front`, as soon as that has any. What was shown must still exist then.
@@ -54,6 +55,9 @@ protected:
     void take_up(part& front);
     void set_focus(part* to, int stop);
     void go_into(part& to); // its first stop has the keyboard, as soon as it has any
+    // Something lies over all others for a while. The keyboard, when it is in use, goes there, and afterwards back to where it was.
+    void go_over(part& over, bool with_keyboard = false);
+    void come_back();
     bool has_keyboard(const part& p) const { return &p == m_focused && has_keyboard(); }
 
     // Time for all of these. A part can move under a mouse that rests, so what the mouse is on is worked out again.
@@ -68,6 +72,8 @@ private:
     bool has_keyboard() const { return m_focused && m_focused->focused() >= 0; }
     part* m_focused = nullptr; // after a click its stop is -1: Tab goes on from there, but Space stays foobar2000's
     bool m_waits = false;      // for the first stop of m_focused, which has none yet
+    part* m_under = nullptr;   // what had the keyboard before go_over(); it can be gone meanwhile
+    int m_under_stop = -1;
     bool m_keyboard = true;
 };
 

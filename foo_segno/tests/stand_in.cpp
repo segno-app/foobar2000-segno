@@ -20,6 +20,8 @@ stand_in::stand_in(int album_count, bool signed_in) : state(signed_in ? connecti
         }
         all.push_back(std::move(a));
     }
+    now.devices = {{"here", L"Studio", L"foobar2000", true, device_kind::desktop, true}, {"phone", L"Pixel 9", L"Segno", false, device_kind::phone},
+        {"kitchen", L"Kitchen", L"Segno", false, device_kind::web}};
     // The song that the player bar of the designs shows.
     if (auto* const red = find("a-red")) start(static_cast<size_t>(red - all.data()), 3, 112000, true);
 }
@@ -146,6 +148,25 @@ void stand_in::play(music m, size_t index, int64_t ms) {
 
 void stand_in::play_artist(std::string id, artist_order o, bool mixed) {
     done.push_back("play artist " + id + " " + std::to_string(static_cast<int>(o)) + (mixed ? " mixed" : ""));
+}
+
+void stand_in::play_on(std::string device) {
+    done.push_back("on " + device);
+    now.moving_to = device;
+    tell(change::live);
+    m_letters.push_back({m_time + 2 * delay, m_alive, [this, device] {
+        now.moving_to.clear();
+        now.lost.reset();
+        for (auto& d : now.devices) {
+            d.plays = d.id == device;
+            if (!d.plays) continue;
+            now.here = d.here;
+            now.elsewhere = d.here ? L"" : d.name;
+            now.elsewhere_kind = d.kind;
+        }
+        now.state = live::state::playing;
+        tell(change::live);
+    }});
 }
 
 // ---- Edits of the queue -----------------------------------------------------------------------------------------------

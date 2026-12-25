@@ -71,7 +71,7 @@ public:
     void append_artist(std::string id) override { done.push_back("artist append " + id); }
     void shuffle(bool on) override;
     void repeat(enum segno::live::repeat r) override;
-    void play_on(std::string) override {}
+    void play_on(std::string device) override; // the music is there after two answers' time
     void rate(std::string album_id, int rating, int was) override;
 
     void showing(const segno::cover_id&, std::optional<segno::accent>) override;
@@ -100,6 +100,7 @@ private:
     std::vector<segno::artist> all_artists() const;
     segno::search_results find_all(const std::wstring& words) const;
 
+    std::shared_ptr<int> m_alive = std::make_shared<int>();
     double m_time = 0, m_place = 0;
     std::deque<letter> m_letters;
     struct listener {

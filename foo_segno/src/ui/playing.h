@@ -2,10 +2,20 @@
 
 #include "segno/service.h"
 
+#include <optional>
 #include <string_view>
 
 // What the live queue means for an album somewhere on a page, decided in one place (design guide §5).
 namespace segno {
+
+// The device that has the music when it is not this computer, also one that Segno has lost (REQ-CON-09).
+struct other_device {
+    std::wstring name;
+    device_kind kind;
+    bool plays, offline;
+};
+std::optional<other_device> device_of(const live& l);
+wchar_t device_sign(device_kind kind);
 
 wchar_t playing_sign(const live& l);                       // of the song that plays or is paused
 bool is_playing_album(const live& l, std::string_view album_id); // plays or is paused in the live queue

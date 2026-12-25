@@ -123,6 +123,9 @@ struct search_results {
     std::optional<result_kind> best;                                // the first of this kind is what the words mean most likely
 };
 
+// Segno's words for what a device is.
+enum class device_kind { other, phone, tablet, laptop, desktop, car, web };
+
 enum class connection { signed_out, connecting, online, reconnecting, no_answer, server_error };
 
 // The live queue and what this computer plays, whole and consistent: the songs belong to the ids, the place is now's.
@@ -157,10 +160,19 @@ struct live {
         std::string id;
         std::wstring name, app;
         bool plays = false;
+        device_kind kind = device_kind::other;
+        bool here = false; // this computer
     };
     std::vector<device> devices; // the choices of Play On
     std::wstring elsewhere;      // the device that plays, when it is not this one
+    device_kind elsewhere_kind = device_kind::other;
     bool here = false;           // this computer plays it
+    std::string moving_to;       // the device that the music is on its way to; else empty
+    struct lost_device {
+        std::wstring name;
+        device_kind kind = device_kind::other;
+    };
+    std::optional<lost_device> lost; // the other device that Segno lost while it played (REQ-CON-09)
 };
 
 enum class sign_in_fault { none, no_answer, bad_address, not_segno, wrong_credentials, too_many_attempts, other };

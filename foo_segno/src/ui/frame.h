@@ -2,6 +2,7 @@
 
 #include "draw/ground.h"
 #include "ui/bar_tools.h"
+#include "ui/flyout.h"
 #include "ui/frame_layout.h"
 #include "ui/news.h"
 #include "ui/now_playing.h"
@@ -51,6 +52,7 @@ public:
 private:
     std::vector<part*> parts() override;
     part* find(point at) override;
+    bool keeps_keyboard() const override { return m_flyout.seen(); }
     part& front_page();
     void take_up();
     bool close_over_page();     // true: something lay over the page and goes
@@ -67,6 +69,8 @@ private:
     void take_colours();
     void take_cover();          // the playing one, for the colours of Now Playing
     void open_menu(const rect& button);
+    void open_flyout(const rect& button, bool above, flyout_look look, flyout::maker make);
+    bool close_flyout();        // true: there was one
     void arrange();             // gives every part its place
     void drag_queue(float wider_by);
     void draw_pages();
@@ -104,6 +108,7 @@ private:
     queue_column m_queue;
     queue_edge m_edge;
     news m_news;
+    flyout m_flyout;
 };
 
 } // namespace segno

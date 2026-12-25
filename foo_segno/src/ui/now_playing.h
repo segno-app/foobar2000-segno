@@ -3,11 +3,11 @@
 #include "draw/ground.h"
 #include "ui/buttons.h"
 #include "ui/links.h"
+#include "ui/output.h"
 #include "ui/song_list.h"
 #include "ui/stars.h"
 #include "ui/steady_cover.h"
 #include "ui/transport.h"
-#include "ui/volume.h"
 #include "ui/waveform.h"
 
 namespace segno {
@@ -52,13 +52,12 @@ private:
     waveform m_wave;
 };
 
-// What is its own in the bar over it: closing in the place of Back, and the volume.
+// What is its own in the bar over it: closing in the place of Back, and where it plays.
 class now_playing_bar : public composite {
 public:
-    now_playing_bar(const page_tools& t, std::function<void()> close);
-    void changed(change c);
+    now_playing_bar(const page_tools& t, std::function<void()> close, std::function<void(const rect&)> open_play_on);
+    void changed(change c) { m_output.changed(c); }
     void place(const rect& area) override;
-    void draw_words(painter& p, const paints& c) override;
 
 private:
     struct close_button : buttons {
@@ -69,9 +68,8 @@ private:
         std::wstring words_of(int) const override { return L"Close Now Playing (Esc)"; }
         const std::function<void()> close;
     };
-    const page_tools& m_tools;
     close_button m_close;
-    volume m_volume;
+    output m_output;
 };
 
 } // namespace segno

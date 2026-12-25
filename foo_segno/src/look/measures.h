@@ -47,7 +47,9 @@ constexpr float player_wave = 480, player_wave_high = 32;
 constexpr float player_song = 352, player_song_narrow = 190;
 constexpr float player_narrow = 1300;  // in a narrower panel song, waveform and volume give way
 constexpr float player_others = 752;   // what all but the waveform takes then
-constexpr float player_volume = 100, player_volume_narrow = 64, player_device = 147;
+constexpr float player_volume = 100, player_volume_narrow = 64;
+constexpr float device_high = 32, device_more = 83; // Play On, and how much wider than the volume it is while another device plays
+constexpr float device_side = 10, device_gap = 8, device_least = 68, device_name = 100; // in Now Playing as wide as the name
 
 // The results of a search
 constexpr float result_high = 64, result_least = 280, result_picture = 52, result_side = 12, result_gap = 16, result_row_gap = 4;
@@ -91,6 +93,13 @@ constexpr float field_message = 26;        // below each field, kept free so tha
 
 // The line about the connection, and other news
 constexpr float news_line = 40, news_up = 16, news_side = 16, news_rest = 5; // seconds
+
+// Flyouts: Play On, the DJs, the queues
+constexpr float flyout_side = 6, flyout_top = 14, flyout_away = 4, flyout_corner = 8, flyout_edge = 8; // edge: free to the panel's
+constexpr float flyout_words = 12, flyout_head = 20, flyout_below = 16, flyout_head_gap = 6, flyout_note_gap = 12; // lines and what is under them
+constexpr float flyout_line = 9, flyout_command = 32, flyout_most = 420;
+constexpr float flyout_row_side = 10, flyout_picture_gap = 12, flyout_check = 13;
+constexpr float devices_wide = 300, device_row = 44, device_picture = 28;
 
 // Shapes
 constexpr float corner = 4;       // buttons and plates

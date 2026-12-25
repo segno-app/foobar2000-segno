@@ -16,26 +16,26 @@ static void choose(const menu& m, std::wstring_view words) {
     CHECK(item != m.end() && item->run);
     if (item != m.end() && item->run) item->run();
 }
-static album found(const bench& b, std::string_view id) { return *std::ranges::find(b.segno.all, id, &album::id); }
+static album album_with(const bench& b, std::string_view id) { return *std::ranges::find(b.segno.all, id, &album::id); }
 
 TEST(menu_album, "FB-UI-05: an album's menu has the guide's words in its order, and the first word says what its Play does") {
     bench b;
     const auto& t = b.f.tools();
-    CHECK(words_of(album_menu(t, found(b, "a-11"))) == L"Play, Shuffle, Play next, Add to queue, -, Rating, -, Show artist");
-    CHECK(words_of(album_menu(t, found(b, "a-11"), false)) == L"Play, Shuffle, Play next, Add to queue, -, Rating");
-    const menu begun = album_menu(t, found(b, "a-15"));
+    CHECK(words_of(album_menu(t, album_with(b, "a-11"))) == L"Play, Shuffle, Play next, Add to queue, -, Rating, -, Show artist");
+    CHECK(words_of(album_menu(t, album_with(b, "a-11"), false)) == L"Play, Shuffle, Play next, Add to queue, -, Rating");
+    const menu begun = album_menu(t, album_with(b, "a-15"));
     CHECK(words_of(begun).starts_with(L"Resume song 4, Play from start, Shuffle, "));
     choose(begun, L"Play from start");
     choose(begun, L"Resume song 4");
     CHECK(b.segno.done.back() == "play a-15 3 40000" && b.segno.count("play a-15 0 0") == 1);
-    choose(album_menu(t, found(b, "a-11")), L"Play next");
-    choose(album_menu(t, found(b, "a-06")), L"Add to queue");
+    choose(album_menu(t, album_with(b, "a-11")), L"Play next");
+    choose(album_menu(t, album_with(b, "a-06")), L"Add to queue");
     CHECK(b.segno.count("next a-11") == 1 && b.segno.count("append a-06") == 1);
 }
 
 TEST(menu_stale, "FB-UI-05: what was chosen in a menu is done as it was read, also when the song has changed meanwhile") {
     bench b;
-    const menu m = album_menu(b.f.tools(), found(b, "a-red"));
+    const menu m = album_menu(b.f.tools(), album_with(b, "a-red"));
     CHECK(words_of(m).starts_with(L"Pause, Play from start, "));
     b.segno.play(service::album_id{"a-06"}, 0, 0);
     b.segno.done.clear();
@@ -45,7 +45,7 @@ TEST(menu_stale, "FB-UI-05: what was chosen in a menu is done as it was read, al
 
 TEST(menu_rating, "FB-UI-05, REQ-QUE-09: the ratings are in a menu of their own with the present one checked, which does nothing") {
     bench b;
-    const menu m = album_menu(b.f.tools(), found(b, "a-17"));
+    const menu m = album_menu(b.f.tools(), album_with(b, "a-17"));
     const auto& stars = std::ranges::find(m, L"Rating", &menu_item::words)->more;
     CHECK(words_of(stars) == L"★★★★★, ★★★★, ★★★, ★★, ★, No rating");
     CHECK(stars[0].checked && std::ranges::count(stars, true, &menu_item::checked) == 1);
@@ -171,5 +171,5 @@ TEST(menu_windows, "FB-UI-05: Windows gets the words with their keys, lines, che
 }
 
 TEST(gap_index, "REQ-QUE-02: a gap between two rows and the place the moved ones have afterwards") {
-    CHECK(index_in_gap({{2, ""}, {3, ""}}, 5) == 3 && index_in_gap({{2, ""}, {5, ""}}, 3) == 2 && index_in_gap({{7, ""}}, 0) == 0);
+    CHECK(index_in_gap({{2, ""}, {3, ""}}, 5) == 3 && index_in_gap({{2, ""}, {5, ""}}, 3) == 2 && index_in_gap({{7, ""}}, 0) == 0 && index_in_gap({{3, ""}, {4, ""}}, 3) == 3);
 }

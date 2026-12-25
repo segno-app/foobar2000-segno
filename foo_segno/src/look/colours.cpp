@@ -67,6 +67,8 @@ paints inked(colour ink) {
     p.play = clear(black, 0.58f);
     p.play_pointed = clear(black, 0.72f);
     p.play_track = clear(white, 0.30f);
+    p.over = mixer::of(0x26292C);
+    p.over_edge = clear(ink, 0.12f);
     p.field = mixer::of(0x15181B);
     p.field_here = mixer::of(0x0D0F11);
     p.field_edge = clear(white, 0.08f);
@@ -89,6 +91,8 @@ paints desktop_paints() {
     paints p;
     p.ground = p.glow = p.foot = p.bar = p.cover_tile = ground;
     p.ink_sign = p.chosen = ink;
+    p.over = p.device = ground;
+    p.over_edge = p.device_edge = ink;
     p.mark = p.play = p.play_pointed = p.field = p.field_here = ground;
     p.ink = p.ink_secondary = p.ink_faint = p.ink_button = p.ink_quiet = p.bar_line = p.grip = p.scroll_bar = p.cover_sign = p.cover_edge = ink;
     p.star = p.mark_ink = p.field_edge = p.field_line = p.fault = ink;
@@ -115,6 +119,8 @@ paints page_paints(const album_colours& c) {
     p.foot = p.bar = quiet_foot;
     p.accent = p.round = p.volume = c.raw;
     p.accent_text = c.text;
+    p.device = clear(c.raw, 0.14f);
+    p.device_edge = clear(c.raw, 0.28f);
     p.on_accent = p.on_round = c.on_accent;
     p.wave_top = clear(c.text, 0.48f);
     p.wave_foot = clear(c.backdrop, 0.12f);
@@ -137,8 +143,12 @@ paints now_playing_paints(const now_playing_colours& c) {
     p.shade = clear(black, 0.42f);
     p.accent = p.accent_text = p.chosen = c.accent;
     p.round = c.ink;
+    p.over = mixer::over(c.ground, clear(c.ink, 0.1f));
+    p.device = clear(c.accent, 0.14f);
+    p.device_edge = clear(c.accent, 0.28f);
     return p;
 }
+
 caption_colours caption_of(const paints& p) {
     return {mixer::win32(p.ground), mixer::win32(p.ink), mixer::brightness(p.ground) < mixer::brightness(p.ink)};
 }

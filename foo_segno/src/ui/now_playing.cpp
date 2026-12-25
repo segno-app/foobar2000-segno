@@ -116,22 +116,17 @@ void now_playing::large_cover::draw(painter& p, const paints& c) {
 
 // ---- The bar over it --------------------------------------------------------------------------------------------------
 
-now_playing_bar::now_playing_bar(const page_tools& t, std::function<void()> close) : m_tools(t), m_close(std::move(close)), m_volume(t) { changed(change::live); }
-
-void now_playing_bar::changed(change c) {
-    if (c != change::live) return;
-    if (m_tools.segno.live().elsewhere.empty()) consist_of({&m_close, &m_volume}); // the volume is this computer's
-    else consist_of({&m_close});
+now_playing_bar::now_playing_bar(const page_tools& t, std::function<void()> close, std::function<void(const rect&)> open_play_on)
+    : m_close(std::move(close)), m_output(t, false, std::move(open_play_on)) {
+    consist_of({&m_close, &m_output});
 }
 
 void now_playing_bar::place(const rect& r) {
     part::place(r);
     const auto l = lay_out_bar(r, {});
     m_close.lay(l.lead);
-    m_volume.place(at(l.tools[static_cast<size_t>(tool::menu)].left - playing_volume_gap - player_volume, centre(r).y - 12, player_volume, 24));
+    m_output.lay(l.tools[static_cast<size_t>(tool::menu)].left - playing_volume_gap, centre(r).y, width(r) < playing_narrow);
 }
-
-void now_playing_bar::draw_words(painter& p, const paints& c) { draw_where_it_plays(p, c, m_tools.segno.live(), m_volume.area()); }
 
 void now_playing_bar::close_button::draw(painter& p, const paints& c) {
     constexpr wchar_t sign_down = 0xE70D;
