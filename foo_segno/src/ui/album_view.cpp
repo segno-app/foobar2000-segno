@@ -94,14 +94,19 @@ void album_view::follow() {
             if (m_songs[i].id == l.now->song_id) now = i;
     m_list.playing(now, playing_sign(l));
     m_starts.show(play_word(l, m_album.id, left_in(m_album)), true, false, left_in(m_album));
-    if (m_loaded) m_details.show(facts_of(m_album, l), m_album.genres);
+    if (m_loaded) {
+        m_facts_at = std::time(nullptr);
+        m_minute = 60;
+        m_details.show(facts_of(m_album, l), m_album.genres);
+    }
     lay();
 }
 
 float album_view::step(passed t) {
     const float next = page::step(t);
     if (!is_left(m_album, m_tools.segno.live())) return next;
-    if ((m_minute -= t.seconds) <= 0) m_minute = 60, follow(); // "5 minutes ago" does not stay true
+    const std::time_t now = std::time(nullptr);
+    if ((m_minute -= t.seconds) <= 0 || (m_facts_at && now - m_facts_at >= 60)) follow(); // "5 minutes ago" does not stay true
     return std::min(next, m_minute);
 }
 

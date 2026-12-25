@@ -41,6 +41,7 @@ private:
     std::vector<song> m_songs;
     bool m_loaded = false, m_failed = false;
     float m_minute = 60; // what is left of it
+    std::time_t m_facts_at = 0; // clock time when Stopped was last built
 
     rect m_title{}, m_line{};
     music_handle m_cover_place;

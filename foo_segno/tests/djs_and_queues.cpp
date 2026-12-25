@@ -152,7 +152,7 @@ TEST(gone_by_finer, "Design guide §8: on the same day a queue's time has minute
     std::tm noon{.tm_hour = 12, .tm_mday = 13, .tm_mon = 10, .tm_year = 126, .tm_isdst = -1};
     const std::time_t now = std::mktime(&noon);
     const auto ago = [&](int minutes) { return gone_by((static_cast<int64_t>(now) - int64_t{minutes} * 60) * 1000, now, true); };
-    CHECK(ago(0) == L"now" && ago(1) == L"1 minute ago" && ago(59) == L"59 minutes ago" && ago(60) == L"1 hour ago" && ago(300) == L"5 hours ago" && ago(24 * 60) == L"yesterday");
+    CHECK(ago(0) == L"now" && ago(1) == L"a minute ago" && ago(59) == L"59 minutes ago" && ago(60) == L"an hour ago" && ago(300) == L"5 hours ago" && ago(24 * 60) == L"yesterday");
 }
 
 // ---- The dialog -------------------------------------------------------------------------------------------------------

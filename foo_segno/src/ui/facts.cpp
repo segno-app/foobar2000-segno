@@ -52,7 +52,11 @@ std::wstring gone_by(int64_t when, std::time_t now, bool finer) {
     const auto days = static_cast<int>((std::mktime(&b) - std::mktime(&a) + 43200) / 86400);
     if (days <= 0 && finer) {
         const auto minutes = static_cast<int>(std::max<std::time_t>(0, now - then) / 60);
-        return minutes < 1 ? L"now" : minutes < 60 ? count_of(minutes, L"minute") + L" ago" : count_of(minutes / 60, L"hour") + L" ago";
+        if (minutes < 1) return L"now";
+        if (minutes == 1) return L"a minute ago";
+        if (minutes < 60) return count_of(minutes, L"minute") + L" ago";
+        const int hours = minutes / 60;
+        return hours == 1 ? L"an hour ago" : count_of(hours, L"hour") + L" ago";
     }
     if (days <= 0) return L"today";
     if (days == 1) return L"yesterday";
