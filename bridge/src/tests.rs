@@ -31,6 +31,10 @@ const TOKEN: &str = "tok-secret";
 const PASSWORD: &str = "pass word";
 const PATIENCE: Duration = Duration::from_secs(5);
 
+/// What the core asks for in a list of albums.
+const FIELDS: &str = "fields=id,name,letter,artistName,credit,artists,isCompilation,year,releaseDate,originalReleaseDate,\
+    songCount,durationMs,cover,accent,createdAt,lastStartedAt,userRating,progress,resume";
+
 /// Everything the tests keep on disk. The log of all of them is in it.
 static ROOT: LazyLock<PathBuf> = LazyLock::new(|| {
     let root = std::env::temp_dir().join("segno-bridge-tests");
@@ -80,8 +84,8 @@ fn queue(state: &str, lease: &Value) -> Value {
 
 fn view() -> Value {
     let device = |id: &str, name: &str, kind: &str, online: bool| {
-        json!({ "deviceId": id, "deviceName": name, "kind": kind, "online": online, "isHolder": false,
-            "canPlay": true })
+        json!({ "deviceId": id, "deviceName": name, "appName": "Segno", "kind": kind, "online": online,
+            "isHolder": false, "canPlay": true })
     };
     json!({ "queue": queue("paused", &Value::Null), "nowPlayingAlbumId": "al_1",
         "devices": [device("d-phone", "Phone", "phone", true), device("d-off", "Old", "car", false),
@@ -991,18 +995,16 @@ fn pages_read_what_segno_has() {
         "releaseTypes": ["ep"], "resume": { "targetId": id, "songId": "so_1", "index": 1, "positionMs": 5 } })
     };
     let list = |items: Value, total: usize| json!({ "items": items, "total": total, "generation": "g" });
-    let fields = "fields=id,name,letter,artistName,credit,artists,isCompilation,year,releaseDate,originalReleaseDate,\
-        songCount,durationMs,cover,accent,createdAt,lastStartedAt,userRating,progress,resume";
     let (artist, song) =
         (json!({ "id": "ar_1", "name": "Ann" }), json!({ "id": "so_1", "title": "One", "albumId": "al_1" }));
     let playlist =
         json!({ "id": "pl_1", "name": "Mix", "owner": { "id": "u_1", "name": "alice" }, "version": 3 });
     let first_albums = list(json!([album("al_1")]), 2);
     for order in ["name", "added", "released", "highlights"] {
-        segno.gives(&format!("GET albums?sort={order}&{fields}&limit=120&offset=0"), &first_albums);
-        segno.gives(&format!("GET albums?sort={order}&{fields}&limit=9"), &first_albums);
+        segno.gives(&format!("GET albums?sort={order}&{FIELDS}&limit=120&offset=0"), &first_albums);
+        segno.gives(&format!("GET albums?sort={order}&{FIELDS}&limit=9"), &first_albums);
     }
-    segno.gives(&format!("GET albums?sort=recent&{fields}&limit=9"), &first_albums);
+    segno.gives(&format!("GET albums?sort=recent&{FIELDS}&limit=9"), &first_albums);
     segno.gives("GET artists?sort=name&limit=120&offset=0", &list(json!([artist]), 1));
     segno.gives("GET artists?sort=recent&limit=24", &list(json!([artist]), 1));
     segno.gives("GET playlists?sort=name&limit=120&offset=0", &list(json!([playlist]), 1));
@@ -1040,7 +1042,7 @@ fn pages_read_what_segno_has() {
         assert_eq!(shelf["headings"][0]["kind"], heading, "{order}");
     }
     segno.gives(
-        &format!("GET albums?sort=name&{fields}&limit=120&offset=0"),
+        &format!("GET albums?sort=name&{FIELDS}&limit=120&offset=0"),
         &list(json!([album("al_1")]), 1),
     );
     let one = |ask: Value, place: &str, expected: Value| {
@@ -1073,6 +1075,122 @@ fn pages_read_what_segno_has() {
     segno.gives("GET albums/al_8?include=songs", &json!(7));
     assert_eq!(component.fails(&json!({ "ask": "album", "id": "al_8" })), Failure::Failed as i32);
     assert_eq!(component.fails(&json!({ "ask": "album", "id": "al_7" })), Failure::NoAnswer as i32);
+}
+
+/// `written.json` has what the bridge writes, and the tests of the C++ side read it (`foo_segno/tests/segno_written.cpp`).
+/// So neither side can rename a member alone.
+#[test]
+fn the_component_reads_what_is_written() {
+    let segno = Segno::new();
+    let accent = json!({ "raw": "#102030", "text": "#ffffff", "onAccent": "#000001",
+        "backdrop": { "color": "#000010", "strength": 0.5 } });
+    let by = json!([{ "text": "Ann", "artistId": "ar_1" }]);
+    let phone = json!({ "deviceId": "d-phone", "deviceName": "Phone", "kind": "phone" });
+    let album = json!({ "id": "al_1", "name": "Blue", "letter": "B", "artistName": "Ann", "credit": by,
+        "year": 2024, "originalReleaseDate": { "year": 1999, "month": 5 }, "genres": ["Folk"], "recordLabel": "Label",
+        "catalogNumber": "C 1", "edition": { "title": "Remaster" }, "media": "CD", "audioFormat": "FLAC 16/44.1",
+        "songCount": 4, "durationMs": 240000, "discs": [{ "disc": 1, "title": "Side" }],
+        "cover": { "id": "cv_1" }, "accent": accent, "createdAt": "2026-12-22T04:00:01Z", "userRating": 3,
+        "playCount": 6, "lastListenedAt": "2026-12-22T04:00:02Z", "progress": "unfinished",
+        "resume": { "targetId": "al_1", "songId": "so_2", "index": 1, "positionMs": 30000,
+            "songDurationMs": 60000, "updatedBy": phone } });
+    let song = json!({ "id": "so_1", "title": "One", "albumId": "al_1", "albumName": "Blue", "artistName": "Ann",
+        "albumArtistName": "Ann and Ben", "credit": by, "track": 7, "disc": 1, "year": 2024,
+        "durationMs": 60000, "cover": { "id": "cv_1" }, "file": { "suffix": "flac" } });
+    let artist =
+        json!({ "id": "ar_1", "name": "Ann", "letter": "A", "albumCount": 2, "cover": { "id": "cv_2" } });
+    let playlist = json!({ "id": "pl_1", "name": "Mix", "comment": "For the road", "songCount": 9,
+        "durationMs": 540000, "accent": accent, "owner": { "id": "u_1", "name": "alice" }, "readOnly": true,
+        "version": 3, "mosaic": [{ "id": "cv_1" }] });
+    let list = |item: &Value, total: usize| json!({ "items": [item], "total": total, "generation": "g" });
+    segno.gives(&format!("GET albums?sort=name&{FIELDS}&limit=9"), &list(&album, 1));
+    segno.gives("GET albums/al_1?include=songs", &json!({ "album": album, "songs": [song] }));
+    segno.gives("GET artists/ar_1?include=albums", &json!({ "artist": artist, "albums": [album] }));
+    segno.gives("GET playlists/pl_1?include=songs", &json!({ "playlist": playlist, "songs": [song] }));
+    segno.gives("GET playlists?sort=name&limit=120&offset=0", &list(&playlist, 1));
+    segno.gives("GET artists?sort=name&limit=120&offset=0", &list(&artist, 1));
+    let found = json!({ "artists": list(&artist, 1), "albums": list(&album, 30),
+        "songs": list(&song, 40) });
+    segno.gives("GET search?q=one&types=artist,album,song&limit=20&offset=0", &found);
+    let station =
+        json!({ "id": "st_1", "name": "Radio", "summary": "All of it", "icon": "heart", "albumCount": 4 });
+    segno.gives("GET autodj/stations", &json!({ "stations": [station] }));
+    segno.answers("DELETE playlists/pl_1", whole("409 No", "", r#"{"code":"version_conflict"}"#));
+    let run = |name: &str, cover: &str, start: usize, count: usize| {
+        let cover = json!({ "id": cover });
+        json!({ "albumId": name, "albumName": name, "cover": cover, "start": start, "count": count })
+    };
+    let earlier = json!({ "id": "q_2", "name": "Sunday", "currentIndex": 3, "itemCount": 5,
+        "playedAt": "2026-12-22T04:00:03Z", "playedBy": phone,
+        "runs": [run("Blue", "cv_1", 0, 2), run("Red", "cv_2", 2, 3)] });
+    segno.gives("GET queues?fields=runs&limit=50", &list(&earlier, 1));
+    segno.gives("GET covers/cv_1/accent", &accent);
+    let mut lost = view();
+    lost["lastPlayer"] = json!({ "deviceId": "d-off", "deviceName": "Old", "kind": "car", "online": false,
+        "state": "dropped" });
+    for (name, value) in [("station", "st_1"), ("playlistId", "pl_1"), ("repeat", "all")] {
+        lost["queue"][name] = value.into();
+    }
+    lost["queue"]["shuffle"] = true.into();
+    for (name, value) in [("artistName", "Ann"), ("artistId", "ar_1"), ("albumName", "Blue")] {
+        lost["queue"]["now"][name] = value.into();
+    }
+    lost["queue"]["now"]["year"] = 2024.into();
+    lost["queue"]["now"]["albumRating"] = 3.into();
+    let mut songs = queue("paused", &Value::Null);
+    songs["songs"] = json!({ "so_1": song });
+    segno.gives("GET queues/q_1?include=songs", &songs);
+    lock(&segno.state.greeting)[1] = frame(42, "live.updated", &lost);
+
+    let component = Component::new("written");
+    assert!(component.start(&segno));
+    let mut written = serde_json::Map::new();
+    let first = ["connection", "live", "songs", "queues", "colour"];
+    while !first.iter().all(|kind| written.contains_key(*kind)) {
+        let update = component.updates.recv_timeout(PATIENCE).unwrap();
+        let kind = update["type"].as_str().unwrap().to_owned();
+        written.entry(kind).or_insert(update);
+    }
+    for ask in [
+        json!({ "ask": "firstAlbums", "order": "title", "count": 9 }),
+        json!({ "ask": "artists" }),
+        json!({ "ask": "playlists" }),
+        json!({ "ask": "album", "id": "al_1" }),
+        json!({ "ask": "artist", "id": "ar_1" }),
+        json!({ "ask": "playlist", "id": "pl_1" }),
+        json!({ "ask": "search", "text": "one" }),
+        json!({ "ask": "stations" }),
+        json!({ "ask": "deletePlaylist", "id": "pl_1", "version": 2 }),
+    ] {
+        written.insert(ask["ask"].as_str().unwrap().to_owned(), component.asks(&ask));
+    }
+    segno.answers("POST live/edit", whole("409 No", "", r#"{"code":"index_mismatch"}"#));
+    component.press(&json!({ "press": "remove", "indices": [0], "songIds": ["so_1"] }));
+    written.insert("notice".into(), component.update("notice"));
+    written.insert("pressed".into(), component.update("pressed"));
+    component.press(&json!({ "press": "rate", "albumId": "al_1", "rating": 4, "was": 3 }));
+    written.insert("rated".into(), component.update("rated"));
+
+    // Playing here. What is another number each time gets one of its own.
+    let mut load = plays(&segno, &component);
+    assert!(component.event(0, number(&load["current"]["start"]), 0));
+    (load["current"]["start"], load["next"]["start"]) = (1.into(), 2.into());
+    written.insert("load".into(), load);
+    segno.asked("PATCH queues/q_1/playback");
+    let mut now = view();
+    now["queue"] = queue("playing", &lease());
+    now["devices"][2]["isHolder"] = true.into();
+    segno.says(43, "live.updated", &now);
+    let mut playing = component.update("live");
+    while playing["here"]["playing"] != true || playing["queue"]["lease"].is_null() {
+        playing = component.update("live");
+    }
+    (playing["here"]["ms"], playing["place"]["ms"]) = (1600.into(), 1500.into());
+    written.insert("playing".into(), playing);
+
+    let kept: Value = serde_json::from_str(include_str!("../written.json")).unwrap();
+    let lines: Vec<_> = written.iter().map(|(name, value)| format!("\"{name}\": {value}")).collect();
+    assert!(kept == Value::Object(written), "written.json should have:\n{{\n{}\n}}", lines.join(",\n"));
 }
 
 /// REQ-BRW-11.
