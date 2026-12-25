@@ -1,6 +1,7 @@
 #include "ui/queue_column.h"
 
 #include "look/measures.h"
+#include "ui/menus.h"
 #include "ui/playing.h"
 #include "ui/queue_lines.h"
 
@@ -12,7 +13,7 @@ namespace segno {
 using namespace measure;
 
 queue_column::queue_column(const page_tools& t)
-    : m_tools(t), m_list(t, {queue_row, type::body, type::body, type::minor, 32, 44}, [&t](size_t index) { t.segno.jump(index); }) {
+    : m_tools(t), m_list(t, {queue_row, type::body, type::body, type::minor, 32, 44}, queue_actions(t, m_list)) {
     consist_of({&m_list});
     changed(change::live);
 }
@@ -62,8 +63,8 @@ void queue_edge::hover(std::optional<point> at) {
     m_pointed = pointed;
 }
 
-bool queue_edge::press(point at, bool twice) {
-    if (twice) {
+bool queue_edge::press(point at, mouse_press c) {
+    if (c.twice) {
         m_do.reset();
         return false;
     }

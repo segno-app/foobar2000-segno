@@ -59,11 +59,14 @@ public:
     void seek(int64_t ms) override;
     void jump(size_t index) override;
     void play(music, size_t index, int64_t ms) override;
-    void play_next(music) override {}
-    void append(music) override {}
-    void insert(music, size_t) override {}
-    void remove(std::vector<size_t>) override {}
-    void move(std::vector<size_t>, size_t) override {}
+    void play_next(music m) override;
+    void append(music m) override;
+    void insert(music m, size_t at) override;
+    void remove(std::vector<size_t> rows) override;
+    void move(std::vector<size_t> rows, size_t to) override;
+    void play_artist(std::string id, artist_order o, bool mixed) override;
+    void play_artist_next(std::string id) override { done.push_back("artist next " + id); }
+    void append_artist(std::string id) override { done.push_back("artist append " + id); }
     void shuffle(bool on) override;
     void repeat(enum segno::live::repeat r) override;
     void play_on(std::string) override {}
@@ -89,6 +92,8 @@ private:
     void give(mood m, life to, segno::done<T> f, F make);
     segno::album* find(std::string_view id);
     void set_song(int row, int64_t ms);
+    std::vector<segno::song> songs_of(const music& m);
+    void put(std::vector<segno::song> songs, size_t at);
     std::vector<segno::album> sorted(segno::album_order o) const;
 
     double m_time = 0, m_place = 0;
@@ -108,4 +113,5 @@ private:
 // The invented music, and its covers as pixels, drawn by Windows' own software device.
 const std::vector<segno::album>& invented_albums();
 std::vector<segno::song> invented_songs(const segno::album& a);
+std::vector<segno::song> playlist_songs(); // of every playlist
 std::vector<uint32_t> invented_cover(const std::string& name, int side); // nothing: there is no such picture

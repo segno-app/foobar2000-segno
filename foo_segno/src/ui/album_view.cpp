@@ -3,10 +3,10 @@
 #include "look/measures.h"
 #include "ui/artist_view.h"
 #include "ui/facts.h"
+#include "ui/menus.h"
 #include "ui/playing.h"
 
 #include <cmath>
-#include <random>
 
 namespace segno {
 
@@ -81,7 +81,7 @@ void details::pressed(int) {
 album_view::album_view(const page_tools& t, album known)
     : m_tools(t), m_album(std::move(known)),
       m_artists(t, type::title, [&t](const credit_part& to) { t.open(std::make_unique<artist_view>(t, to.artist_id, to.text)); }), m_starts(*this), m_stars(t),
-      m_list(t, {song_row, type::body, type::body, type::minor, 36, 60}, [this](size_t index) { m_tools.segno.play(service::album_id{m_album.id}, index); }),
+      m_list(t, {song_row, type::body, type::body, type::minor, 36, 60}, {.play = [this](const song_line& l) { m_tools.segno.play(service::album_id{m_album.id}, l.index); }, .menu_of = [this](size_t line) { return menu_of(line); }}),
       m_details(t), m_trouble(t, [this] { load(); }) {
     m_details.folded = [this] { lay(); };
     show_album();
@@ -138,7 +138,7 @@ void album_view::show_songs() {
             const auto of = std::ranges::find(m_album.discs, disc, &album::disc::number);
             lines.push_back({.of = song_line::kind::disc, .title = joined({L"Disc " + std::to_wstring(disc), of == m_album.discs.end() ? L"" : of->title})});
         }
-        lines.push_back({.number = s.track ? std::to_wstring(s.track) : L"–", .title = s.title, .length = song_length(s.duration), .index = i});
+        lines.push_back({.number = s.track ? std::to_wstring(s.track) : L"–", .title = s.title, .length = song_length(s.duration), .song_id = s.id, .index = i});
     }
     m_list.show(std::move(lines));
 }
@@ -152,6 +152,18 @@ void album_view::follow() {
     m_list.playing(now, playing_sign(l));
     m_starts.word = play_word(l, m_album.id, left_in(m_album));
     lay();
+}
+
+menu album_view::menu_of(size_t line) const {
+    std::vector<const song*> songs;
+    for (const auto& row : m_list.rows_of(line)) songs.push_back(&m_songs[row.index]);
+    return song_menu(m_tools, songs, [&s = m_tools.segno, id = m_album.id, index = m_list.lines()[line].index] { s.play(service::album_id{id}, index); }, false);
+}
+
+menu album_view::menu_at(std::optional<point> at) {
+    if (menu made = page::menu_at(at); !made.empty() || m_failed) return made;
+    const bool on_album = !at || inside(m_cover_place, {at->x, at->y + m_scroll.y()}) || (at->y + m_scroll.y() < m_list.area().top && at->x > m_title.left);
+    return on_album ? album_menu(m_tools, m_album) : menu{};
 }
 
 // ---- Places and drawing -----------------------------------------------------------------------------------------------
@@ -215,12 +227,8 @@ void album_view::starts::draw(painter& p, const paints& c) {
 
 void album_view::starts::pressed(int index) {
     auto& s = of.m_tools.segno;
-    if (index == 0) return play_or_go_on(s, of.m_album);
-    // From any song on, and the rest in Segno's own order.
-    static std::minstd_rand random{std::random_device{}()};
-    const auto count = static_cast<unsigned>(std::max(1, of.m_album.song_count));
-    s.play(service::album_id{of.m_album.id}, random() % count);
-    s.shuffle(true);
+    if (index == 0) play_or_go_on(s, of.m_album);
+    else shuffle(s, service::album_id{of.m_album.id}, of.m_album.song_count);
 }
 
 } // namespace segno

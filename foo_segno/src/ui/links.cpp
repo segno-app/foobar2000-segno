@@ -30,7 +30,7 @@ int links::find(point at) const {
     return -1;
 }
 
-bool links::press(point at, bool) {
+bool links::press(point at, mouse_press) {
     m_down = find(at);
     return m_down >= 0;
 }

@@ -33,6 +33,7 @@ private:
         void pressed(int) override { of.m_open(); }
         // Only over the cover: beside it a cut title has its own.
         void hover(std::optional<point> at) override { buttons::hover(at), on_cover = at && inside(of.m_cover_place, *at); }
+        menu menu_at(std::optional<point>) override;
         hint tip() const override { return on_cover ? hint{L"Show Now Playing (Ctrl+Alt+N)", of.m_cover_place} : hint{}; }
         player_bar& of;
         bool on_cover = false;

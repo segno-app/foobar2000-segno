@@ -1,5 +1,7 @@
 #include "ui/playing.h"
 
+#include <random>
+
 namespace segno {
 
 wchar_t playing_sign(const live& l) {
@@ -18,8 +20,22 @@ std::wstring play_word(const live& l, std::string_view album_id, int song) {
 
 void play_or_go_on(service& s, const album& a) {
     if (is_playing_album(s.live(), a.id)) s.press(s.live().state == live::state::playing ? service::button::pause : service::button::play);
-    else if (left_in(a)) s.play(service::album_id{a.id}, static_cast<size_t>(a.resume->index), a.resume->ms);
+    else start(s, a);
+}
+
+void start(service& s, const album& a) {
+    if (left_in(a)) s.play(service::album_id{a.id}, static_cast<size_t>(a.resume->index), a.resume->ms);
     else s.play(service::album_id{a.id});
+}
+
+void shuffle(service& s, const service::music& of, int songs) {
+    static std::minstd_rand random{std::random_device{}()};
+    s.play(of, random() % static_cast<unsigned>(std::max(1, songs)));
+    s.shuffle(true);
+}
+
+album album_of(const song& s) {
+    return {.id = s.album_id, .name = s.album_name, .artist_name = s.album_artist.empty() ? s.artist_name : s.album_artist, .year = s.year, .cover = s.cover};
 }
 
 } // namespace segno

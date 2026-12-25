@@ -11,7 +11,7 @@ using namespace measure;
 shelf::shelf(const page_tools& t, std::wstring title, tiles::look l, tiles::actions a)
     : m_title(std::move(title)), m_title_width(std::ceil(t.paint.text_width(type::shelf_title, m_title))), m_with_names(!l.words),
       m_covers(t, l,
-          {std::move(a.open), std::move(a.play), [this](int index) { name(index < 0 ? nullptr : &m_covers.all()[static_cast<size_t>(index)]); }}),
+          {std::move(a.open), std::move(a.play), std::move(a.menu_of), [this](int index) { name(index < 0 ? nullptr : &m_covers.all()[static_cast<size_t>(index)]); }}),
       m_arrows(*this) {}
 
 void shelf::name(const tile* t) {

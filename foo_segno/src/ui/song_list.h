@@ -10,13 +10,15 @@ struct song_line {
     enum class kind { song, single, album, disc } of = kind::song; // single: with cover and artist, outside of an album; disc: a heading
     std::wstring number, title, line, length;
     cover_id cover;
-    size_t index = 0; // what a start gets: the song's place in the queue or on the album; for an album its first song's
+    std::string song_id; // for an album its first song's, and so is index
+    size_t index = 0;    // the song's place in the queue or on the album
     bool missing = false;
     bool operator==(const song_line&) const = default;
+    bool is_song() const { return of == kind::song || of == kind::single; }
 };
 
-// Rows of songs. A click selects, a double click or Enter plays; the arrow keys go from row to row (REQ-P-05). It stands in something
-// that scrolls and draws only what is in sight. UI thread only.
+// Rows of songs. A click selects, with Ctrl and Shift several, on an album's heading all of its songs; a double click or Enter plays;
+// the arrow keys go from row to row (REQ-P-05). It stands in something that scrolls and draws only what is in sight. UI thread only.
 class song_list : public part {
 public:
     struct look {
@@ -25,16 +27,24 @@ public:
         float number, length;           // widths of their columns
         float played = 1;               // how strong the songs before the playing one are
     };
-    song_list(const page_tools& t, look l, std::function<void(size_t index)> play) : m_tools(t), m_look(l), m_play(std::move(play)) {}
+    struct actions {
+        std::function<void(const song_line&)> play;
+        std::function<menu(size_t line)> menu_of; // FB-UI-05
+    };
+    song_list(const page_tools& t, look l, actions a) : m_tools(t), m_look(l), m_do(std::move(a)) {}
 
-    void show(std::vector<song_line> lines);
+    void show(std::vector<song_line> lines); // what was selected still is, also at another place
+    const std::vector<song_line>& lines() const { return m_lines; }
+    // The songs that this line stands for: a heading's, all that are selected when it is one of them, or itself.
+    std::vector<service::queue_row> rows_of(size_t line) const;
     void playing(std::optional<size_t> index, wchar_t sign); // which song has the mark
     float lay(float left, float top, float width);           // gives its height. Plates stand out on both sides
     std::optional<rect> playing_place() const;
 
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override { m_pointed = at ? find(*at) : -1; }
-    bool press(point at, bool twice) override;
+    bool press(point at, mouse_press c) override;
+    menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_lines.empty() ? 0 : 1; }
     rect focus_place() const override { return place_of(m_chosen < 0 ? 0 : static_cast<size_t>(m_chosen)); }
     void focus(int stop) override;
@@ -44,17 +54,24 @@ private:
     float height_of(const song_line& l) const;
     rect place_of(size_t line) const;
     int find(point at) const;
-    void choose(int from, int by); // the next that can be chosen
+    void choose(int from, int by, bool range); // the next that can be chosen
+    std::pair<size_t, size_t> songs_of(size_t line) const; // the lines from and to: more than one for a heading
+    void select(size_t line, bool more, bool range);
+    bool is_selected(size_t line) const; // a heading, when all its songs are
+    bool forget_selection(); // false: there was none
+    void keep_selection(const std::vector<song_line>& next);
     void draw_line(painter& p, const paints& c, size_t i) const;
 
     const page_tools& m_tools;
     const look m_look;
-    const std::function<void(size_t)> m_play;
+    const actions m_do;
     std::vector<song_line> m_lines;
     std::vector<float> m_tops; // of each line, from the top; one more for the end
     std::optional<size_t> m_now;
     wchar_t m_sign = 0;
     int m_pointed = -1, m_chosen = -1;
+    std::vector<bool> m_selected; // of each line; only songs are
+    size_t m_from = 0;            // where a range with Shift begins
     std::optional<song_line> m_clicked; // a double click has to be on one song, not on what has come into its place
     bool m_keys = false;                // the keyboard chose the row: only then it has a ring
 };
@@ -63,7 +80,8 @@ private:
 // if the song before was in sight (design guide §6).
 class song_scroll : public composite {
 public:
-    song_scroll(const page_tools& t, song_list::look l, std::function<void(size_t)> play) : m_rows(t, l, std::move(play)) { consist_of({&m_rows}); }
+    song_scroll(const page_tools& t, song_list::look l, song_list::actions a) : m_rows(t, l, std::move(a)) { consist_of({&m_rows}); }
+    const song_list& rows() const { return m_rows; }
     void show(std::vector<song_line> lines, std::optional<size_t> now, wchar_t sign, bool other_music);
     void place(const rect& area) override;
 

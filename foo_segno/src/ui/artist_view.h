@@ -16,6 +16,7 @@ public:
     void changed(change c) override;
     void place(const rect& area) override;
     void draw_words(painter& p, const paints& c) override;
+    menu menu_at(std::optional<point> at) override; // the artist's, on the picture and the name
 
 private:
     void load();

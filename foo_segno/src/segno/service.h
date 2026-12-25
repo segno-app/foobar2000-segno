@@ -2,6 +2,7 @@
 
 #include "segno/model.h"
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <string_view>
@@ -27,6 +28,10 @@ struct answer {
 };
 template <class T>
 using done = std::function<void(answer<T>)>;
+
+// What came of an edit of the live queue: done, and then live() has it already, or why not. The line for the user comes as a notice.
+enum class outcome { done, queue_changed, no_answer, refused };
+using told = std::function<void(outcome)>;
 
 // All that pages can do with Segno. The component has one, on top of the bridge, for all panels; tests bring their own.
 //
@@ -88,6 +93,32 @@ public:
     virtual void insert(music, size_t at) = 0;
     virtual void remove(std::vector<size_t> rows) = 0;
     virtual void move(std::vector<size_t> rows, size_t to) = 0; // the first of them is at `to` afterwards
+
+    // The same edits with what the user saw: when the list has become another one there, nothing is done.
+    struct queue_row {
+        size_t index;
+        std::string song_id;
+        bool operator==(const queue_row&) const = default;
+    };
+    virtual void jump_to(queue_row row) {
+        if (still_there({row})) jump(row.index);
+    }
+    virtual void remove_rows(std::vector<queue_row> rows, life, told then) {
+        if (!still_there(rows)) return then(outcome::queue_changed);
+        remove(indices_of(rows));
+        then(outcome::done);
+    }
+    virtual void move_rows(std::vector<queue_row> rows, size_t to, life, told then) {
+        if (!still_there(rows)) return then(outcome::queue_changed);
+        move(indices_of(rows), to);
+        then(outcome::done);
+    }
+    // An artist's albums, by year, the newest one, or the best rated.
+    enum class artist_order { discography, newest, best };
+    virtual void play_artist(std::string /*id*/, artist_order, bool /*shuffle*/) {}
+    virtual void play_artist_next(std::string /*id*/) {}
+    virtual void append_artist(std::string /*id*/) {}
+
     virtual void shuffle(bool) = 0;
     virtual void repeat(enum live::repeat) = 0;
     virtual void play_on(std::string device_id) = 0;
@@ -103,6 +134,17 @@ public:
     virtual void set_volume(float) = 0;
     virtual void preferences() = 0;
     virtual void main_menu(int x, int y) = 0; // at a place on the screen: Sign Out while somebody is signed in, and foobar2000's whole menu
+
+protected:
+    bool still_there(const std::vector<queue_row>& rows) const {
+        const auto& now = live().entries;
+        return std::ranges::all_of(rows, [&](const queue_row& r) { return r.index < now.size() && now[r.index].song_id == r.song_id; });
+    }
+    static std::vector<size_t> indices_of(const std::vector<queue_row>& rows) {
+        std::vector<size_t> all;
+        for (const auto& r : rows) all.push_back(r.index);
+        return all;
+    }
 };
 
 } // namespace segno

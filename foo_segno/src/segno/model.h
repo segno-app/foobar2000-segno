@@ -61,6 +61,12 @@ struct album {
     std::vector<disc> discs;
 };
 
+inline std::string artist_of(const credit& by) { // the first that leads somewhere
+    for (const auto& one : by)
+        if (!one.artist_id.empty()) return one.artist_id;
+    return {};
+}
+
 struct song {
     std::string id, album_id;
     std::wstring title, album_name, artist_name, album_artist;
@@ -85,6 +91,8 @@ struct playlist {
     int64_t duration = 0;
     cover_id cover;
     std::vector<cover_id> mosaic;
+    bool read_only = true; // not the user's own: it cannot be deleted
+    int64_t version = 0;   // for deleting this one, and not a newer one
 };
 
 struct heading {
@@ -123,6 +131,7 @@ struct live {
     };
     std::string queue_id; // empty: no queue
     std::wstring name;
+    std::string playlist_id; // it was started from this one; else empty
     std::vector<entry> entries;
     int current = -1; // the row that plays, or -1
     enum class state { stopped, paused, playing } state = state::stopped;

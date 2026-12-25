@@ -62,12 +62,12 @@ void root::pointer(std::optional<point> at) {
     if (over) over->hover(at);
 }
 
-void root::press(point at, bool twice) {
+void root::press(point at, mouse_press c) {
     cancel_press();
     pointer(at);
     part* const over = m_hovered;
     set_focus(over, -1);
-    if (!over || !over->press(at, twice)) return;
+    if (!over || !over->press(at, c)) return;
     // The press may have opened another page over this one. Then the drag and the release are not for the old one.
     if (const auto now = parts(); std::ranges::find(now, over) != now.end()) m_pressed = over;
 }
@@ -84,6 +84,23 @@ void root::cancel_press() {
 
 void root::wheel(float notches) {
     if (m_hovered) m_hovered->wheel(notches);
+}
+
+menu root::menu_at(std::optional<point>& at) {
+    cancel_press();
+    if (at) pointer(at);
+    part* const of = at ? m_hovered : has_keyboard() ? m_focused : nullptr;
+    if (!of) return {};
+    menu made = of->menu_at(at);
+    if (!at) {
+        const rect r = of->focus_place(), all = of->area();
+        at = point{std::clamp(r.left, all.left, all.right), std::clamp(r.bottom, all.top, all.bottom)};
+    } else if (of->focused() >= 0 && of != m_focused) { // the row under the mouse has it now
+        if (m_focused) m_focused->focus(-1);
+        m_focused = of;
+        of->show_ring(m_keyboard);
+    }
+    return made;
 }
 
 bool root::resizing() const {

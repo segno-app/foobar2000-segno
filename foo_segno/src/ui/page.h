@@ -47,6 +47,7 @@ struct page_tools {
     const frame_memory& memory;
     std::function<void(const frame_memory&)> remember;
     std::function<void(std::unique_ptr<page>)> open; // another page, on top of the one that is shown
+    service::life alive;                             // the frame's, for what goes on without the page that began it
 
     // For the functions that the service calls: it does so outside of the window's messages. The box brings them in, so that the
     // time before them has passed for all that moves, and a frame comes after them.

@@ -28,7 +28,7 @@ public:
     void show(const rect& area, float scrolled); // the frame's place, and how far the page has scrolled
 
     void draw(painter& p, const paints& c) override;
-    bool press(point at, bool twice) override; // beside the letters, on the frame
+    bool press(point at, mouse_press c) override; // beside the letters, on the frame
     int stops() const override { return 1; }
     // The letters go in here only while the panel has the keyboard: a page that wants them must not take them from elsewhere.
     void focus(int stop) override;

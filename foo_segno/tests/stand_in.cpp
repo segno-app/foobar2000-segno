@@ -119,11 +119,98 @@ void stand_in::jump(size_t index) {
     tell(change::live);
 }
 
+// "a-red", "p1", "a-red-1 a-red-2"
+static std::string name_of(const service::music& m) {
+    if (const auto* const a = std::get_if<service::album_id>(&m)) return a->id;
+    if (const auto* const p = std::get_if<service::playlist_id>(&m)) return p->id;
+    std::string all;
+    for (const auto& id : std::get<service::song_ids>(m).ids) all += (all.empty() ? "" : " ") + id;
+    return all;
+}
+
 void stand_in::play(music m, size_t index, int64_t ms) {
-    const auto* const a = std::get_if<album_id>(&m);
-    done.push_back("play " + (a ? a->id : std::string("other")) + " " + std::to_string(index) + " " + std::to_string(ms));
-    if (const auto* const found = a ? find(a->id) : nullptr) start(static_cast<size_t>(found - all.data()), static_cast<int>(index), ms, true);
+    done.push_back("play " + name_of(m) + " " + std::to_string(index) + " " + std::to_string(ms));
+    now.playlist_id = std::holds_alternative<playlist_id>(m) ? name_of(m) : "";
+    if (const auto* const a = std::get_if<album_id>(&m); a && find(a->id)) start(static_cast<size_t>(find(a->id) - all.data()), static_cast<int>(index), ms, true);
+    else if (auto songs = songs_of(m); index < songs.size()) {
+        m_queue = std::move(songs);
+        now.queue_id = "q" + std::to_string(done.size());
+        now.state = live::state::playing;
+        now.entries.clear();
+        for (const auto& s : m_queue) now.entries.push_back({s.id, s.album_id, &s});
+        set_song(static_cast<int>(index), ms);
+    }
     tell(change::live);
+}
+
+void stand_in::play_artist(std::string id, artist_order o, bool mixed) {
+    done.push_back("play artist " + id + " " + std::to_string(static_cast<int>(o)) + (mixed ? " mixed" : ""));
+}
+
+// ---- Edits of the queue -----------------------------------------------------------------------------------------------
+
+std::vector<segno::song> stand_in::songs_of(const music& m) {
+    std::vector<segno::song> songs;
+    if (const auto* const ids = std::get_if<song_ids>(&m)) {
+        for (const auto& id : ids->ids)
+            for (auto& s : invented_songs(*find(std::string_view(id).substr(0, id.rfind('-')))))
+                if (s.id == id) songs.push_back(std::move(s));
+    } else if (const auto* const a = std::get_if<album_id>(&m)) songs = invented_songs(*find(a->id));
+    else songs = playlist_songs();
+    return songs;
+}
+
+void stand_in::put(std::vector<segno::song> songs, size_t at) {
+    m_queue.insert(m_queue.begin() + static_cast<ptrdiff_t>(at), songs.begin(), songs.end());
+    now.entries.clear();
+    for (const auto& s : m_queue) now.entries.push_back({s.id, s.album_id, &s});
+    if (now.queue_id.empty()) now.queue_id = "q" + std::to_string(done.size());
+    if (static_cast<int>(at) <= now.current) now.current += static_cast<int>(songs.size());
+    now.can_go_next = now.current + 1 < static_cast<int>(m_queue.size());
+    tell(change::live);
+}
+
+void stand_in::play_next(music m) {
+    done.push_back("next " + name_of(m));
+    put(songs_of(m), static_cast<size_t>(now.current + 1));
+}
+
+void stand_in::append(music m) {
+    done.push_back("append " + name_of(m));
+    put(songs_of(m), m_queue.size());
+}
+
+void stand_in::insert(music m, size_t at) {
+    done.push_back("insert " + name_of(m) + " " + std::to_string(at));
+    put(songs_of(m), at);
+}
+
+static std::string numbers(const std::vector<size_t>& rows) {
+    std::string all;
+    for (const size_t r : rows) all += " " + std::to_string(r);
+    return all;
+}
+
+void stand_in::remove(std::vector<size_t> rows) {
+    done.push_back("remove" + numbers(rows));
+    const int before = now.current;
+    for (auto r = rows.rbegin(); r != rows.rend(); ++r) {
+        m_queue.erase(m_queue.begin() + static_cast<ptrdiff_t>(*r));
+        if (static_cast<int>(*r) < before) --now.current;
+    }
+    put({}, m_queue.size());
+}
+
+void stand_in::move(std::vector<size_t> rows, size_t to) {
+    done.push_back("move" + numbers(rows) + " to " + std::to_string(to));
+    const std::string playing = now.now ? now.now->song_id : "";
+    std::vector<segno::song> moved;
+    for (const size_t r : rows) moved.push_back(m_queue[r]);
+    for (auto r = rows.rbegin(); r != rows.rend(); ++r) m_queue.erase(m_queue.begin() + static_cast<ptrdiff_t>(*r));
+    now.current = -1;
+    put(std::move(moved), to);
+    for (size_t i = 0; i < m_queue.size(); ++i)
+        if (m_queue[i].id == playing) now.current = static_cast<int>(i);
 }
 
 void stand_in::shuffle(bool on) {

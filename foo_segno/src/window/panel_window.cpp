@@ -1,5 +1,7 @@
 #include "window/panel_window.h"
 
+#include "window/popup_menu.h"
+
 #include <windowsx.h>
 
 #include <cmath>
@@ -164,7 +166,7 @@ std::optional<LRESULT> panel_window::message(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDBLCLK:
         SetFocus(m_window);
         SetCapture(m_window);
-        m_root->press(at, msg == WM_LBUTTONDBLCLK);
+        m_root->press(at, {msg == WM_LBUTTONDBLCLK, held(VK_CONTROL), held(VK_SHIFT)});
         wake();
         return 0;
     case WM_LBUTTONUP:
@@ -185,6 +187,8 @@ std::optional<LRESULT> panel_window::message(UINT msg, WPARAM wp, LPARAM lp) {
         wake();
         return TRUE;
 
+    case WM_CONTEXTMENU: return open_menu(lp == -1 ? std::nullopt : std::optional(lp)) ? std::optional<LRESULT>(0) : std::nullopt;
+
     case WM_COMMAND: wake(); return {}; // letters came into a text field
     case WM_CTLCOLOREDIT:
     case WM_CTLCOLORSTATIC: return SendMessageW(reinterpret_cast<HWND>(lp), msg, wp, lp); // a text field knows its own colours
@@ -204,6 +208,26 @@ std::optional<LRESULT> panel_window::message(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     default: return {};
     }
+}
+
+// Windows says it for the right button, the Menu key and Shift+F10 (FB-UI-05). Without a place it is one of the keys.
+bool panel_window::open_menu(std::optional<LPARAM> screen) {
+    const float scale = static_cast<float>(GetDpiForWindow(m_window)) / 96;
+    std::optional<point> at;
+    if (screen) {
+        POINT p{GET_X_LPARAM(*screen), GET_Y_LPARAM(*screen)};
+        ScreenToClient(m_window, &p);
+        at = point{static_cast<float>(p.x) / scale, static_cast<float>(p.y) / scale};
+        SetFocus(m_window);
+    }
+    const menu made = m_root->menu_at(at);
+    wake();
+    if (made.empty()) return false;
+    POINT p{std::lround(at->x * scale), std::lround(at->y * scale)};
+    ClientToScreen(m_window, &p);
+    show_menu(m_window, p, made, m_root->caption().dark);
+    wake();
+    return true;
 }
 
 void panel_window::mouse_moved(point at) {

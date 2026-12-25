@@ -3,6 +3,7 @@
 #include "look/measures.h"
 #include "ui/album_view.h"
 #include "ui/facts.h"
+#include "ui/menus.h"
 #include "ui/playing.h"
 
 #include <cmath>
@@ -17,7 +18,8 @@ albums_page::albums_page(const page_tools& t)
     : m_tools(t), m_tabs(*this),
       m_covers(t, {.gap = new_gap, .most = new_most, .words = true},
           {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_list.albums[i])); },
-              .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_list.albums[i]); }}),
+              .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_list.albums[i]); },
+              .menu_of = [this](size_t i) { return album_menu(m_tools, m_list.albums[i]); }}),
       m_trouble(t, [this] { load(); }) {
     consist_of({&m_tabs});
     load();

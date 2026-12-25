@@ -37,6 +37,7 @@ public:
     void changed(change c) override;
     void place(const rect& area) override;
     void draw_words(painter& p, const paints& c) override;
+    menu menu_at(std::optional<point> at) override; // the album's, beside its songs
     int first_stop() const override { return std::min(m_artists.stops(), stops() - 1); } // Play, or Try Again
 
 private:
@@ -52,6 +53,7 @@ private:
     void show_album();
     void show_songs();
     void follow(); // the live queue
+    menu menu_of(size_t line) const;
     void lay();
 
     const page_tools& m_tools;

@@ -30,7 +30,7 @@ hint buttons::tip() const {
     return {};
 }
 
-bool buttons::press(point at, bool) {
+bool buttons::press(point at, mouse_press) {
     m_down = find(at);
     return m_down >= 0;
 }

@@ -4,6 +4,7 @@
 #include "look/measures.h"
 #include "ui/album_view.h"
 #include "ui/facts.h"
+#include "ui/menus.h"
 #include "ui/playing.h"
 
 namespace segno {
@@ -14,7 +15,8 @@ artist_view::artist_view(const page_tools& t, std::string id, std::wstring name)
     : m_tools(t), m_artist{.id = std::move(id), .name = std::move(name)},
       m_covers(t, {.gap = new_gap, .most = new_most, .words = true},
           {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_albums[i])); },
-              .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_albums[i]); }}),
+              .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_albums[i]); },
+              .menu_of = [this](size_t i) { return album_menu(m_tools, m_albums[i], false); }}),
       m_trouble(t, [this] { load(); }) {
     load();
 }
@@ -47,6 +49,11 @@ void artist_view::load() {
 
 void artist_view::changed(change c) {
     if (c == change::library || c == change::rating || (c == change::connection && m_failed)) load();
+}
+
+menu artist_view::menu_at(std::optional<point> at) {
+    if (menu made = page::menu_at(at); !made.empty() || !at || !m_loaded) return made;
+    return at->y + m_scroll.y() < m_picture.bottom ? artist_menu(m_tools, m_artist) : menu{};
 }
 
 void artist_view::place(const rect& r) {

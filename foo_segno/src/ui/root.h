@@ -27,10 +27,12 @@ public:
     virtual void windows_colours_changed() = 0; // high contrast on or off
 
     void pointer(std::optional<point> at); // nothing: the mouse has left
-    void press(point at, bool twice);
+    void press(point at, mouse_press c);
     void release(point at);
     void cancel_press();
     void wheel(float notches);
+    // For what is at this place, or, without one, for what has the keyboard: then `at` gets the place to open it at.
+    menu menu_at(std::optional<point>& at);
     bool resizing() const; // the mouse needs the shape for changing a width
     hint tip() const;      // for where the mouse is, after draw()
 

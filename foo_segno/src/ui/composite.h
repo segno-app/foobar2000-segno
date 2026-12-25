@@ -14,11 +14,12 @@ public:
     float step(passed t) override;
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override;
-    bool press(point at, bool twice) override;
+    bool press(point at, mouse_press c) override;
     void drag(point at) override;
     void release(point at) override;
     void cancel() override;
     void wheel(float notches) override;
+    menu menu_at(std::optional<point> at) override;
     bool resizing() const override;
     hint tip() const override;
 
@@ -41,6 +42,7 @@ protected:
 private:
     point inside_point(point at) const { return {at.x, at.y + m_scroll.y()}; }
     void show_focus();
+    void take_focus(part& over); // it has taken the keyboard itself
 
     std::vector<part*> m_parts;
     part* m_hovered = nullptr;

@@ -24,6 +24,7 @@ public:
     void place(const rect& area) override;
     float step(passed t) override;
     void draw_words(painter& p, const paints& c) override;
+    menu menu_at(std::optional<point> at) override;
 
 private:
     struct large_cover : buttons {

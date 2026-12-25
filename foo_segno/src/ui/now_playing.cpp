@@ -5,6 +5,7 @@
 #include "ui/artist_view.h"
 #include "ui/facts.h"
 #include "ui/frame_layout.h"
+#include "ui/menus.h"
 #include "ui/player_bar.h"
 #include "ui/playing.h"
 #include "ui/queue_lines.h"
@@ -22,7 +23,7 @@ now_playing::now_playing(const page_tools& t, std::function<void()> close)
           if (const auto& now = t.segno.live().now)
               t.open(std::make_unique<album_view>(t, album{.id = now->album_id, .name = now->album, .artist_name = now->artist, .year = now->year, .cover = now->cover}));
       }),
-      m_stars(t), m_list(t, {song_row, type::row, type::row_strong, type::facts, 32, 56, 0.5f}, [&t](size_t index) { t.segno.jump(index); }),
+      m_stars(t), m_list(t, {song_row, type::row, type::row_strong, type::facts, 32, 56, 0.5f}, queue_actions(t, m_list)),
       m_transport(t, {.play = playing_play, .play_sign = 24, .sign = 22, .sign_quiet = 18, .button = playing_button, .own_look = true}),
       m_wave(t, waveform::look::on_the_floor) {
     m_album.colour(links::ink::secondary);
@@ -87,6 +88,12 @@ void now_playing::lay() {
     m_transport.lay({middle - reach, controls - 2, middle + reach, controls + playing_controls + 2}, middle, playing_apart, 2 * playing_apart);
     m_wave.place({0, r.bottom - wave, w, r.bottom});
     m_scroll.place(r, height(r));
+}
+
+menu now_playing::menu_at(std::optional<point> at) {
+    if (menu made = page::menu_at(at); !made.empty()) return made;
+    const bool on_words = at && inside({m_title.left, m_title.top, m_title.right, m_album.area().bottom}, *at);
+    return !at || inside(m_cover.area(), *at) || on_words ? playing_menu(m_tools) : menu{};
 }
 
 light_place now_playing::light() const { return {.shaded = m_cover.area()}; }

@@ -157,7 +157,7 @@ hint tiles::tip() const {
     return {play_word(m_tools.segno.live(), t.album_id, t.left_in), play_place(place_of(static_cast<size_t>(m_pointed.index)))};
 }
 
-bool tiles::press(point at, bool) {
+bool tiles::press(point at, mouse_press) {
     m_pressed = find(at);
     if (m_pressed.index >= 0) m_chosen = static_cast<size_t>(m_pressed.index);
     return m_pressed.index >= 0;
@@ -168,6 +168,11 @@ void tiles::release(point at) {
     if (down.index < 0 || find(at) != down) return;
     if (down.on_play && m_do.play) m_do.play(static_cast<size_t>(down.index));
     else if (!down.on_play && m_do.open) m_do.open(static_cast<size_t>(down.index));
+}
+
+menu tiles::menu_at(std::optional<point> at) {
+    const int of = at ? find(*at).index : m_all.empty() ? -1 : static_cast<int>(m_chosen);
+    return of < 0 || !m_do.menu_of ? menu{} : m_do.menu_of(static_cast<size_t>(of));
 }
 
 void tiles::focus(int stop) {

@@ -1,12 +1,19 @@
 #pragma once
 
 #include "draw/painter.h"
+#include "ui/menu.h"
 
 #include <memory>
 #include <optional>
 #include <string>
 
 namespace segno {
+
+// A press of the left button. twice: the second one of a double click.
+struct mouse_press {
+    mouse_press(bool twice = false, bool ctrl = false, bool shift = false) : twice(twice), ctrl(ctrl), shift(shift) {}
+    bool twice, ctrl, shift;
+};
 
 struct key_press {
     unsigned code; // VK_…
@@ -36,11 +43,13 @@ public:
     // The mouse. hover: where it is, or nothing when it is elsewhere. A press that is taken belongs to this part until release
     // or cancel, wherever the mouse goes meanwhile.
     virtual void hover(std::optional<point>) {}
-    virtual bool press(point, bool /*twice*/) { return false; }
+    virtual bool press(point, mouse_press) { return false; }
     virtual void drag(point) {}
     virtual void release(point) {}
     virtual void cancel() {}
     virtual void wheel(float /*notches, up is positive*/) {}
+    // For what is at this place, or, without one, for what has the keyboard (FB-UI-05).
+    virtual menu menu_at(std::optional<point>) { return {}; }
 
     virtual bool resizing() const { return false; } // the mouse on it needs the shape for changing a width
     // For what the mouse is on: the name of a button with only a sign, or what a click does. A text that is cut has its own already

@@ -16,7 +16,7 @@ public:
 
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override { m_pointed = at ? find(*at) : -1; }
-    bool press(point at, bool twice) override;
+    bool press(point at, mouse_press c) override;
     void release(point at) override;
     void cancel() override { m_down = -1; }
     int stops() const override { return static_cast<int>(m_links.size()); }

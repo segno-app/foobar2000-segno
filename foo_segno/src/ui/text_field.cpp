@@ -67,7 +67,7 @@ void text_field::show(const rect& area, float scrolled) {
     SetWindowPos(m_edit, nullptr, to.left, to.top, to.right - to.left, to.bottom - to.top, SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-bool text_field::press(point, bool) {
+bool text_field::press(point, mouse_press) {
     focus(0);
     return false;
 }

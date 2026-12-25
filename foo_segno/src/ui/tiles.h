@@ -35,6 +35,7 @@ public:
     };
     struct actions {
         std::function<void(size_t)> open, play;
+        std::function<menu(size_t)> menu_of; // FB-UI-05
         std::function<void(int)> pointed; // the one the mouse has rested on, or -1
     };
     tiles(const page_tools& t, look l, actions a) : m_tools(t), m_look(l), m_do(std::move(a)) {}
@@ -54,9 +55,10 @@ public:
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override;
     hint tip() const override;
-    bool press(point at, bool twice) override;
+    bool press(point at, mouse_press c) override;
     void release(point at) override;
     void cancel() override { m_pressed = {}; }
+    menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_all.empty() ? 0 : 1; }
     void focus(int stop) override;
     rect focus_place() const override { return grown(place_of(m_chosen), measure_ring); }

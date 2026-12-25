@@ -2,6 +2,7 @@
 
 #include "look/measures.h"
 #include "ui/facts.h"
+#include "ui/menus.h"
 #include "ui/playing.h"
 
 #include <cmath>
@@ -67,6 +68,8 @@ void draw_where_it_plays(painter& p, const paints& c, const live& l, const rect&
     p.icon(playing_sign(l), {device.left + 20, centre(device).y}, sign, c.ink_button);
     p.text(type::body, l.elsewhere, {device.left + 38, device.top, device.right - 10, device.bottom}, c.ink);
 }
+
+menu player_bar::song::menu_at(std::optional<point>) { return playing_menu(of.m_tools); }
 
 void player_bar::song::draw(painter& p, const paints& c) {
     const auto& now = of.m_tools.segno.live().now;

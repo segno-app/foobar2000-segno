@@ -47,7 +47,7 @@ int64_t waveform::place_at(point at) const {
     return static_cast<int64_t>(static_cast<double>(part) * static_cast<double>(duration()));
 }
 
-bool waveform::press(point at, bool) {
+bool waveform::press(point at, mouse_press) {
     if (duration() <= 0) return false;
     m_drag = place_at(at);
     m_dragged = m_tools.segno.live().now->song_id;

@@ -95,3 +95,11 @@ std::vector<song> invented_songs(const album& a) {
     }
     return all;
 }
+
+std::vector<song> playlist_songs() {
+    std::vector<song> all;
+    for (const auto& a : invented_albums())
+        for (auto& s : invented_songs(a))
+            if (s.track == 2 && all.size() < 9) all.push_back(std::move(s));
+    return all;
+}
