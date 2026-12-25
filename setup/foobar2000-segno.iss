@@ -101,9 +101,31 @@ begin
   Result := not IsRunning;
 end;
 
+// Removing it empties the folder. So it has to be new, ours (segno.ico is there), or hold only the profile that an earlier one left.
+// /DIR= could name any other, such as the user's own foobar2000.
+function IsForeign: Boolean;
+var
+  Dir: String;
+  Find: TFindRec;
+begin
+  Result := False;
+  Dir := ExpandConstant('{app}');
+  if FileExists(Dir + '\segno.ico') then Exit;
+  if FindFirst(Dir + '\*', Find) then
+  try
+    repeat
+      if (Find.Name <> '.') and (Find.Name <> '..') and (CompareText(Find.Name, 'profile') <> 0) then Result := True;
+    until not FindNext(Find);
+  finally
+    FindClose(Find);
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  if not Quit then
+  if IsForeign then
+    Result := 'There are files of something else in ' + ExpandConstant('{app}') + '. Setup needs a folder of its own.'
+  else if not Quit then
     Result := 'foobar2000 with Segno is still open. Close it, then try again.';
 end;
 
