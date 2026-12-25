@@ -5,7 +5,8 @@
 
 namespace segno {
 
-// Shuffle, Previous, Play, Next and Repeat, for the player bar and for Now Playing (design guide §11).
+// Shuffle, Previous, Play, Next and Repeat, for the player bar and for Now Playing (design guide §11). While a DJ plays, Dislike and Skip
+// Album stand in the places of Shuffle and Repeat (REQ-QUE-07).
 class transport : public buttons {
 public:
     struct look {
@@ -20,13 +21,17 @@ public:
     void follow(); // the live queue has changed
 
     void draw(painter& p, const paints& c) override;
+    void skip_album();
 
 private:
+    void dislike();
+    told went_on();
     enum { shuffle, previous, play, next, repeat };
     void pressed(int index) override;
     std::wstring words_of(int index) const override;
     const page_tools& m_tools;
     const look m_look;
+    bool m_waits = false; // the DJ is on its way to another album
 };
 
 } // namespace segno

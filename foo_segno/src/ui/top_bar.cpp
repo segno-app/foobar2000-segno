@@ -18,8 +18,8 @@ void top_bar::show(section marked, bool can_go_back) {
     m_buttons[back].on = can_go_back;
 }
 
-rect top_bar::lay(const rect& all) {
-    const auto l = lay_out_bar(all, m_words);
+rect top_bar::lay(const rect& all, float dj_words) {
+    const auto l = lay_out_bar(all, m_words, dj_words);
     m_buttons[back].at = l.lead;
     for (int i = 0; i < section_count; ++i) m_buttons[first_section + i].at = l.sections[i];
     place({all.left, all.top, l.sections.back().right, all.bottom});

@@ -1,30 +1,30 @@
 #pragma once
 
 #include "ui/buttons.h"
-
-#include <functional>
+#include "ui/frame_layout.h"
+#include "ui/page.h"
 
 namespace segno {
 
-// The buttons at the right end of the bar, the same over the pages and over Now Playing: foobar2000's menu and Show Queue
-// (REQ-QUE-06). frame_layout.h keeps the places of the DJ and the queues.
+// The buttons at the right end of the bar, the same over the pages and over Now Playing: foobar2000's menu, the DJ with the name of the
+// one that plays, Queues and Show Queue (REQ-QUE-06, design guide §7).
 class bar_tools : public buttons {
 public:
-    struct actions {
-        std::function<void()> menu, toggle_queue;
-    };
-    explicit bar_tools(actions a) : buttons(button_count), m_do(std::move(a)) {}
+    // pressed: which one, and where it stands.
+    bar_tools(const page_tools& t, std::function<void(tool, const rect&)> pressed) : buttons(static_cast<size_t>(tool::count)), m_tools(t), m_do(std::move(pressed)) {}
 
     void show(bool queue_open) { m_queue_open = queue_open; }
+    void hold(std::optional<tool> one) { m_held = one; } // it has its plate while its flyout is open
     void lay(const rect& bar);
     void draw(painter& p, const paints& c) override;
 
 private:
-    enum { menu, show_queue, button_count };
-    void pressed(int index) override { index == menu ? m_do.menu() : m_do.toggle_queue(); }
-    std::wstring words_of(int index) const override { return index == menu ? L"Menu" : L"Queue (Ctrl+Alt+Q)"; }
+    void pressed(int index) override { m_do(static_cast<tool>(index), m_buttons[index].at); }
+    std::wstring words_of(int index) const override;
 
-    const actions m_do;
+    const page_tools& m_tools;
+    const std::function<void(tool, const rect&)> m_do;
+    std::optional<tool> m_held;
     bool m_queue_open = false;
 };
 

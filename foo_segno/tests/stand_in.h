@@ -26,6 +26,9 @@ public:
     segno::live now;
     void start(size_t album, int song, int64_t ms, bool playing);
     std::wstring said; // the notice
+    std::optional<dislike> can_undo;
+    std::vector<segno::earlier_queue> queues;
+    segno::outcome saving = segno::outcome::done; // of the next playlist
     segno::connection state;
     bool refused = false; // Segno has signed this computer out
     segno::sign_in_fault fault = segno::sign_in_fault::none; // of the next sign-in
@@ -35,6 +38,8 @@ public:
     int64_t place() const override { return static_cast<int64_t>(m_place); }
     std::optional<segno::accent> colour() const override { return state == segno::connection::signed_out ? std::nullopt : m_colour; }
     std::wstring notice() const override { return said; }
+    std::optional<dislike> notice_undo() const override { return can_undo; }
+    const std::vector<segno::earlier_queue>& earlier_queues() const override { return queues; }
     rated_album rated() const override { return m_rated; }
     void listen(life l, std::function<void(segno::change)> f) override { m_listeners.push_back({std::move(l), std::move(f)}); }
 
@@ -66,6 +71,12 @@ public:
     void append(music m) override;
     void insert(music m, size_t at) override;
     void insert_at(source of, queue_gap gap, life, segno::told) override; // also an artist
+    void move_rows(std::vector<queue_row> rows, size_t to, life l, segno::told then) override {
+        service::move_rows(std::move(rows), to, std::move(l), [&](segno::outcome o) {
+            if (o != segno::outcome::done) done.push_back("refused");
+            then(o);
+        });
+    }
     void empty(); // nothing is queued
     void remove(std::vector<size_t> rows) override;
     void move(std::vector<size_t> rows, size_t to) override;
@@ -73,6 +84,14 @@ public:
     void play_artist_next(std::string id) override { done.push_back("artist next " + id); }
     void append_artist(std::string id) override { done.push_back("artist append " + id); }
     void shuffle(bool on) override;
+    void djs(life, segno::done<std::vector<segno::dj>>) override;
+    void new_queue() override { done.push_back("new queue"), empty(); }
+    void go_on_with(std::string id) override { done.push_back("go on " + id); }
+    void save_queue(std::wstring name, std::string queue_id, life, segno::told) override;
+    void play_dj(std::string id) override;
+    void skip_album(life, segno::told) override;
+    void dislike_album(std::string id, life, segno::told) override;
+    void undo(dislike what) override;
     void repeat(enum segno::live::repeat r) override;
     void play_on(std::string device) override; // the music is there after two answers' time
     void rate(std::string album_id, int rating, int was) override;

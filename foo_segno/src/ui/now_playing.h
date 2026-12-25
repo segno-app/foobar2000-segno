@@ -70,6 +70,7 @@ private:
         std::wstring words_of(int) const override { return L"Close Now Playing (Esc)"; }
         const std::function<void()> close;
     };
+    const page_tools& m_tools;
     close_button m_close;
     output m_output;
 };

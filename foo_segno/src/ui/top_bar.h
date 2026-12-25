@@ -17,7 +17,7 @@ public:
     top_bar(const painter& p, actions a);
 
     void show(section marked, bool can_go_back);
-    rect lay(const rect& bar); // gives the place that is left for the search
+    rect lay(const rect& bar, float dj_words); // gives the place that is left for the search
     void draw(painter& p, const paints& c) override;
 
 private:

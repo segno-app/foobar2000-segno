@@ -3,6 +3,7 @@
 #include "look/measures.h"
 #include "ui/album_view.h"
 #include "ui/artist_view.h"
+#include "ui/djs.h"
 #include "ui/facts.h"
 #include "ui/frame_layout.h"
 #include "ui/menus.h"
@@ -117,13 +118,13 @@ void now_playing::large_cover::draw(painter& p, const paints& c) {
 // ---- The bar over it --------------------------------------------------------------------------------------------------
 
 now_playing_bar::now_playing_bar(const page_tools& t, std::function<void()> close, std::function<void(const rect&)> open_play_on)
-    : m_close(std::move(close)), m_output(t, false, std::move(open_play_on)) {
+    : m_tools(t), m_close(std::move(close)), m_output(t, false, std::move(open_play_on)) {
     consist_of({&m_close, &m_output});
 }
 
 void now_playing_bar::place(const rect& r) {
     part::place(r);
-    const auto l = lay_out_bar(r, {});
+    const auto l = lay_out_bar(r, {}, dj_words(m_tools));
     m_close.lay(l.lead);
     m_output.lay(l.tools[static_cast<size_t>(tool::menu)].left - playing_volume_gap, centre(r).y, width(r) < playing_narrow);
 }

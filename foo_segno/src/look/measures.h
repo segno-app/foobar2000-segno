@@ -32,6 +32,7 @@ constexpr float queue_edge_slack = 3;  // a click may shake this much without be
 constexpr float queue_edge_rest = 0.15f; // seconds until the edge shows its line
 constexpr float queue_corner = 8;
 constexpr float queue_side = 24, queue_top = 18, queue_title_line = 28;
+constexpr float queue_empty = 214; // what stands there while nothing is queued
 constexpr float queue_row = 32, queue_album = 56, queue_album_above = 12, queue_cover = 44, queue_cover_gap = 12;
 constexpr float queue_single = 48;
 
@@ -92,7 +93,11 @@ constexpr float field_high = 40, field_side = 12, field_name_gap = 6;
 constexpr float field_message = 26;        // below each field, kept free so that nothing jumps
 
 // The line about the connection, and other news
-constexpr float news_line = 40, news_up = 16, news_side = 16, news_rest = 5; // seconds
+constexpr float news_line = 40, news_up = 16, news_side = 16;
+constexpr float news_rest = 5, news_rest_undo = 8; // seconds
+// A question over everything
+constexpr float dialog_wide = 520, dialog_side = 24, dialog_corner = 8, dialog_button = 112, dialog_gap = 8;
+constexpr float dialog_title = 28, dialog_line = 20, dialog_apart = 20;
 
 // What the mouse carries, and where it can land
 constexpr float drag_least = 4;                 // a click may shake less than this
@@ -105,6 +110,9 @@ constexpr float flyout_side = 6, flyout_top = 14, flyout_away = 4, flyout_corner
 constexpr float flyout_words = 12, flyout_head = 20, flyout_below = 16, flyout_head_gap = 6, flyout_note_gap = 12; // lines and what is under them
 constexpr float flyout_line = 9, flyout_command = 32, flyout_most = 420;
 constexpr float flyout_row_side = 10, flyout_picture_gap = 12, flyout_check = 13;
+constexpr float djs_wide = 360, dj_row = 52, dj_picture = 32, dj_name = 100; // the name beside the button at most
+constexpr float queues_wide = 380, queues_row = 52, queues_strip = 194;      // the strip of covers at the end of each
+constexpr float strip_cover = 30, strip_gap = 4, strip_before = 20, strip_after = 30; // where it goes on it fades: at its start, at its end
 constexpr float devices_wide = 300, device_row = 44, device_picture = 28;
 
 // Shapes

@@ -1,8 +1,8 @@
 #include "bench.h"
+#include "frame_window.h"
 #include "look/measures.h"
 #include "sheet.h"
 #include "ui/search_page.h"
-#include "window/panel_window.h"
 
 using namespace segno;
 
@@ -33,7 +33,9 @@ TEST(search_late, "What comes for words that are not in the box any more is not 
     s.page.ask(L"xyzzy");
     s.page.open_best(); // once its answer is there
     s.b.segno.done.clear();
+    const int shown = s.page.stops();
     s.b.pass(0.015f), s.page.step(at_once), s.b.pass(0); // only that for the words before
+    CHECK(shown > 0 && s.page.stops() == shown);
     s.settle();
     CHECK(s.b.segno.done.empty() && s.page.stops() == 0);
 }
@@ -94,71 +96,7 @@ TEST(tiles_columns, "Design guide §6: results stand in one to three columns") {
 
 // ---- With a real text field -------------------------------------------------------------------------------------------
 
-namespace {
-
-struct frame_window {
-    stand_in segno;
-    frame* f = nullptr;
-    HWND window;
-    std::unique_ptr<panel_window> content;
-    int shortcuts = 0, remembered = 0;
-
-    frame_window() {
-        const WNDCLASSW c{.lpfnWndProc = procedure, .lpszClassName = L"foo_segno_frame_test"};
-        RegisterClassW(&c);
-        window = CreateWindowExW(0, c.lpszClassName, L"", 0, 0, 0, 1400, 900, HWND_MESSAGE, nullptr, nullptr, nullptr);
-        SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
-        content = std::make_unique<panel_window>(window, panel_options{
-            .make = [this](painter& p, std::shared_ptr<post_box> box) {
-                auto made = std::make_unique<frame>(p, segno, std::move(box), window, frame_memory{}, [this](const frame_memory&) { ++remembered; });
-                f = made.get();
-                f->resize(1400, 900);
-                return made;
-            },
-            .shortcut = [this](WPARAM) { ++shortcuts; return false; }, .steered = true, .moves = false});
-        SetFocus(window);
-    }
-    ~frame_window() {
-        SetWindowLongPtrW(window, GWLP_USERDATA, 0);
-        content.reset();
-        DestroyWindow(window);
-    }
-    static LRESULT CALLBACK procedure(HWND w, UINT m, WPARAM wp, LPARAM lp) {
-        if (auto* const s = reinterpret_cast<frame_window*>(GetWindowLongPtrW(w, GWLP_USERDATA)); s && s->content)
-            if (const auto r = s->content->message(m, wp, lp)) return *r;
-        return DefWindowProcW(w, m, wp, lp);
-    }
-    void settle() {
-        for (int i = 0; i < 5; ++i) {
-            segno.pass(0.03);
-            SendMessageW(window, WM_NULL, 0, 0); // time goes on with every message
-            for (MSG m; PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE);) DispatchMessageW(&m);
-        }
-    }
-    HWND box() const { return GetWindow(window, GW_CHILD); }
-    std::wstring in_box() const {
-        wchar_t words[99]{};
-        GetWindowTextW(box(), words, 99);
-        return words;
-    }
-    // A key with others held, to whoever has the keyboard.
-    void key(WPARAM code, std::initializer_list<int> held = {}) {
-        BYTE keys[256]{};
-        for (const int k : held) keys[k] = 0x80;
-        SetKeyboardState(keys);
-        SendMessageW(GetFocus(), WM_KEYDOWN, code, 0);
-        settle();
-        const BYTE none[256]{};
-        SetKeyboardState(const_cast<BYTE*>(none));
-    }
-    void type(const wchar_t* words) { // in place of what is there
-        key('F', {VK_CONTROL});
-        for (; *words; ++words) SendMessageW(GetFocus(), WM_CHAR, static_cast<WPARAM>(*words), 0), settle();
-    }
-};
-constexpr std::initializer_list<int> alt_gr_held{VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU}, ctrl_alt_held{VK_CONTROL, VK_LCONTROL, VK_MENU, VK_LMENU};
-
-} // namespace
+static constexpr std::initializer_list<int> alt_gr_held{VK_CONTROL, VK_LCONTROL, VK_MENU, VK_RMENU}, ctrl_alt_held{VK_CONTROL, VK_LCONTROL, VK_MENU, VK_LMENU};
 
 TEST(search_field, "Design guide §7: Ctrl+F brings the keyboard into the box, letters search, and Down, Enter and Esc lead out of it") {
     frame_window w;

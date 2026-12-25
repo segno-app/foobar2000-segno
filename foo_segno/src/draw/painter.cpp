@@ -115,6 +115,19 @@ void painter::ring(point middle, float radius, float thick, float part, const co
     m_dc->DrawGeometry(path.Get(), ink(c), thick);
 }
 
+void painter::sign(std::span<const point> curve, point to, float thick, const colour& c) {
+    ComPtr<ID2D1PathGeometry> path;
+    ComPtr<ID2D1GeometrySink> sink;
+    if (FAILED(m_factory->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return;
+    const auto there = [&](size_t i) { return point{curve[i].x + to.x, curve[i].y + to.y}; };
+    sink->BeginFigure(there(0), thick > 0 ? D2D1_FIGURE_BEGIN_HOLLOW : D2D1_FIGURE_BEGIN_FILLED);
+    for (size_t i = 1; i + 2 < curve.size(); i += 3) sink->AddBezier({there(i), there(i + 1), there(i + 2)});
+    sink->EndFigure(D2D1_FIGURE_END_OPEN);
+    sink->Close();
+    if (thick > 0) m_dc->DrawGeometry(path.Get(), ink(c), thick);
+    else m_dc->FillGeometry(path.Get(), ink(c));
+}
+
 void painter::disc(point middle, float radius, const colour& c) { m_dc->FillEllipse({middle, radius, radius}, ink(c)); }
 
 void painter::boxes(std::span<const rect> all, float corner, const colour& top, const colour& foot) {

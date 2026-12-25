@@ -59,7 +59,7 @@ struct paints {
     colour cover_tile, cover_sign, cover_edge;
     colour mark, mark_ink, mark_track;           // on covers: the plate, its sign, the rest of a ring
     colour play, play_pointed, play_track;       // the same for the Play button on a cover
-    colour over, over_edge;                      // what lies over the page for a while: a flyout, a dialog
+    colour over, over_edge, behind;              // what lies over the page for a while: a flyout, a dialog; and over all behind a dialog
     colour device, device_edge;                  // another device that plays
     colour field, field_here, field_edge, field_line, fault; // sign-in
     colour wave_top, wave_foot;

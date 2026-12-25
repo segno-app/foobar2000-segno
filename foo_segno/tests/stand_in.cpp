@@ -2,11 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ctime>
 #include <cwctype>
 #include <iterator>
 #include <utility>
 
 using namespace segno;
+
+static std::string plain(const std::wstring& words) {
+    std::string all;
+    for (const wchar_t c : words) all += static_cast<char>(c);
+    return all;
+}
 
 stand_in::stand_in(int album_count, bool signed_in) : state(signed_in ? connection::online : connection::signed_out) {
     const auto& few = invented_albums();
@@ -23,6 +30,18 @@ stand_in::stand_in(int album_count, bool signed_in) : state(signed_in ? connecti
     }
     now.devices = {{"here", L"Studio", L"foobar2000", true, device_kind::desktop, true}, {"phone", L"Pixel 9", L"Segno", false, device_kind::phone},
         {"kitchen", L"Kitchen", L"Segno", false, device_kind::web}};
+    // Earlier queues: the live one, one that stopped in its third album of eight, one of a single album, one that was played to its end.
+    const auto queue = [&](const char* id, const wchar_t* title, int64_t minutes_ago, std::optional<device_kind> by, const wchar_t* device, size_t from, size_t count, int resume, int songs) {
+        segno::earlier_queue q{.id = id, .title = title, .played_at = (std::time(nullptr) - minutes_ago * 60) * 1000, .played_by = by, .device = device, .resume = resume, .done = songs};
+        for (size_t i = from; i < from + count && i < all.size(); ++i) q.albums.push_back({all[i].name, all[i].cover, all[i].song_count});
+        q.shown_from = std::max(0, resume - 1), q.shown_to = std::min(static_cast<int>(q.albums.size()), q.shown_from + 6);
+        q.finished = resume < 0;
+        queues.push_back(std::move(q));
+    };
+    queue("q", L"The Long Red Hour, Night Swim", 0, device_kind::desktop, L"", 25, 1, 0, 3);
+    queue("q-road", L"Sunday walk", 17, device_kind::phone, L"Pixel 9", 0, 9, 2, 3);
+    queue("q-one", L"Terraces", 200, device_kind::desktop, L"", 24, 1, 0, 5);
+    queue("q-old", L"", 60 * 24 * 3, std::nullopt, L"", 10, 4, -1, 0);
     // The song that the player bar of the designs shows.
     if (auto* const red = find("a-red")) start(static_cast<size_t>(red - all.data()), 3, 112000, true);
 }
@@ -133,6 +152,7 @@ static std::string name_of(const service::music& m) {
 }
 
 void stand_in::play(music m, size_t index, int64_t ms) {
+    now.dj.reset();
     done.push_back("play " + name_of(m) + " " + std::to_string(index) + " " + std::to_string(ms));
     now.playlist_id = std::holds_alternative<playlist_id>(m) ? name_of(m) : "";
     if (const auto* const a = std::get_if<album_id>(&m); a && find(a->id)) start(static_cast<size_t>(find(a->id) - all.data()), static_cast<int>(index), ms, true);
@@ -259,6 +279,55 @@ void stand_in::move(std::vector<size_t> rows, size_t to) {
         if (m_queue[i].id == playing) now.current = static_cast<int>(i);
 }
 
+// ---- DJs, and whole queues --------------------------------------------------------------------------------------------
+
+static const std::vector<dj>& invented_djs() {
+    static const std::vector<dj> all{{"liked", L"Liked", L"Your best rated albums", dj::sign::heart}, {"fresh", L"Fresh", L"What came into the library last", dj::sign::sparkle},
+        {"energy", L"Energy", L"Loud and fast", dj::sign::bolt}, {"calm", L"Calm", L"For a quiet evening", dj::sign::leaf}, {"any", L"Anything", L"The whole library", dj::sign::waves}};
+    return all;
+}
+
+void stand_in::djs(life to, segno::done<std::vector<dj>> f) {
+    done.push_back("djs");
+    give(library, std::move(to), std::move(f), [] { return invented_djs(); });
+}
+
+void stand_in::play_dj(std::string id) {
+    done.push_back("dj " + id);
+    now.dj = live::playing_dj{id, std::ranges::find(invented_djs(), id, &dj::id)->name};
+    start(done.size() % all.size(), 0, 0, true);
+    tell(change::live);
+}
+
+void stand_in::skip_album(life to, segno::told then) {
+    done.push_back("skip album");
+    later(std::move(to), [this, then] {
+        start(done.size() % all.size(), 0, 0, true);
+        tell(change::live);
+        then(outcome::done);
+    });
+}
+
+void stand_in::dislike_album(std::string id, life to, segno::told then) {
+    said = L"“" + find(id)->name + L"” will not play on " + now.dj->name + L" again";
+    can_undo = dislike{now.dj->id, id};
+    tell(change::notice);
+    skip_album(std::move(to), std::move(then));
+    done.push_back("dislike " + id);
+}
+
+void stand_in::undo(dislike what) {
+    done.push_back("undo " + what.dj_id + " " + what.album_id);
+    said = L"“" + find(what.album_id)->name + L"” may play on " + now.dj->name + L" again";
+    can_undo.reset();
+    tell(change::notice);
+}
+
+void stand_in::save_queue(std::wstring name, std::string queue_id, life to, segno::told then) {
+    done.push_back("save " + queue_id + " " + plain(name));
+    later(std::move(to), [then, o = saving] { then(o); });
+}
+
 void stand_in::shuffle(bool on) {
     done.push_back(on ? "shuffle on" : "shuffle off");
     now.shuffle = on;
@@ -364,9 +433,7 @@ static void keep(std::vector<T>& all, size_t from, size_t count) {
 }
 
 void stand_in::search(std::wstring words, life to, segno::done<search_results> f) {
-    std::string plain;
-    for (const wchar_t c : words) plain += static_cast<char>(c);
-    done.push_back("search " + plain);
+    done.push_back("search " + plain(words));
     give(library, std::move(to), std::move(f), [this, words] {
         auto r = find_all(words);
         keep(r.artists, 0, 20), keep(r.albums, 0, 20), keep(r.songs, 0, 20);

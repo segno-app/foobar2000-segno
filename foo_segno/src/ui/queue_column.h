@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/buttons.h"
 #include "ui/queue_list.h"
 
 #include <functional>
@@ -9,7 +10,7 @@ namespace segno {
 // The queue, beside the page or over it (REQ-QUE-01).
 class queue_column : public composite {
 public:
-    explicit queue_column(const page_tools& t);
+    queue_column(const page_tools& t, std::function<void(const rect&)> start_dj);
     void changed(change c);
     void lie_over_page(bool over) { m_over = over; }
     void place(const rect& area) override;
@@ -19,7 +20,16 @@ public:
     void drop(const dragged& what);
 
 private:
+    struct start : buttons { // while nothing is queued
+        explicit start(std::function<void(const rect&)> f) : buttons(1), open(std::move(f)) {}
+        void lay(const rect& r) { place(r), m_buttons[0].at = r; }
+        void draw(painter& p, const paints& c) override;
+        void pressed(int) override { open(area()); }
+        const std::function<void(const rect&)> open;
+    };
+    rect empty_place() const;
     const page_tools& m_tools;
+    start m_start;
     bool m_adds = false; // what is carried over it would be the first
     queue_list m_list;
     std::string m_queue; // whose songs are shown

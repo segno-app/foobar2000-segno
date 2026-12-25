@@ -169,7 +169,7 @@ TEST(frame_keys, "FB-UI-06: Space works what Tab chose, and stays foobar2000's a
     bench b;
     b.click(show_queue_button);
     CHECK(b.times == 1 && !b.f.key({VK_SPACE}));
-    b.f.tab(false), b.f.tab(false); // from what was clicked on: the menu, Show Queue
+    for (int i = 0; i < 4; ++i) b.f.tab(false); // from what was clicked on: the menu, DJ, Queues, Show Queue
     CHECK(b.f.key({VK_SPACE}) && b.times == 2);
     CHECK(!b.f.key({VK_SPACE, true})); // Ctrl+Space is not the button's
 }
@@ -178,9 +178,9 @@ TEST(frame_tab_out, "FB-UI-06: Tab leaves the panel after its last stop and come
     bench b;
     int stops = 0;
     while (b.f.tab(false)) ++stops;
-    // Back, three sections, the search, the menu, Show Queue; the large cover, two shelves with arrows, one that fits, the playlists; the song,
+    // Back, three sections, the search, the menu, DJ, Queues, Show Queue; the large cover, two shelves with arrows, one that fits, the playlists; the song,
     // five buttons, the waveform, Play On, the volume.
-    CHECK(stops == 7 + 9 + 9);
+    CHECK(stops == 9 + 9 + 9);
     CHECK(b.f.tab(false) && b.f.tab(false) && b.f.key({VK_RETURN})); // Home is shown already
     CHECK(!b.f.can_go(-1));
     CHECK(b.f.tab(false) && b.f.key({VK_RETURN}) && b.f.can_go(-1));
@@ -191,7 +191,7 @@ static void tabs(frame& f, int n) {
 }
 
 TEST(frame_nothing_plays, "FB-UI-06: a link or the stars that have the keyboard in Now Playing do nothing once nothing plays") {
-    for (const int stop : {8, 9, 10}) { // after five in the bars, the waveform and the cover: artist, album, stars
+    for (const int stop : {10, 11, 12}) { // after seven in the bars, the waveform and the cover: artist, album, stars
         bench b;
         sheet s(1400, 900);
         b.p.use(s.dc.Get());
@@ -211,7 +211,7 @@ TEST(frame_nothing_plays, "FB-UI-06: a link or the stars that have the keyboard 
 TEST(frame_enter_opens, "Design guide §10, FB-UI-06: Enter on a cover brings the keyboard to the album's Play, and on an artist to the first album once it is there") {
     bench b;
     b.segno.press(service::button::pause);
-    tabs(b.f, 8); // the large cover
+    tabs(b.f, 10); // the large cover
     b.f.key({VK_RETURN});
     CHECK(b.segno.count("album ") == 1);
     b.settle(); // now the artist is a link before Play

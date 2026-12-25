@@ -126,6 +126,32 @@ struct search_results {
 // Segno's words for what a device is.
 enum class device_kind { other, phone, tablet, laptop, desktop, car, web };
 
+// One of Segno's DJs.
+struct dj {
+    std::string id;
+    std::wstring name, about; // in one line
+    enum class sign { waves, heart, bolt, sparkle, leaf } sign = sign::waves;
+};
+
+// One of the queues that were played, the last one first. The live queue may be among them.
+struct earlier_queue {
+    std::string id;
+    std::wstring title; // empty: it has no name
+    int64_t played_at = 0; // since 1970
+    std::optional<device_kind> played_by; // nothing: that device is not known any more
+    std::wstring device;                  // its name; empty: this computer
+    struct album {
+        std::wstring title;
+        cover_id cover;
+        int song_count = 0;
+    };
+    std::vector<album> albums;
+    int resume = -1; // the album that it goes on in, and its songs before that place
+    int done = 0;
+    bool finished = false;
+    int shown_from = 0, shown_to = 0; // the albums that a row of the menu shows, shown_to not included
+};
+
 enum class connection { signed_out, connecting, online, reconnecting, no_answer, server_error };
 
 // The live queue and what this computer plays, whole and consistent: the songs belong to the ids, the place is now's.
@@ -138,6 +164,11 @@ struct live {
     std::string queue_id; // empty: no queue
     std::wstring name;
     std::string playlist_id; // it was started from this one; else empty
+    struct playing_dj {
+        std::string id;
+        std::wstring name; // empty: not known yet
+    };
+    std::optional<playing_dj> dj;
     std::vector<entry> entries;
     int current = -1; // the row that plays, or -1
     enum class state { stopped, paused, playing } state = state::stopped;

@@ -7,7 +7,7 @@ using namespace segno;
 
 // The panel in a window of its own, with the stand-in for Segno: for pictures and frame times without foobar2000 and without a server
 // (scripts/drive.ps1). FOO_SEGNO_TEST has the words that the component knows too, and these: signed-out; many (3,000 albums); light
-// (another album plays); slow, fails (Segno's answers); elsewhere, lost (another device
+// (another album plays); dj (a DJ plays); empty (nothing is queued); slow, fails (Segno's answers); elsewhere, lost (another device
 // plays, or Segno lost it); refused (Segno has signed this computer out).
 namespace {
 
@@ -73,6 +73,8 @@ int show_window() {
     shown s;
     s.segno.refused = word(L"refused");
     if (word(L"light")) s.segno.start(0, 1, 152000, true);
+    if (word(L"dj")) s.segno.play_dj("liked");
+    if (word(L"empty")) s.segno.empty();
     if (word(L"slow")) s.segno.delay = 1.5;
     if (word(L"fails")) s.segno.library = s.segno.pictures = s.segno.waveforms = stand_in::mood::fails;
     if (word(L"elsewhere") || word(L"lost")) s.segno.play_on("phone"), s.segno.pass(1);

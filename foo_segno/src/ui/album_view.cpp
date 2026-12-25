@@ -22,7 +22,8 @@ void details::show(const album& a) {
     };
     const std::wstring heard = a.last_heard ? gone_by(a.last_heard, std::time(nullptr)) : L"";
     if (a.progress == progress::unfinished && a.resume) {
-        std::wstring when = heard;
+        std::wstring when = a.last_heard ? gone_by(a.last_heard, std::time(nullptr), true) : L"";
+        if (when == L"now") when = L"just now";
         if (!when.empty()) when[0] = static_cast<wchar_t>(towupper(when[0]));
         add(L"Stopped", joined({when, a.resume->device}));
     }

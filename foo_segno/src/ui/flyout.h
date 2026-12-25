@@ -17,10 +17,13 @@ struct flyout_row {
     std::function<void(painter&, const paints&, const rect&)> picture; // its place is as wide as in flyout_look
     bool lit = false;                  // it plays: the words have the album's colour
     bool checked = false, waits = false;
+    wchar_t sign = 0, below_sign = 0;  // before the words, in the album's colour; before the second line
+    std::function<void(painter&, const paints&, const rect&)> end; // a second picture, as wide as in flyout_look
+    std::wstring tip;
 };
 struct flyout_look {
     std::wstring head, below;
-    float wide, row, picture; // the width of all, the height of a row, the width of its picture
+    float wide, row, picture = 0, end = 0; // the width of all, the height of a row, the widths of its pictures
 };
 struct flyout_content {
     std::wstring note; // under the head, also why there are no rows
@@ -33,7 +36,7 @@ public:
     explicit flyout_rows(std::function<void(std::function<void()>)> chosen) : buttons(0), m_chosen(std::move(chosen)) {}
     void show(std::vector<flyout_row> rows); // the row that has the keyboard keeps it
     const std::vector<flyout_row>& rows() const { return m_rows; }
-    void lay(float left, float top, float wide, float row, float picture);
+    void lay(float left, float top, float wide, float row, float picture, float end);
     void asides_at_end() { m_aside_at_end = true; }
 
     float step(passed t) override;
@@ -42,12 +45,13 @@ public:
     rect focus_place() const override;
 
 private:
+    std::wstring words_of(int index) const override { return m_rows[static_cast<size_t>(index)].tip; }
     void pressed(int index) override { m_chosen(m_rows[static_cast<size_t>(index)].run); }
 
     const std::function<void(std::function<void()>)> m_chosen;
     std::vector<flyout_row> m_rows;
     bool m_aside_at_end = false;
-    float m_picture = 0, m_turn = 0; // of the ring of a row that waits
+    float m_picture = 0, m_end = 0, m_turn = 0; // of the ring of a row that waits
 };
 
 // What opens at a button and lies over everything until something is chosen or the mouse is pressed elsewhere: Play On, the DJs, the
@@ -77,7 +81,7 @@ public:
 private:
     struct list : composite {
         explicit list(std::function<void(std::function<void()>)> chosen) : rows(std::move(chosen)) { consist_of({&rows}), m_scroll.fades = false; }
-        void lay(const rect& area, float row, float picture);
+        void lay(const rect& area, const flyout_look& l);
         flyout_rows rows;
     };
     void choose(std::function<void()> run);

@@ -21,8 +21,8 @@ void flyout_rows::show(std::vector<flyout_row> rows) {
     }
 }
 
-void flyout_rows::lay(float left, float top, float wide, float row, float picture) {
-    m_picture = picture;
+void flyout_rows::lay(float left, float top, float wide, float row, float picture, float end) {
+    m_picture = picture, m_end = end;
     for (size_t i = 0; i < m_buttons.size(); ++i) m_buttons[i].at = at(left, top + static_cast<float>(i) * row, wide, row);
     place(at(left, top, wide, static_cast<float>(m_buttons.size()) * row));
 }
@@ -50,6 +50,7 @@ void flyout_rows::draw(painter& p, const paints& c) {
         float left = r.left + flyout_row_side, right = r.right - flyout_row_side;
         if (one.picture) one.picture(p, c, {left, r.top, left + m_picture, r.bottom});
         if (m_picture > 0) left += m_picture + flyout_picture_gap;
+        if (one.end) one.end(p, c, {r.right - m_end, r.top, r.right, r.bottom}), right = r.right - m_end - flyout_picture_gap;
         const float y = centre(r).y;
         if (one.checked || one.waits) {
             const point end{right - flyout_check / 2, y};
@@ -59,8 +60,11 @@ void flyout_rows::draw(painter& p, const paints& c) {
         }
         const colour& ink = !one.run ? c.ink_off : one.lit ? c.accent_text : c.ink;
         if (!one.below.empty()) {
+            const float second = left + (one.below_sign ? sign_back + 6 : 0);
+            if (one.below_sign) p.icon(one.below_sign, {left + sign_back / 2, y + 9}, sign_back, c.ink_secondary);
+            p.text(type::minor, one.below, {second, y + 1, right, y + 17}, c.ink_secondary);
+            if (one.sign) p.icon(one.sign, {left + row_sign / 2, y - 9}, row_sign, c.accent_text), left += row_sign + 6;
             p.text(type::body, one.words, {left, y - 19, right, y + 1}, ink);
-            p.text(type::minor, one.below, {left, y + 1, right, y + 17}, c.ink_secondary);
             continue;
         }
         const float aside = one.aside.empty() ? 0 : std::ceil(p.text_width(type::minor, one.aside));
@@ -113,12 +117,12 @@ void flyout::place(const rect& area) {
     if (seen()) lay();
 }
 
-void flyout::list::lay(const rect& area, float row, float picture) {
+void flyout::list::lay(const rect& area, const flyout_look& l) {
     place(area);
-    const float high = static_cast<float>(rows.rows().size()) * row;
+    const float high = static_cast<float>(rows.rows().size()) * l.row;
     // Its bar stands within the box, over the rows' free end.
     m_scroll.place({area.left, area.top, area.right - scroll_bar_reach + scroll_bar_width, area.bottom}, high);
-    rows.lay(area.left, area.top, width(area), row, picture);
+    rows.lay(area.left, area.top, width(area), l.row, l.picture, l.end);
 }
 
 void flyout::lay() {
@@ -132,9 +136,9 @@ void flyout::lay() {
     const float left = std::round(std::clamp(centre(m_button).x - m_look.wide / 2, all.left + flyout_edge, std::max(all.left + flyout_edge, all.right - flyout_edge - m_look.wide)));
     m_box = at(left, m_above ? m_button.top - flyout_away - high : m_button.bottom + flyout_away, m_look.wide, high);
     const float inner = left + flyout_side, wide = m_look.wide - 2 * flyout_side;
-    m_list.lay(at(inner, m_box.top + head, wide, list), m_look.row, m_look.picture);
+    m_list.lay(at(inner, m_box.top + head, wide, list), m_look);
     m_line = commands ? m_box.top + head + list + std::floor(flyout_line / 2) : 0;
-    m_commands.lay(inner, m_box.top + head + list + flyout_line, wide, flyout_command, sign);
+    m_commands.lay(inner, m_box.top + head + list + flyout_line, wide, flyout_command, sign, 0);
 }
 
 void flyout::draw_words(painter& p, const paints& c) {

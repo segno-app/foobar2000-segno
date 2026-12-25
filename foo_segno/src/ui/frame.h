@@ -2,6 +2,8 @@
 
 #include "draw/ground.h"
 #include "ui/bar_tools.h"
+#include "ui/dialog.h"
+#include "ui/djs.h"
 #include "ui/flyout.h"
 #include "ui/frame_layout.h"
 #include "ui/news.h"
@@ -52,7 +54,7 @@ public:
 private:
     std::vector<part*> parts() override;
     part* find(point at) override;
-    bool keeps_keyboard() const override { return m_flyout.seen(); }
+    bool keeps_keyboard() const override { return m_flyout.seen() || m_dialog.seen(); }
     part& front_page();
     void take_up();
     bool close_over_page();     // true: something lay over the page and goes
@@ -71,6 +73,11 @@ private:
     void open_menu(const rect& button);
     void open_flyout(const rect& button, bool above, flyout_look look, flyout::maker make);
     bool close_flyout();        // true: there was one
+    void use(tool which, const rect& button);
+    void open_djs(const rect& button);
+    void save();                // the queue as a playlist
+    void ask(question q);
+    void close_dialog();
     void arrange();             // gives every part its place
     void drag_queue(float wider_by);
     void carry(dragged what);
@@ -114,6 +121,9 @@ private:
     queue_edge m_edge;
     news m_news;
     flyout m_flyout;
+    dj_list m_djs;
+    dialog m_dialog;
+    float m_dj_words = 0; // the room for the name of the DJ that plays
 };
 
 } // namespace segno

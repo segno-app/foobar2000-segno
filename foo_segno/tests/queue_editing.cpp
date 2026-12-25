@@ -35,7 +35,7 @@ TEST(queue_move_keys, "REQ-QUE-02: Alt with Up and Down moves a song by one, and
     editing b;
     b.choose(2);
     b.f.key(b.down), b.f.key(b.down);
-    CHECK(b.segno.count("move") == 1 && b.segno.count("move 2 to 3") == 1);
+    CHECK(b.segno.count("move") == 1 && b.segno.count("move 2 to 3") == 1 && b.segno.count("refused") == 0);
     b.f.key({VK_RETURN}); // it still stands where it was, but there is another song now: nothing plays
     CHECK(b.segno.count("jump") == 0);
     b.settle();
@@ -166,7 +166,8 @@ TEST(drop_songs, "REQ-QUE-02: selected songs of an album land in its order, whic
 TEST(drop_late, "REQ-QUE-02: music that is let go after the songs beside the line have changed is not added") {
     editing b;
     b.hold({60, 860}, b.above(b.row(3)));
-    b.segno.now.entries[3].song_id = "another";
+    b.segno.now.entries[3].song_id = "another"; // which the list does not show yet
+    b.f.pointer(b.above(b.row(3)));
     b.f.release(b.above(b.row(3)));
     CHECK(b.segno.count("insert") == 0);
 }

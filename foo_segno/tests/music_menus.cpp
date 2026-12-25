@@ -109,7 +109,7 @@ TEST(menu_queue_changed, "FB-UI-05, REQ-QUE-02: a menu of the queue does nothing
     b.segno.play(service::album_id{"a-06"}, 0, 0);
     b.segno.done.clear();
     for (const wchar_t* words : {L"Play", L"Play next", L"Remove from queue"}) choose(m, words);
-    CHECK(b.segno.done.empty());
+    CHECK(b.segno.done == std::vector<std::string>{"refused"});
 }
 
 TEST(menu_opens_page, "FB-UI-05: Show album leads to its page, also after the page with the menu has gone") {
@@ -132,7 +132,7 @@ TEST(menu_places, "FB-UI-05: the menu of what the mouse is on, of what has the k
     CHECK(at(700, 870).empty() && at(700, 20).empty());
     std::optional<point> keys;
     CHECK(b.f.menu_at(keys).empty()); // nothing has the keyboard
-    for (int i = 0; i < 8; ++i) b.f.tab(false);
+    for (int i = 0; i < 10; ++i) b.f.tab(false);
     keys.reset();
     CHECK(words_of(b.f.menu_at(keys)).ends_with(L"Show artist") && keys && inside({0, 48, 1400, 836}, *keys));
     b.f.show_now_playing(true);
