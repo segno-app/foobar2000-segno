@@ -74,5 +74,3 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 ## 6. What Segno Core lacks
 
 - It has bindings for C# and Swift only. The component brings a small one of its own for C++.
-- It passes on no waveforms, which FB-UI-03 needs.
-- It does not tell the player why a song is to start, which FB-PLY-04 needs.

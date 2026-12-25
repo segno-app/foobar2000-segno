@@ -42,17 +42,14 @@ public:
     player(starts& all, sound& out, core to) : m_starts(all), m_sound(out), m_core(std::move(to)) {}
 
     void command(const player_command& c, clock::time_point now = clock::now());
-    // The user pressed something on this computer that may start music here.
-    void pressed_here(clock::time_point now = clock::now()) { m_pressed = now; }
-    // True once after a start that a file of the user's own refused: the core's notice about a missing output means that one.
-    bool has_refused() { return std::exchange(m_refused, false); }
+
 
     // ---- What foobar2000 reports, all of it the user's doing or its own
     enum class start_by { next, previous, user, foobar2000 }; // foobar2000: it goes on where it was closed
     void starting(start_by how);
-    void refused(uint64_t start, clock::time_point now = clock::now()); // it wanted to play a start that may not sound
-    void plays(uint64_t start);                                         // a track is heard; 0: a file of the user's own
-    void paused(bool on, clock::time_point now = clock::now());
+    void refused(uint64_t start); // it wanted to play a start that may not sound
+    void plays(uint64_t start);   // a track is heard; 0: a file of the user's own
+    void paused(bool on);
     void sought(int64_t ms);
     enum class stop_by { user, end, after_current, other };
     void stopped(stop_by how);
@@ -84,9 +81,7 @@ private:
     int64_t m_place = 0;   // the last one seen
     std::optional<start_by> m_starting;
     std::optional<int64_t> m_sought; // the user's seek, which the core will repeat
-    std::optional<clock::time_point> m_pressed;
     clock::time_point m_told{};
-    bool m_refused = false;
 };
 
 } // namespace segno

@@ -32,6 +32,8 @@ sign_in_fault fault_of(int32_t status) {
     case segno_not_segno: return sign_in_fault::not_segno;
     case segno_wrong_credentials: return sign_in_fault::wrong_credentials;
     case segno_too_many_attempts: return sign_in_fault::too_many_attempts;
+    case segno_app_too_old: return sign_in_fault::app_too_old;
+    case segno_server_too_old: return sign_in_fault::server_too_old;
     default: return sign_in_fault::other;
     }
 }
@@ -45,6 +47,15 @@ struct overloaded : F... {
     using F::operator()...;
 };
 
+json to_json(const service::music& m) {
+    return std::visit(overloaded{
+                          [](const service::album_id& a) { return json{{"album", a.id}}; },
+                          [](const service::playlist_id& p) { return json{{"playlist", p.id}}; },
+                          [](const service::song_ids& s) { return json{{"ids", s.ids}}; },
+                      },
+                      m);
+}
+
 } // namespace
 
 bridge_service::bridge_service(host& h, sound& s, const std::optional<bridge_functions>& f, const component_facts& facts)
@@ -53,7 +64,7 @@ bridge_service::bridge_service(host& h, sound& s, const std::optional<bridge_fun
           .update =
               [this](std::string_view text) {
                   auto u = read_update(text);
-                  // At once: a command that comes right after may need their file types.
+                  // At once: a command that comes right after may need their names.
                   if (const auto* songs = std::get_if<songs_update>(&u)) m_starts.learn(*songs);
                   later([this, u = std::move(u)]() mutable { take(std::move(u)); });
               },
@@ -162,10 +173,7 @@ void bridge_service::take(update u) {
                        tell(change::rating);
                    },
                    [this](library_changed) { tell(change::library); },
-                   [this](notice_update& n) {
-                       if (n.no_output && m_player.has_refused()) return; // there is an output: a file of the user's own has it (FB-PLY-04)
-                       say(std::move(n.text));
-                   },
+                   [this](notice_update& n) { say(std::move(n.text)); },
                },
                u);
 }
@@ -182,14 +190,6 @@ void bridge_service::take_live(live_update u) {
     }
     l.here = u.here.has_value() || (!m_own_id.empty() && u.holder_id == m_own_id);
     if (!l.here) l.elsewhere = std::move(u.holder_name);
-    // After an edit the core's index can still count in the list before it: the nearest row with the same song is meant.
-    if (l.now && l.current >= 0) {
-        const auto distance = [&](size_t row) { return std::abs(static_cast<int64_t>(row) - l.current); };
-        std::optional<size_t> best;
-        for (size_t i = 0; i < l.entries.size(); ++i)
-            if (l.entries[i].song_id == l.now->song_id && (!best || distance(i) < distance(*best))) best = i;
-        if (best) l.current = static_cast<int>(*best);
-    }
     if (l.current >= static_cast<int>(l.entries.size())) l.current = -1;
     join();
     tell(change::live);
@@ -197,7 +197,7 @@ void bridge_service::take_live(live_update u) {
 
 void bridge_service::take_songs(songs_update u) {
     m_songs.clear();
-    for (auto& s : u.songs) m_songs.emplace(s.song.id, std::move(s.song));
+    for (auto& s : u.songs) m_songs.emplace(s.id, std::move(s));
     m_missing = std::move(u.missing);
     join();
     tell(change::live);
@@ -409,71 +409,38 @@ void bridge_service::cover(const cover_id& id, int side, life l, done<std::vecto
     });
 }
 
-void bridge_service::waveform(std::string, life l, done<std::vector<float>> then) {
-    // Segno Core passes on no waveforms yet (requirements, section 6). When it does, this is a page() like the others.
-    later([l = std::move(l), then = std::move(then)] {
-        if (const auto held = l.lock()) then({std::nullopt, true});
-    });
+void bridge_service::waveform(std::string song_id, life l, done<std::vector<float>> then) {
+    page<std::vector<float>>({{"ask", "waveform"}, {"songId", song_id}}, read_waveform, std::move(l), std::move(then));
 }
-
 // ---- What the user does
 
 void bridge_service::press(button b) {
     static constexpr const char* names[] = {"play", "pause", "next", "previous"};
-    if (b != button::pause) m_player.pressed_here();
+
     m_bridge.press({{"press", names[static_cast<int>(b)]}});
 }
-void bridge_service::play_here() {
-    m_player.pressed_here();
-    m_bridge.press({{"press", "playHere"}});
-}
+void bridge_service::play_here() { m_bridge.press({{"press", "playHere"}}); }
 void bridge_service::seek(int64_t ms) { m_bridge.press({{"press", "seek"}, {"ms", std::max<int64_t>(ms, 0)}}); }
 
 void bridge_service::jump(size_t index) {
     if (index >= m_live.entries.size()) return;
-    m_player.pressed_here();
     m_bridge.press({{"press", "jump"}, {"index", index}, {"songId", m_live.entries[index].song_id}});
 }
 
 void bridge_service::play(music m, size_t index, int64_t ms) {
-    m_player.pressed_here();
-    const json what = std::visit(overloaded{
-                                     [](const album_id& a) { return json{{"album", a.id}}; },
-                                     [](const playlist_id& p) { return json{{"playlist", p.id}}; },
-                                     [](const song_ids& s) { return json{{"songs", {{"ids", s.ids}}}}; },
-                                 },
-                                 m);
+    json what = to_json(m);
+    if (what.contains("ids")) what = {{"songs", what}};
     m_bridge.press({{"press", "load"}, {"what", what}, {"index", index}, {"ms", std::max<int64_t>(ms, 0)}});
 }
 
-void bridge_service::with_songs(music m, std::function<void(std::vector<std::string>)> then) {
-    if (auto* songs = std::get_if<song_ids>(&m)) return then(std::move(songs->ids));
-    const auto* album = std::get_if<album_id>(&m);
-    const json request{{"ask", album ? "album" : "playlist"}, {"id", album ? album->id : std::get<playlist_id>(m).id}};
-    ask<std::vector<std::string>>(request, read_song_ids, [this, then = std::move(then)](answer<std::vector<std::string>> a, size_t) {
-        if (a.value) then(std::move(*a.value));
-        else say(std::wstring(a.gone ? words::gone : words::no_answer));
-    });
-}
-
-void bridge_service::play_next(music m) {
-    with_songs(std::move(m), [this](std::vector<std::string> ids) { m_bridge.press({{"press", "playNext"}, {"songs", {{"ids", ids}}}}); });
-}
-void bridge_service::append(music m) {
-    with_songs(std::move(m), [this](std::vector<std::string> ids) { m_bridge.press({{"press", "append"}, {"songs", {{"ids", ids}}}}); });
-}
+void bridge_service::play_next(music m) { m_bridge.press({{"press", "playNext"}, {"songs", to_json(m)}}); }
+void bridge_service::append(music m) { m_bridge.press({{"press", "append"}, {"songs", to_json(m)}}); }
 void bridge_service::insert(music m, size_t at) {
-    // The neighbours of now: the list may be another one when the songs of an album are known.
     const auto& rows = m_live.entries;
     at = std::min(at, rows.size());
     const auto song_at = [&](size_t row) { return row < rows.size() ? json(rows[row].song_id) : json(); }; // also for the row before 0
-    json press{{"press", "insert"}, {"at", at}, {"before", song_at(at - 1)}, {"after", song_at(at)}};
-    with_songs(std::move(m), [this, press](std::vector<std::string> ids) mutable {
-        press["songs"] = {{"ids", ids}};
-        m_bridge.press(press);
-    });
+    m_bridge.press({{"press", "insert"}, {"songs", to_json(m)}, {"at", at}, {"before", song_at(at - 1)}, {"after", song_at(at)}});
 }
-
 std::pair<json, json> bridge_service::rows_and_songs(std::vector<size_t>& rows) const {
     std::ranges::sort(rows);
     rows.erase(std::ranges::unique(rows).begin(), rows.end());
@@ -496,7 +463,7 @@ void bridge_service::repeat(enum live::repeat mode) {
     m_bridge.press({{"press", "repeat"}, {"mode", mode == live::repeat::all ? "all" : mode == live::repeat::one ? "one" : "off"}});
 }
 void bridge_service::play_on(std::string device_id) {
-    if (device_id == m_own_id) m_player.pressed_here();
+
     m_bridge.press({{"press", "transfer"}, {"deviceId", device_id}});
 }
 void bridge_service::rate(std::string album_id, int rating, int was) {
@@ -505,7 +472,11 @@ void bridge_service::rate(std::string album_id, int rating, int was) {
 
 void bridge_service::showing(const cover_id& cover, std::optional<accent> a) {
     json palette;
-    if (a) palette = {{"raw", a->raw}, {"text", a->text}, {"onAccent", a->on_accent}, {"backdrop", a->backdrop}, {"strength", a->strength}};
+    if (a)
+        palette = {{"raw", colour_name(a->raw)},
+                   {"text", colour_name(a->text)},
+                   {"onAccent", colour_name(a->on_accent)},
+                   {"backdrop", {{"color", colour_name(a->backdrop)}, {"strength", a->strength}}}};
     m_bridge.press({{"press", "showing"}, {"page", {{"own", {{"cover", to_json(cover)}, {"palette", palette}}}}}});
 }
 void bridge_service::showing_playing() { m_bridge.press({{"press", "showing"}, {"page", "playing"}}); }

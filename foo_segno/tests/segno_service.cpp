@@ -65,7 +65,7 @@ const bridge_functions functions{
     .press =
         [](segno_bridge*, const char* what) {
             fake->presses.push_back(json::parse(what));
-            return true;
+            return uint64_t{fake->presses.size()};
         },
     .player_event =
         [](segno_bridge*, int32_t kind, uint64_t, uint64_t) {
@@ -187,6 +187,7 @@ json live_json(const std::vector<std::string>& items, int current, json here = n
               {"state", "playing"},
               {"shuffle", false},
               {"repeat", "off"},
+              {"lease", {{"deviceId", holder}, {"deviceName", "Kitchen"}}},
               {"now",
                {{"songId", items[static_cast<size_t>(current)]},
                 {"title", "One"},
@@ -198,7 +199,7 @@ json live_json(const std::vector<std::string>& items, int current, json here = n
                 {"cover", {{"id", "co"}, {"generated", false}}},
                 {"durationMs", 60000},
                 {"albumRating", 3}}}}},
-            {"holder", {{"id", holder}, {"name", "Kitchen"}}},
+
             {"playOn", json::array()},
             {"place", {{"ms", 1000}, {"running", true}, {"durationMs", 60000}}},
             {"here", here},
@@ -208,11 +209,12 @@ json live_json(const std::vector<std::string>& items, int current, json here = n
 json song_json(const char* id, const char* title) {
     return {{"id", id}, {"title", title}, {"albumId", "al"}, {"albumName", "First"}, {"artistName", "Ann"}, {"albumArtistName", "Ann"},
             {"credit", {{{"text", "Ann"}, {"artistId", "ar"}}}}, {"track", 1}, {"disc", 1}, {"year", 2024}, {"durationMs", 50000},
-            {"cover", nullptr}, {"suffix", "flac"}};
+            {"cover", nullptr}, {"file", {{"suffix", "flac"}}}};
 }
-json load_json(int start) {
+json load_json(int start, const char* why = "asked") {
     return {{"do", "load"},
-            {"current", {{"start", start}, {"songId", "so_1"}, {"isFlac", true}, {"gainDb", -3.5}}},
+            {"why", why},
+            {"current", {{"start", start}, {"songId", "so_1"}, {"suffix", "flac"}, {"gainDb", -3.5}}},
             {"next", nullptr},
             {"ms", 0},
             {"fadesIn", false}};
@@ -396,15 +398,57 @@ TEST(the_live_queue, "the queue gets its songs by id, and its place runs on") {
     CHECK(l.now->album_rating == 5 && s.segno->rated().id == "al" && s.heard(change::rating));
 }
 
-TEST(what_plays_here_is_ahead_of_the_queue, "the row that plays is the core's, the nearest with its song, also after an edit") {
+TEST(what_plays_here_is_ahead_of_the_queue, "the row and the song are what this computer plays, and no row when the queue lost it") {
     stage s;
     s.update({{"type", "songs"}, {"songs", {song_json("so_1", "One"), song_json("so_2", "Two")}}, {"missing", json::array()}});
-    const json here{{"index", 2}, {"songId", "so_2"}, {"playing", true}, {"ms", 0}, {"running", false}, {"durationMs", 50000}};
+    json here{{"index", 3}, {"songId", "so_2"}, {"playing", true}, {"ms", 0}, {"running", false}, {"durationMs", 50000}};
     s.update(live_json({"so_2", "so_1", "so_1", "so_2"}, 1, here));
     const auto& now = s.segno->live().now;
     CHECK(s.segno->live().current == 3 && now->title == L"Two" && now->artist_id == "ar" && s.segno->place() == 0);
+    here["index"] = nullptr;
+    s.update(live_json({"so_1", "so_1"}, 1, here));
+    CHECK(s.segno->live().current == -1 && now->title == L"Two");
 }
 
+TEST(a_waveform, "a waveform comes when Segno has it, or the song has none (FB-UI-03)") {
+    stage s;
+    std::vector<float> values;
+    int none = 0, calls = 0;
+    const auto ask = [&] {
+        s.segno->waveform("so_1", s.alive, [&](answer<std::vector<float>> a) {
+            ++calls;
+            none += a.gone;
+            if (a.value) values = *a.value;
+        });
+    };
+    ask();
+    CHECK((s.bridge.last().what == json{{"ask", "waveform"}, {"songId", "so_1"}}));
+    s.out.turn();
+    CHECK(calls == 0); // Segno works it out
+    s.answer(segno_ok, {0.0, 0.5, 1.0});
+    CHECK((values == std::vector<float>{0, 0.5f, 1}));
+    ask();
+    s.answer(segno_gone);
+    CHECK(none == 1 && calls == 2);
+}
+
+TEST(versions_that_do_not_fit, "an app and a Segno that do not fit together say which one is too old (REQ-SES-09)") {
+    stage s;
+    s.update({{"type", "versions"}, {"versions", "fit"}});
+    CHECK(!s.heard(change::notice));
+    s.update({{"type", "versions"}, {"versions", "serverTooOld"}});
+    s.update({{"type", "connection"}, {"state", "wrongVersion"}});
+    CHECK(s.segno->notice() == L"Your Segno server is too old for this app. Update Segno on your server.");
+    CHECK(s.segno->connection() == connection::server_error);
+    s.segno->sign_out();
+    s.answer(segno_ok, {{"revoked", true}});
+    std::vector<sign_in_fault> faults;
+    for (const auto status : {segno_app_too_old, segno_server_too_old}) {
+        s.segno->sign_in(L"a", L"b", L"c", s.alive, [&](sign_in_fault f) { faults.push_back(f); });
+        s.answer(status);
+    }
+    CHECK((faults == std::vector{sign_in_fault::app_too_old, sign_in_fault::server_too_old}));
+}
 TEST(questions_and_their_answers, "an answer comes on a later turn, to whoever still lives, as gone or as failed") {
     stage s;
     int came = 0, gone = 0;
@@ -426,7 +470,7 @@ TEST(questions_and_their_answers, "an answer comes on a later turn, to whoever s
 TEST(long_lists, "a long list comes in two steps, then from memory, and once more only when it has changed") {
     stage s;
     const auto album = [](const char* name) { return json{{"id", name}, {"name", name}}; };
-    const auto list = [&](std::vector<json> albums) { return json{{"albums", albums}, {"headings", json::array()}, {"total", 2}}; };
+    const auto list = [&](std::vector<json> albums) { return json{{"albums", albums}, {"headings", json::array()}}; };
     std::vector<size_t> came;
     const auto ask = [&] {
         came.clear();
@@ -466,7 +510,7 @@ TEST(long_lists, "a long list comes in two steps, then from memory, and once mor
     CHECK(came == std::vector<size_t>{2});
 }
 
-TEST(edits_name_their_songs, "edits say which songs were meant, and an album's songs are looked up for them (REQ-CON)") {
+TEST(edits_name_their_songs, "edits say which songs were meant, and Segno Core looks up an album's") {
     stage s;
     s.update(live_json({"so_1", "so_2", "so_3"}, 0));
     s.segno->remove({2, 0, 2, 7});
@@ -474,35 +518,35 @@ TEST(edits_name_their_songs, "edits say which songs were meant, and an album's s
     s.segno->jump(1);
     CHECK((s.bridge.presses.back() == json{{"press", "jump"}, {"index", 1}, {"songId", "so_2"}}));
     s.segno->insert(service::album_id{"al"}, 1);
-    s.update(live_json({"so_3"}, 0)); // the list changes before the songs are known
-    s.answer(segno_ok, {{"album", nullptr}, {"songs", {song_json("so_8", "Eight"), song_json("so_9", "Nine")}}});
     CHECK((s.bridge.presses.back() ==
-           json{{"press", "insert"}, {"at", 1}, {"before", "so_1"}, {"after", "so_2"}, {"songs", {{"ids", {"so_8", "so_9"}}}}}));
+           json{{"press", "insert"}, {"at", 1}, {"before", "so_1"}, {"after", "so_2"}, {"songs", {{"album", "al"}}}}));
     s.segno->append(service::playlist_id{"pl"});
-    s.answer(segno_no_answer);
-    CHECK(s.segno->notice() == words::no_answer && s.bridge.presses.size() == 3);
-    s.segno->showing({"co"}, accent{1, 2, 3, 4, 0.5});
-    const json palette{{"raw", 1}, {"text", 2}, {"onAccent", 3}, {"backdrop", 4}, {"strength", 0.5}};
+    CHECK((s.bridge.presses.back() == json{{"press", "append"}, {"songs", {{"playlist", "pl"}}}}));
+    s.segno->play_next(service::song_ids{{"so_8"}});
+    CHECK((s.bridge.presses.back()["songs"] == json{{"ids", {"so_8"}}}));
+    s.segno->play(service::song_ids{{"so_8"}}, 0, 5);
+    CHECK((s.bridge.presses.back() ==
+           json{{"press", "load"}, {"what", {{"songs", {{"ids", {"so_8"}}}}}}, {"index", 0}, {"ms", 5}}));
+    s.update({{"type", "notice"}, {"notice", "notAdded"}, {"about", nullptr}, {"reason", "empty"}});
+    CHECK(s.segno->notice() == L"There are no songs in it");
+    s.segno->showing({"co"}, accent{1, 2, 3, 0xABCDEF, 0.5});
+    const json palette{{"raw", "#000001"}, {"text", "#000002"}, {"onAccent", "#000003"},
+                       {"backdrop", {{"color", "#abcdef"}, {"strength", 0.5}}}};
     CHECK((s.bridge.presses.back()["page"]["own"] == json{{"cover", {{"id", "co"}, {"generated", false}}}, {"palette", palette}}));
 }
 
-TEST(an_own_file_makes_no_notice, "a start that a file of the user's own refuses shows no notice about the output (FB-PLY-04)") {
+TEST(why_a_song_starts, "a file of the user's own gives way to what is pressed here and to Play On (FB-PLY-04)") {
     stage s;
-    const json notice{{"type", "notice"}, {"notice", "noOutput"}, {"about", nullptr}, {"reason", nullptr}};
-    s.segno->player().plays(0);
-    s.bridge.command(load_json(1));
-    s.out.turn();
-    CHECK(s.bridge.events == std::vector<int32_t>{segno_no_output} && s.player.starts == 0);
-    s.update(notice);
-    CHECK(s.segno->notice().empty());
-    s.update(notice);
-    CHECK(!s.segno->notice().empty());
-    s.segno->play_here(); // pressed on a page: now it gives way
-    s.bridge.command(load_json(1));
-    s.out.turn();
-    CHECK(s.player.starts == 1);
+    int starts = 0;
+    for (const char* why : {"asked", "goesOn", "pressed", "playOn"}) {
+        s.segno->player().plays(0);
+        s.bridge.events.clear();
+        s.bridge.command(load_json(++starts, why));
+        s.out.turn();
+        const bool refused = starts <= 2;
+        CHECK((s.bridge.events.front() == segno_busy) == refused && s.player.starts == (refused ? 0 : starts - 2));
+    }
 }
-
 TEST(nothing_after_the_end, "after quit() nothing is called and nothing may sound (FB-Q-03)") {
     stage s;
     int came = 0;
@@ -585,12 +629,18 @@ TEST(the_bridges_json, "all that a page shows of an album, and headings in the w
                    {"name", "First"},
                    {"artistName", "Ann, Ben"},
                    {"credit", {{{"text", "Ann, "}, {"artistId", "ar"}}, {{"text", "Ben"}, {"artistId", nullptr}}}},
-                   {"originalYear", nullptr},
+                   {"originalReleaseDate", {{"year", 1999}, {"month", 5}, {"day", nullptr}}},
+                   {"edition", {{"title", "Remaster"}, {"year", nullptr}}},
+                   {"userRating", 4},
+                   {"createdAt", "2026-12-22T04:00:01.123Z"},
+                   {"lastListenedAt", nullptr},
+                   {"accent",
+                    {{"raw", "#102030"}, {"text", "#ffffff"}, {"onAccent", "#000000"}, {"backdrop", {{"color", "#0a0B0c"}, {"strength", 0.25}}}}},
                    {"songCount", 4},
                    {"progress", "unfinished"},
                    {"resume",
-                    {{"songId", "so"}, {"index", 1}, {"ms", 30000}, {"songDurationMs", 60000}, {"at", 1},
-                     {"by", {{"deviceName", "Kitchen"}}}}}};
+                    {{"songId", "so"}, {"index", 1}, {"positionMs", 30000}, {"songDurationMs", 60000},
+                     {"updatedBy", {{"deviceName", "Kitchen"}}}}}};
     const auto list = read_albums(json{{"albums", {one}},
                                        {"headings",
                                         {{{"start", 0}, {"kind", "thisWeek"}},
@@ -599,14 +649,16 @@ TEST(the_bridges_json, "all that a page shows of an album, and headings in the w
                                          {{"start", 3}, {"kind", "letter"}, {"letter", "B"}}}}}
                                       .dump());
     const auto& a = list.albums.at(0);
-    CHECK(a.by.size() == 2 && a.by[0].artist_id == "ar" && a.by[1].artist_id.empty() && a.original_year == 0);
+    CHECK(a.by.size() == 2 && a.by[0].artist_id == "ar" && a.by[1].artist_id.empty() && a.original_year == 1999);
+    CHECK(a.edition == L"Remaster" && a.rating == 4 && a.created == 1797912001000 && a.last_heard == 0);
+    CHECK((a.accent == accent{0x102030, 0xFFFFFF, 0, 0x0A0B0C, 0.25}));
     CHECK(near_to(a.heard, 0.375f) && a.resume->device == L"Kitchen" && a.progress == progress::unfinished);
     std::vector<std::wstring> headings;
     for (const auto& h : list.headings) headings.push_back(h.text);
     CHECK((headings == std::vector<std::wstring>{L"This Week", L"Earlier in December", L"Undated", L"B"}));
     CHECK(std::holds_alternative<nothing_new>(read_update(R"({"type":"something later"})")));
-    const auto load = read_command(R"({"do":"load","current":{"start":4294967297,"songId":null,"isFlac":true,"gainDb":-7.5},)"
+    const auto load = read_command(R"({"do":"load","current":{"start":4294967297,"songId":null,"suffix":null,"gainDb":-7.5},)"
                                    R"("next":null,"ms":5,"fadesIn":true})");
     CHECK(load.what == player_command::does::load && load.current->start == 4294967297 && load.current->gain_db == -7.5);
-    CHECK(!load.next && load.ms == 5 && load.fades_in);
+    CHECK(!load.next && load.ms == 5 && load.fades_in && !load.wanted_here && load.current->suffix.empty());
 }

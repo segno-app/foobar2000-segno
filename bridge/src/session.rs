@@ -14,7 +14,7 @@ use segno_client::{
     clock::{Clock, SystemClock},
     device::Device,
     http::Http,
-    player::{Command, Event, Item, Media, Player, Reason, StartId},
+    player::{Command, Event, Item, Media, Player, Reason, StartId, Why},
     secret::Secret,
 };
 use serde::{Deserialize, Serialize};
@@ -84,7 +84,7 @@ struct Foobar {
 #[derive(Serialize)]
 #[serde(tag = "do", rename_all = "camelCase", rename_all_fields = "camelCase")]
 enum Do {
-    Load { current: Song, next: Option<Song>, ms: u64, fades_in: bool },
+    Load { current: Song, next: Option<Song>, ms: u64, fades_in: bool, why: &'static str },
     Next { next: Option<Song> },
     Seek { ms: u64 },
     Stop,
@@ -96,7 +96,7 @@ enum Do {
 struct Song {
     start: u64,
     song_id: Option<String>,
-    is_flac: bool,
+    suffix: Option<String>,
     gain_db: f64,
 }
 
@@ -106,7 +106,7 @@ impl Foobar {
         let song = Song {
             start,
             song_id: item.media.song().map(str::to_owned),
-            is_flac: item.media.is_flac(),
+            suffix: item.media.suffix().map(str::to_owned),
             gain_db: item.gain_db,
         };
         lock(&self.songs).add(start, item.media);
@@ -117,10 +117,16 @@ impl Foobar {
 impl Player for Foobar {
     fn send(&self, command: Command) {
         let command = match command {
-            Command::Load { current, next, at_ms, fades_in } => {
+            Command::Load { current, next, at_ms, fades_in, why } => {
                 let current = self.song(current);
                 lock(&self.songs).playing = current.start;
-                Do::Load { current, next: next.map(|next| self.song(next)), ms: at_ms, fades_in }
+                let why = match why {
+                    Why::Pressed => "pressed",
+                    Why::PlayOn { .. } => "playOn",
+                    Why::Asked { .. } => "asked",
+                    Why::GoesOn => "goesOn",
+                };
+                Do::Load { current, next: next.map(|next| self.song(next)), ms: at_ms, fades_in, why }
             }
             Command::SetNext(next) => Do::Next { next: next.map(|next| self.song(next)) },
             Command::Seek { ms } => Do::Seek { ms },
@@ -239,6 +245,7 @@ impl Session {
             (6, Some(start)) => failed(start, Reason::Unplayable),
             (7, Some(start)) => failed(start, Reason::Broken),
             (8, Some(start)) => failed(start, Reason::NoOutput),
+            (9, Some(start)) => Event::Busy(start),
             _ => return false,
         };
         lock(&self.tell).as_ref().map(|tell| tell(event)).is_some()

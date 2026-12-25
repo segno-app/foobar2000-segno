@@ -9,6 +9,8 @@ namespace segno::words {
 // notice, about and reason as in the update "notice". Empty: there is nothing to say.
 std::wstring notice(std::string_view notice, std::wstring_view about, std::string_view reason);
 
+std::wstring versions(std::string_view versions); // as in the update "versions". Empty: they fit
+
 std::wstring earlier_in(int month); // 1 to 12
 std::wstring month(int month);
 

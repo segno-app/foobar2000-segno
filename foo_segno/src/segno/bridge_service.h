@@ -127,7 +127,6 @@ private:
     void page(const json& request, T (*read)(std::string_view), life, done<T>);
     template <class T>
     void list(const json& whole, const json& beginning, T (*read)(std::string_view), life, done<T>);
-    void with_songs(music m, std::function<void(std::vector<std::string> ids)> then);
     std::pair<json, json> rows_and_songs(std::vector<size_t>& rows) const;
 
     // What the long lists were last, to be there at once

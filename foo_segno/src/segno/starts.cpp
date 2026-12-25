@@ -7,7 +7,7 @@ namespace segno {
 void starts::learn(const songs_update& songs) {
     const std::lock_guard lock(m_lock);
     m_songs.clear();
-    for (const auto& s : songs.songs) m_songs.emplace(s.song.id, s);
+    for (const auto& s : songs.songs) m_songs.emplace(s.id, s);
 }
 
 void starts::order(const cue& c, bool fades_in) {
@@ -52,11 +52,8 @@ std::optional<starts::facts> starts::find(uint64_t start) const {
     const std::lock_guard lock(m_lock);
     const entry* e = get(start);
     if (!e) return std::nullopt;
-    facts f{e->what.song_id, {}, e->what.is_flac, e->what.gain_db, {}};
-    if (const auto song = m_songs.find(f.song_id); song != m_songs.end()) {
-        f.suffix = song->second.suffix;
-        f.song = song->second.song;
-    }
+    facts f{e->what.song_id, e->what.suffix, e->what.gain_db, {}};
+    if (const auto song = m_songs.find(f.song_id); song != m_songs.end()) f.song = song->second;
     return f;
 }
 
@@ -119,7 +116,6 @@ std::chrono::milliseconds starts::waits_for(uint64_t start, clock::time_point no
 
 std::string file_type(const starts::facts& song, std::span<const std::byte> first_bytes) {
     if (!song.suffix.empty()) return song.suffix;
-    if (song.is_flac) return "flac";
     const std::string_view bytes(reinterpret_cast<const char*>(first_bytes.data()), first_bytes.size());
     const auto stands_at = [&](size_t place, std::string_view mark) {
         return bytes.size() >= place + mark.size() && bytes.substr(place, mark.size()) == mark;

@@ -23,7 +23,7 @@ use tokio::{
 };
 
 use crate::{
-    data::{self, Cover, all},
+    data,
     host::{Callbacks, Gate, lock},
     session::{Session, Sessions, SignIn},
     zone,
@@ -44,6 +44,8 @@ pub enum Failure {
     NotSegno = 6,
     WrongCredentials = 7,
     TooManyAttempts = 8,
+    AppTooOld = 9,
+    ServerTooOld = 10,
 }
 
 impl From<library::ReadError> for Failure {
@@ -65,6 +67,8 @@ impl From<SignInError> for Failure {
             SignInError::Credentials => Self::WrongCredentials,
             SignInError::TooManyAttempts => Self::TooManyAttempts,
             SignInError::NotSegno => Self::NotSegno,
+            SignInError::AppTooOld => Self::AppTooOld,
+            SignInError::ServerTooOld => Self::ServerTooOld,
             SignInError::Failed(
                 http::Error::NoAnswer(_) | http::Error::Refused { code: http::Code::Unavailable, .. },
             ) => Self::NoAnswer,
@@ -189,8 +193,12 @@ pub enum Request {
     },
     /// Name and version of the server, for About.
     Server {},
+    /// Answered when Segno has computed it.
+    Waveform {
+        song_id: String,
+    },
     Cover {
-        cover: Cover,
+        cover: api::Cover,
         pixels: u32,
         /// Its file turned out to be damaged.
         #[serde(default)]
@@ -240,48 +248,28 @@ impl Request {
         match self {
             // Carried out above.
             Self::SignIn { .. } | Self::SignOut {} | Self::Revoke { .. } => Err(Failure::Failed),
-            Self::AlbumsStart { order } => {
-                let start = library.albums_start(order.into()).await?;
-                albums(&start.items, start.total, order)
-            }
-            Self::Albums { order } => {
-                let whole = library.albums(order.into()).await?;
-                albums(&whole, Some(whole.len()), order)
-            }
+            Self::AlbumsStart { order } => albums(&library.albums_start(order.into()).await?.items, order),
+            Self::Albums { order } => albums(&library.albums(order.into()).await?, order),
             Self::FirstAlbums { order, count } => {
-                albums(&library.first_albums(order.into(), count).await?, None, order)
+                albums(&library.first_albums(order.into(), count).await?, order)
             }
-            Self::ArtistsStart {} => {
-                let start = library.artists_start().await?;
-                json(&data::Artists::new(&start.items, start.total))
-            }
-            Self::Artists {} => {
-                let whole = library.artists().await?;
-                json(&data::Artists::new(&whole, Some(whole.len())))
-            }
-            Self::RecentArtists { count } => {
-                json(&data::Artists::new(&library.recent_artists(count).await?, None))
-            }
-            Self::Playlists {} => {
-                let playlists = library.playlists().await?;
-                let playlists: Vec<data::Playlist> = playlists.iter().map(|one| (&**one).into()).collect();
-                json(&playlists)
-            }
-            Self::Album { id } => json(&data::AlbumPage::from(&*library.album(&id).await?)),
+            Self::ArtistsStart {} => json(&library.artists_start().await?.items),
+            Self::Artists {} => json(&library.artists().await?),
+            Self::RecentArtists { count } => json(&library.recent_artists(count).await?),
+            Self::Playlists {} => json(&library.playlists().await?),
+            Self::Album { id } => json(&library.album(&id).await?),
             Self::Artist { id } => json(&data::ArtistPage::from(&*library.artist(&id).await?)),
-            Self::Playlist { id } => json(&data::PlaylistPage::from(&*library.playlist(&id).await?)),
-            Self::Search { text } => json(&data::Found::from(&library.search(&text).await?)),
+            Self::Playlist { id } => json(&library.playlist(&id).await?),
+            Self::Search { text } => json(&library.search(&text).await?),
             Self::SearchMore { text, kind, offset, count } => {
-                json(&data::Found::from(&library.search_more(&text, kind.into(), offset, count).await?))
+                json(&library.search_more(&text, kind.into(), offset, count).await?)
             }
-            Self::Stations {} => json(&all::<_, data::Station>(&library.stations().await?)),
+            Self::Stations {} => json(&library.stations().await?),
             Self::UndoDislike { station_id, album_id } => {
                 library.undo_dislike(&station_id, &album_id).await?;
                 json(&serde_json::json!({}))
             }
-            Self::SaveQueue { name, queue_id } => {
-                json(&data::Playlist::from(&library.save_queue(&name, &queue_id).await?))
-            }
+            Self::SaveQueue { name, queue_id } => json(&library.save_queue(&name, &queue_id).await?),
             Self::DeletePlaylist { id, version } => {
                 json(&serde_json::json!({ "deleted": library.delete_playlist(&id, version).await? }))
             }
@@ -289,8 +277,9 @@ impl Request {
                 let software = library.software().await?;
                 json(&serde_json::json!({ "name": software.name, "version": software.version }))
             }
+            // None at all is like a song that is gone: asking again does not help.
+            Self::Waveform { song_id } => json(&library.waveform(&song_id).await?.ok_or(Failure::Gone)?),
             Self::Cover { cover, pixels, again } => {
-                let cover = cover.into();
                 let reading =
                     if again { library.cover_again(&cover, pixels) } else { library.cover(&cover, pixels) };
                 let file = reading.await?;
@@ -301,8 +290,8 @@ impl Request {
     }
 }
 
-fn albums(albums: &[Arc<api::Album>], total: Option<usize>, order: Order) -> Outcome {
-    json(&data::Albums::new(albums, total, order.into(), &LocalClock::now(&zone::offset)))
+fn albums(albums: &[Arc<api::Album>], order: Order) -> Outcome {
+    json(&data::Albums::new(albums, order.into(), &LocalClock::now(&zone::offset)))
 }
 
 async fn sign_in(address: &str, user: &str, password: Secret, device: &device::Device) -> Outcome {
@@ -430,7 +419,7 @@ impl Requests {
 
     fn answer(&self, number: u64, outcome: Outcome) {
         let entry = lock(&self.pending).entries.remove(&number);
-        // Cancelled in the last moment: `cancel` has said so.
+        // Cancelled in the last moment, which counts.
         let is_cancelled = entry.is_none_or(|entry| entry.cancel.is_none());
         self.gate.through(|| match outcome {
             _ if is_cancelled => self.callbacks.answer(number, Failure::Cancelled as i32, None, None),
@@ -438,13 +427,6 @@ impl Requests {
             Ok(Reply::Bytes(bytes)) => self.callbacks.answer(number, 0, None, Some(&bytes)),
             Err(failure) => self.callbacks.answer(number, failure as i32, None, None),
         });
-    }
-
-    /// Whether it was still without an answer and can be cancelled. Then the answer is `Cancelled`.
-    pub fn cancel(&self, number: u64) -> bool {
-        let mut pending = lock(&self.pending);
-        let entry = pending.entries.get_mut(&number).filter(|entry| entry.kind != Kind::SignOut);
-        entry.is_some_and(|entry| entry.cancel.take().is_some())
     }
 
     /// Those that need the session, which ends.

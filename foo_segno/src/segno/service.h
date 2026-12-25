@@ -69,7 +69,7 @@ public:
 
     // The picture's pixels, square (BGRA, premultiplied), `side` wide: read, decoded and scaled on a worker.
     virtual void cover(const cover_id&, int side, life, done<std::vector<uint32_t>>) = 0;
-    // 200 loudness values from 0 to 1. Gone: this song has none, or Segno Core cannot give any.
+    // 200 loudness values from 0 to 1, for the song that plays. Gone: it has none. While Segno still works them out no answer comes.
     virtual void waveform(std::string song_id, life, done<std::vector<float>>) = 0;
 
     // ---- What the user does. What comes of it is a change, or a notice.

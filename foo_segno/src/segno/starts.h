@@ -20,7 +20,7 @@ class starts {
 public:
     using clock = std::chrono::steady_clock;
 
-    void learn(const songs_update& songs);              // the live queue's, for names and file types
+    void learn(const songs_update& songs);              // the live queue's, for their names
     void order(const cue& c, bool fades_in);            // before foobar2000 hears of it
     void allow(uint64_t current, uint64_t next);        // only these two may sound from now on; 0: none
     bool allowed(uint64_t start) const;
@@ -31,7 +31,6 @@ public:
 
     struct facts {
         std::string song_id, suffix; // suffix as Segno names the file, or empty
-        bool is_flac = false;
         double gain_db = 0;
         std::optional<segno::song> song;
     };
@@ -64,7 +63,7 @@ private:
     mutable std::mutex m_lock; // for all below
     std::condition_variable m_changed;
     std::map<uint64_t, entry> m_entries; // the last ones, and m_open for as long as it is that
-    std::unordered_map<std::string, queue_song> m_songs;
+    std::unordered_map<std::string, song> m_songs;
     uint64_t m_current = 0, m_next = 0;
     uint64_t m_open = 0; // the last m_current: a paused song goes on in it, under ever new numbers for the core
 };

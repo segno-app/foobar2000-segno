@@ -5,6 +5,10 @@
 
 #include <nlohmann/json.hpp>
 
+#include <charconv>
+#include <cstdio>
+#include <format>
+
 namespace segno {
 namespace {
 
@@ -34,9 +38,29 @@ std::vector<T> all(const json& j, T (*read)(const json&)) {
 cover_id to_cover(const json& j) { return {at(j, "id"), value(j, "generated", false)}; }
 cover_id cover(const json& j) { return has(j, "cover") ? to_cover(j["cover"]) : cover_id{}; }
 
-accent to_accent(const json& j) {
-    return {at(j, "raw"), at(j, "text"), at(j, "onAccent"), at(j, "backdrop"), at(j, "strength")};
+uint32_t to_colour(const json& j) {
+    const auto& name = j.get_ref<const std::string&>();
+    uint32_t colour = 0;
+    const char* const end = name.data() + name.size();
+    if (name.size() != 7 || name[0] != '#' || std::from_chars(name.data() + 1, end, colour, 16).ptr != end)
+        throw std::invalid_argument("not a colour");
+    return colour;
 }
+accent to_accent(const json& j) {
+    const auto& backdrop = at(j, "backdrop");
+    return {to_colour(at(j, "raw")), to_colour(at(j, "text")), to_colour(at(j, "onAccent")), to_colour(at(backdrop, "color")),
+            at(backdrop, "strength")};
+}
+
+// "2026-12-22T04:00:00.123Z" as milliseconds since 1970. Nothing shows less than a second.
+int64_t time(const json& j, const char* key) {
+    int year;
+    unsigned month, day, hours, minutes, seconds;
+    if (sscanf_s(id(j, key).c_str(), "%d-%u-%uT%u:%u:%u", &year, &month, &day, &hours, &minutes, &seconds) != 6) return 0;
+    const std::chrono::sys_days date = std::chrono::year(year) / static_cast<int>(month) / static_cast<int>(day);
+    return (date.time_since_epoch() / std::chrono::seconds(1) + hours * 3600 + minutes * 60 + seconds) * 1000;
+}
+int year_of(const json& j, const char* date) { return has(j, date) ? value(j[date], "year", 0) : 0; }
 
 credit to_credit(const json& j) {
     credit out;
@@ -59,16 +83,16 @@ album to_album(const json& j) {
     a.artist_name = text(j, "artistName");
     a.by = to_credit(j);
     a.year = value(j, "year", 0);
-    a.original_year = value(j, "originalYear", 0);
+    a.original_year = year_of(j, "originalReleaseDate");
     a.song_count = value(j, "songCount", 0);
     a.duration = value<int64_t>(j, "durationMs");
     a.cover = cover(j);
     if (has(j, "accent")) a.accent = to_accent(j["accent"]);
-    a.rating = value(j, "rating", 0);
+    a.rating = value(j, "userRating", 0);
     a.progress = to_progress(id(j, "progress"));
     if (has(j, "resume")) {
         const auto& r = j["resume"];
-        a.resume = {value(r, "index", 0), value<int64_t>(r, "ms"), has(r, "by") ? text(r["by"], "deviceName") : L""};
+        a.resume = {value(r, "index", 0), value<int64_t>(r, "positionMs"), has(r, "updatedBy") ? text(r["updatedBy"], "deviceName") : L""};
         // As the desktop apps: by songs, and the part of the one it stands in.
         const auto length = value<int64_t>(r, "songDurationMs");
         const float song = length > 0 ? std::clamp(static_cast<float>(a.resume->ms) / static_cast<float>(length), 0.f, 1.f) : 0.f;
@@ -79,12 +103,12 @@ album to_album(const json& j) {
         for (const auto& genre : j["genres"]) a.genres.push_back(wide(genre.get<std::string>()));
     a.label = text(j, "recordLabel");
     a.catalogue = text(j, "catalogNumber");
-    a.edition = text(j, "editionTitle");
+    if (has(j, "edition")) a.edition = text(j["edition"], "title");
     a.media = text(j, "media");
     a.format = text(j, "audioFormat");
     a.play_count = value(j, "playCount", 0);
-    a.created = value<int64_t>(j, "createdAt");
-    a.last_heard = value<int64_t>(j, "lastListenedAt");
+    a.created = time(j, "createdAt");
+    a.last_heard = time(j, "lastListenedAt");
     if (has(j, "discs"))
         for (const auto& disc : j["discs"]) a.discs.push_back({value(disc, "disc", 0), text(disc, "title")});
     return a;
@@ -106,8 +130,6 @@ song to_song(const json& j) {
     s.cover = cover(j);
     return s;
 }
-
-queue_song to_queue_song(const json& j) { return {to_song(j), id(j, "suffix")}; }
 
 artist to_artist(const json& j) {
     return {at(j, "id"), text(j, "name"), text(j, "letter"), value(j, "albumCount", 0), cover(j)};
@@ -160,6 +182,10 @@ live_update to_live(const json& j) {
         l.state = state == "playing" ? live::state::playing : state == "paused" ? live::state::paused : live::state::stopped;
         l.repeat = repeat == "all" ? live::repeat::all : repeat == "one" ? live::repeat::one : live::repeat::off;
         l.shuffle = at(q, "shuffle");
+        if (has(q, "lease")) {
+            u.holder_id = at(q["lease"], "deviceId");
+            u.holder_name = text(q["lease"], "deviceName");
+        }
         if (has(q, "now")) {
             const auto& n = q["now"];
             l.now = live::playing{at(n, "songId"),
@@ -177,15 +203,12 @@ live_update to_live(const json& j) {
     l.can_go_next = value(j, "canGoNext", false);
     l.can_go_back = value(j, "canGoBack", false);
     for (const auto& device : at(j, "playOn"))
-        l.devices.push_back({at(device, "id"), text(device, "name"), text(device, "appName"), value(device, "isHolder", false)});
-    if (has(j, "holder")) {
-        u.holder_id = at(j["holder"], "id");
-        u.holder_name = text(j["holder"], "name");
-    }
+        l.devices.push_back({at(device, "deviceId"), text(device, "deviceName"), text(device, "appName"), value(device, "isHolder", false)});
+
     if (has(j, "place")) u.place = to_place(j["place"]);
     if (has(j, "here")) {
         const auto& h = j["here"];
-        u.here = live_update::own{at(h, "index"), at(h, "songId"), at(h, "playing"), to_place(h)};
+        u.here = live_update::own{value(h, "index", -1), at(h, "songId"), at(h, "playing"), to_place(h)};
     }
     return u;
 }
@@ -194,7 +217,7 @@ connection to_connection(const std::string& state) {
     if (state == "online") return connection::online;
     if (state == "reconnecting") return connection::reconnecting;
     if (state == "noAnswer") return connection::no_answer;
-    if (state == "serverError") return connection::server_error;
+    if (state == "serverError" || state == "wrongVersion") return connection::server_error; // "versions" has said more
     if (state == "signedOut") return connection::signed_out;
     return connection::connecting;
 }
@@ -202,7 +225,7 @@ connection to_connection(const std::string& state) {
 std::optional<cue> to_cue(const json& j, const char* key) {
     if (!has(j, key)) return std::nullopt;
     const auto& c = j[key];
-    return cue{at(c, "start"), id(c, "songId"), value(c, "isFlac", false), value(c, "gainDb", 0.0)};
+    return cue{at(c, "start"), id(c, "songId"), id(c, "suffix"), value(c, "gainDb", 0.0)};
 }
 
 } // namespace
@@ -212,14 +235,12 @@ update read_update(std::string_view text) {
     const std::string type = at(j, "type");
     if (type == "connection") return to_connection(at(j, "state"));
     if (type == "live") return to_live(j);
-    if (type == "songs") return songs_update{all(at(j, "songs"), to_queue_song), at(j, "missing").get<std::vector<std::string>>()};
+    if (type == "songs") return songs_update{all(at(j, "songs"), to_song), at(j, "missing").get<std::vector<std::string>>()};
     if (type == "colour") return to_accent(at(j, "palette"));
     if (type == "rated") return rated_update{at(j, "albumId"), at(j, "rating")};
     if (type == "readPageAgain") return library_changed{};
-    if (type == "notice") {
-        const std::string notice = at(j, "notice");
-        return notice_update{words::notice(notice, segno::text(j, "about"), id(j, "reason")), notice == "noOutput"};
-    }
+    if (type == "versions") return notice_update{words::versions(id(j, "versions"))};
+    if (type == "notice") return notice_update{words::notice(id(j, "notice"), segno::text(j, "about"), id(j, "reason"))};
     return nothing_new{};
 }
 
@@ -228,7 +249,7 @@ album_list read_albums(std::string_view text) {
     return {all(at(j, "albums"), to_album), all(at(j, "headings"), to_heading)};
 }
 
-std::vector<artist> read_artists(std::string_view text) { return all(at(json::parse(text), "artists"), to_artist); }
+std::vector<artist> read_artists(std::string_view text) { return all(json::parse(text), to_artist); }
 std::vector<playlist> read_playlists(std::string_view text) { return all(json::parse(text), to_playlist); }
 
 album_page read_album(std::string_view text) {
@@ -241,17 +262,14 @@ artist_page read_artist(std::string_view text) {
     return {to_artist(at(j, "artist")), all(at(j, "albums"), to_album)};
 }
 
-std::vector<std::string> read_song_ids(std::string_view text) {
-    std::vector<std::string> ids;
-    const json j = json::parse(text);
-    for (const auto& song : at(j, "songs")) ids.push_back(at(song, "id"));
-    return ids;
-}
-
 search_results read_search(std::string_view text) {
     const json j = json::parse(text);
     return {all(at(j, "artists"), to_artist), all(at(j, "albums"), to_album), all(at(j, "songs"), to_song)};
 }
+
+std::vector<float> read_waveform(std::string_view text) { return json::parse(text).get<std::vector<float>>(); }
+
+std::string colour_name(uint32_t colour) { return std::format("#{:06x}", colour); }
 
 player_command read_command(std::string_view text) {
     const json j = json::parse(text);
@@ -268,6 +286,8 @@ player_command read_command(std::string_view text) {
     c.next = to_cue(j, "next");
     c.ms = value<int64_t>(j, "ms");
     c.fades_in = value(j, "fadesIn", false);
+    const std::string why = id(j, "why");
+    c.wanted_here = why == "pressed" || why == "playOn";
     if (c.what == load && !c.current) throw std::invalid_argument("load without a song");
     return c;
 }

@@ -35,6 +35,12 @@ std::wstring notice(std::string_view notice, std::wstring_view about, std::strin
     if (notice == "noAnswer") return std::wstring(no_answer);
     if (notice == "refused") return std::wstring(refusal(reason));
     if (notice == "queueChanged") return L"The queue changed meanwhile, so nothing was done";
+    if (notice == "notAdded") {
+        if (reason == "gone") return std::wstring(gone);
+        if (reason == "failed") return L"Segno gave an answer that the app does not understand";
+        if (reason == "empty") return L"There are no songs in it";
+        return std::wstring(no_answer);
+    }
     if (notice == "nothingToPlay") return L"None of these songs is in the library any more";
     if (notice == "didNotStart") return L"The song did not start";
     if (notice == "brokeOff") return L"The connection broke off, so the music is paused";
@@ -44,6 +50,12 @@ std::wstring notice(std::string_view notice, std::wstring_view about, std::strin
     if (notice == "notRated") return L"The rating could not be saved";
     if (notice == "internal") return L"Something went wrong. The details are in the log";
     return {}; // "disliked" answers the button of a page, and a new one has no words yet
+}
+
+std::wstring versions(std::string_view versions) {
+    if (versions == "appTooOld") return L"This app is too old for your Segno server. Update this app.";
+    if (versions == "serverTooOld") return L"Your Segno server is too old for this app. Update Segno on your server.";
+    return {};
 }
 
 std::wstring account(const std::wstring& user, const std::wstring& server) {

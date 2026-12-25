@@ -19,19 +19,15 @@ struct live_update {
     running_place place;
     // What this computer plays, a moment ahead of the queue
     struct own {
-        int index;
+        int index; // -1: the queue does not have it
         std::string song_id;
         bool playing;
         running_place place;
     };
     std::optional<own> here;
 };
-struct queue_song {
-    segno::song song;
-    std::string suffix; // of the file, or empty
-};
 struct songs_update {
-    std::vector<queue_song> songs;
+    std::vector<song> songs;
     std::vector<std::string> missing;
 };
 struct rated_update {
@@ -41,7 +37,6 @@ struct rated_update {
 struct library_changed {};
 struct notice_update {
     std::wstring text; // empty: nothing to say
-    bool no_output = false;
 };
 struct nothing_new {}; // what no page shows, and what a later bridge may add
 using update = std::variant<nothing_new, connection, live_update, songs_update, accent, rated_update, library_changed, notice_update>;
@@ -52,14 +47,16 @@ std::vector<artist> read_artists(std::string_view json);
 std::vector<playlist> read_playlists(std::string_view json);
 album_page read_album(std::string_view json);
 artist_page read_artist(std::string_view json);
-std::vector<std::string> read_song_ids(std::string_view json); // of an album's or a playlist's page
 search_results read_search(std::string_view json);
+std::vector<float> read_waveform(std::string_view json);
+
+std::string colour_name(uint32_t colour); // "#rrggbb"
 
 // What foobar2000 has to play
 struct cue {
     uint64_t start; // 0: none
     std::string song_id;
-    bool is_flac;
+    std::string suffix; // of the file, or empty
     double gain_db;
 };
 struct player_command {
@@ -67,6 +64,7 @@ struct player_command {
     std::optional<cue> current, next;
     int64_t ms = 0;
     bool fades_in = false;
+    bool wanted_here = false; // pressed on this computer, or a Play On to it
 };
 player_command read_command(std::string_view json);
 

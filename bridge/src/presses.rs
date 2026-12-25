@@ -4,11 +4,12 @@ use segno_client::{
     api,
     client::Client,
     colour,
-    machine::{edit, lane},
+    machine::{
+        edit,
+        lane::{self, PressId},
+    },
 };
 use serde::Deserialize;
-
-use crate::data::{Cover, Palette};
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -65,6 +66,8 @@ impl From<Load> for lane::Load {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum Songs {
     Ids(Vec<String>),
+    Album(String),
+    Playlist(String),
     Artist(Artist),
 }
 
@@ -72,6 +75,8 @@ impl From<Songs> for edit::Songs {
     fn from(songs: Songs) -> Self {
         match songs {
             Songs::Ids(ids) => Self::Ids(ids),
+            Songs::Album(id) => Self::Album(id),
+            Songs::Playlist(id) => Self::Playlist(id),
             Songs::Artist(Artist { id, order, shuffle }) => Self::Artist { id, order: order.into(), shuffle },
         }
     }
@@ -83,7 +88,7 @@ impl From<Songs> for edit::Songs {
 pub enum Page {
     Playing,
     Loading,
-    Own { cover: Option<Cover>, palette: Option<Palette> },
+    Own { cover: Option<api::Cover>, palette: Option<api::Palette> },
 }
 
 #[derive(Deserialize)]
@@ -161,21 +166,29 @@ pub enum Press {
 }
 
 impl Press {
-    pub fn tell(self, client: &Client) {
-        client.press(match self {
-            Self::Rate { album_id, rating, was } => return client.rate(&album_id, rating, was),
+    /// `None`: the core says nothing about what becomes of it.
+    pub fn tell(self, client: &Client) -> Option<PressId> {
+        let press = match self {
+            Self::Rate { album_id, rating, was } => {
+                client.rate(&album_id, rating, was);
+                return None;
+            }
             Self::Showing { page } => {
-                return client.showing(match page {
+                client.showing(match page {
                     Page::Playing => colour::Showing::Playing,
                     Page::Loading => colour::Showing::Loading,
-                    Page::Own { cover, palette } => colour::Showing::Own {
-                        cover: cover.map(Into::into),
-                        palette: palette.map(Into::into),
-                    },
+                    Page::Own { cover, palette } => colour::Showing::Own { cover, palette },
                 });
+                return None;
             }
-            Self::TryAgain {} => return client.connect(),
-            Self::Woke {} => return client.woke(),
+            Self::TryAgain {} => {
+                client.connect();
+                return None;
+            }
+            Self::Woke {} => {
+                client.woke();
+                return None;
+            }
             Self::Play {} => lane::Press::Play,
             Self::PlayHere {} => lane::Press::PlayHere,
             Self::Pause {} => lane::Press::Pause,
@@ -202,6 +215,7 @@ impl Press {
             Self::Move { indices, song_ids, to } => {
                 lane::Press::Edit(edit::Edit::Move { indices, song_ids, to })
             }
-        });
+        };
+        Some(client.press(press))
     }
 }
