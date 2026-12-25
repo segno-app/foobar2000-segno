@@ -36,10 +36,13 @@ void player_bar::place(const rect& r) {
     const float w = width(r), y = centre(r).y;
     const bool narrow = m_narrow = w < player_narrow;
     m_cover_place = at(r.left + margin, y - player_cover / 2, player_cover, player_cover);
-    const float wave = narrow ? std::max(0.f, std::floor((w - player_others) / wave_pitch) * wave_pitch) : player_wave;
+    // By the width alone and not by the words, so that no button moves from song to song.
+    const float tile_left = r.left + margin - tile_around, room = w - 312 - 2 * (margin - tile_around + tile_most + tile_apart);
+    const float free = std::floor((narrow ? w - player_others : room) / wave_pitch) * wave_pitch;
+    const float wave = narrow ? std::max(0.f, free) : std::clamp(free, player_wave_least, player_wave);
     // Shuffle to Repeat, the time, the waveform, the time.
-    const float left = narrow ? r.left + margin - tile_around + tile_most_narrow + tile_apart : r.left + std::floor((w - 312 - wave) / 2);
-    m_most = std::min(narrow ? tile_most_narrow : tile_most, left - tile_apart - (r.left + margin - tile_around));
+    const float left = narrow ? tile_left + tile_most_narrow + tile_apart : r.left + std::floor((w - 312 - wave) / 2);
+    m_most = std::min(narrow ? tile_most_narrow : tile_most, left - tile_apart - tile_left);
     m_song.lay();
     m_transport.lay({left, r.top, left + 192, r.bottom}, left + 96, 44, 80);
     m_gone = {left + 208, r.top, left + 248, r.bottom};

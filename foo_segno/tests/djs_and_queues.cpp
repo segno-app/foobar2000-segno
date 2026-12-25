@@ -11,7 +11,7 @@ namespace {
 
 constexpr point djs{1282, 24}, queues{1322, 24};
 // Shuffle and Repeat in the player bar.
-constexpr float transport_middle = (1400 - 312 - measure::player_wave) / 2 + 96;
+constexpr float transport_middle = (1400 - 312 - measure::player_wave_least) / 2 + 96;
 constexpr point dislike{transport_middle - 80, 900 - measure::player / 2}, skip{transport_middle + 80, 900 - measure::player / 2};
 // Rows of 52 below the head; the DJs have a second line there.
 constexpr point dj_row(int n) { return {1282, 24 + 18 + 4 + 14 + 20 + 16 + 6 + 52 * (static_cast<float>(n) + 0.5f)}; }

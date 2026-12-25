@@ -295,6 +295,11 @@ TEST(player_tile, "FB-UI-03: the playing song stands on a tile as wide as its wo
         const float right = b.at(wide).right; // told by the bar itself, before its next button
         CHECK(right + 8 <= b.bar.told(1).at.left && right > 200);
     }
+    CHECK(b.at(1300).right == 306 && b.at(1540).right == 426); // the waveform gives way first
+    const auto play = [&] { return b.at(1400), b.bar.told(3).at.left; };
+    const float with_long_words = play();
+    b.title(L"Rain");
+    CHECK(play() == with_long_words);
     click(b.bar, {150, 868});
     CHECK(b.opened == 1);
     b.segno.empty();

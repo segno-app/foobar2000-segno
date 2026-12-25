@@ -51,7 +51,7 @@ constexpr float row_mark = 3, row_mark_high = 16, row_mark_in = 1; // the bar at
 constexpr float player = 64;
 constexpr float player_cover = 40;
 constexpr float player_play = 40, player_button = 32;
-constexpr float player_wave = 480, player_wave_high = 32;
+constexpr float player_wave = 480, player_wave_least = 360, player_wave_high = 32; // it gives way before the words of the playing song do
 constexpr float tile_around = 6, tile_corner = 8; // the tile with the playing song: round its cover
 constexpr float tile_gap = 12, tile_end = 20, tile_end_narrow = 10; // from the cover to the words, and after them
 constexpr float tile_most = 400, tile_most_narrow = 200, tile_apart = 8; // as wide as its words, and clear of the buttons
