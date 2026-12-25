@@ -19,7 +19,8 @@ void song_list::show(std::vector<song_line> lines) {
     m_pointed = m_select_later = -1;
 }
 
-// Nothing tells two entries with the same song apart: the nearest one is meant.
+// Nothing tells two entries with the same song apart: the nearest one is meant. When there are fewer of them than before, it can be the
+// one that was selected that is gone, and no other one is meant.
 void song_list::keep_selection(const std::vector<song_line>& next) {
     std::vector<bool> selected(next.size());
     const auto same = [](const song_line& a, const song_line& b) {
@@ -27,6 +28,8 @@ void song_list::keep_selection(const std::vector<song_line>& next) {
     };
     const auto place_in_next = [&](size_t line, bool taken_too) {
         std::optional<size_t> best;
+        const auto as_this = [&](const song_line& l) { return same(l, m_lines[line]); };
+        if (std::ranges::count_if(next, as_this) < std::ranges::count_if(m_lines, as_this)) return best;
         const auto away = [line](size_t i) { return i > line ? i - line : line - i; };
         for (size_t i = 0; i < next.size(); ++i)
             if (same(next[i], m_lines[line]) && (taken_too || !selected[i]) && (!best || away(i) < away(*best))) best = i;
@@ -112,11 +115,17 @@ bool song_list::forget_selection() {
 }
 
 std::vector<service::queue_row> song_list::rows_of(size_t line) const {
+    if (m_lines[line].is_song() && m_selected[line]) return selected();
     std::vector<service::queue_row> rows;
     const auto [from, to] = songs_of(line);
-    const bool all = m_lines[line].is_song() && m_selected[line];
-    for (size_t i = all ? 0 : from; i < (all ? m_lines.size() : to); ++i)
-        if (!all || m_selected[i]) rows.push_back({m_lines[i].index, m_lines[i].song_id});
+    for (size_t i = from; i < to; ++i) rows.push_back({m_lines[i].index, m_lines[i].song_id});
+    return rows;
+}
+
+std::vector<service::queue_row> song_list::selected() const {
+    std::vector<service::queue_row> rows;
+    for (size_t i = 0; i < m_lines.size(); ++i)
+        if (m_selected[i]) rows.push_back({m_lines[i].index, m_lines[i].song_id});
     return rows;
 }
 
@@ -131,8 +140,9 @@ std::optional<song_list::gap> song_list::gap_at(float y) const {
     const auto after = std::ranges::upper_bound(m_tops, y - area().top) - m_tops.begin();
     const auto i = static_cast<size_t>(std::clamp<ptrdiff_t>(after - 1, 0, static_cast<ptrdiff_t>(m_lines.size()) - 1));
     const rect r = place_of(i);
-    if (y < centre(r).y) return gap{m_lines[i].index, r.top};
-    return gap{m_lines[i].index + (m_lines[i].is_song() ? 1 : 0), r.bottom};
+    const size_t before = m_lines[i].index + (m_lines[i].is_song() && y >= centre(r).y ? 1 : 0);
+    const auto first = std::ranges::find(m_lines, before, &song_line::index); // its album's heading, when it begins there
+    return gap{before, first == m_lines.end() ? r.bottom : place_of(static_cast<size_t>(first - m_lines.begin())).top};
 }
 
 // ---- Mouse and keyboard -----------------------------------------------------------------------------------------------
@@ -171,8 +181,8 @@ menu song_list::menu_at(std::optional<point> at) {
         part::focus(0);
         m_keys = false;
         m_chosen = line;
-        if (!is_selected(static_cast<size_t>(line))) select(static_cast<size_t>(line), false, false);
     }
+    if (!is_selected(static_cast<size_t>(line))) select(static_cast<size_t>(line), false, false); // what the menu is for
     return m_do.menu_of(static_cast<size_t>(line));
 }
 
@@ -222,7 +232,7 @@ void song_list::draw_line(painter& p, const paints& c, size_t i) const {
     if (l.of != song_line::kind::disc && is_selected(i)) p.box(r, corner, c.plate_on);
     else if (l.best) draw_best(p, c, r, m_pointed == static_cast<int>(i));
     else if (m_pointed == static_cast<int>(i)) p.box(r, corner, c.row);
-    if (m_chosen == static_cast<int>(i) && m_keys && stop() == 0) p.edge(r, corner, focus_line, c.ink);
+    if (m_chosen == static_cast<int>(i) && (m_keys || !is_selected(i)) && stop() == 0) p.edge(r, corner, focus_line, c.ink);
 
     const painter::moved strength(p, m_now && l.index < *m_now ? m_look.played : 1, 0, 0);
     const rect in{r.left + plate_out, r.top, r.right - plate_out, r.bottom};

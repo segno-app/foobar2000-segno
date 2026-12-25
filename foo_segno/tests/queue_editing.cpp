@@ -1,4 +1,8 @@
 #include "bench.h"
+#include "choose.h"
+
+#include <map>
+#include <set>
 
 using namespace segno;
 
@@ -29,6 +33,65 @@ TEST(queue_remove_key, "REQ-QUE-02: Del removes what is selected, once for each 
     CHECK(b.segno.count("remove") == 1 && b.segno.count("remove 2") == 1);
     b.f.key({VK_RETURN});
     CHECK(b.segno.done.back() == "jump 2" && b.segno.now.now->song_id == "a-red-4");
+}
+
+TEST(queue_only_selected, "REQ-QUE-02: Del and Alt with the arrows act on all that is highlighted and on nothing else, wherever the keyboard is") {
+    editing b;
+    const auto toggle = [&](point at) { b.f.press(at, {false, true}), b.f.release(at); };
+    b.choose(2);
+    toggle(b.row(5)), toggle(b.row(5)); // now only the third is highlighted
+    b.f.key(b.down);
+    b.settle();
+    CHECK(b.segno.count("move") == 1 && b.segno.count("move 2 to 3") == 1);
+    b.f.key(b.del);
+    b.settle();
+    CHECK(b.segno.count("remove") == 1 && b.segno.count("remove 3") == 1);
+    b.choose(4);
+    b.f.key({VK_ESCAPE});
+    CHECK(b.f.key(b.del) && b.f.key(b.up)); // and they do not go on to foobar2000
+    b.settle();
+    CHECK(b.segno.count("remove") == 1 && b.segno.count("move") == 1);
+    b.segno.play(service::album_id{"a-red"}, 0, 0);
+    b.segno.append(service::album_id{"a-23"});
+    b.settle();
+    b.click(b.heading());
+    toggle(b.row_2(12)); // an album and one more
+    b.f.key(b.del);
+    b.settle();
+    CHECK(b.segno.count("remove 0 1 2 3 4 5 6 7 8 9 12") == 1);
+}
+
+TEST(queue_same_song, "REQ-QUE-02: when one of two entries with the same song is removed, the other one is not highlighted for it") {
+    editing b;
+    b.segno.play(service::song_ids{{"a-red-1", "a-23-1", "a-red-2", "a-23-2", "a-red-1"}}, 1, 0);
+    b.settle();
+    b.click({b.left, b.top + measure::queue_single / 2});
+    b.f.key(b.del);
+    b.settle();
+    b.f.key(b.del);
+    b.settle();
+    CHECK(b.segno.count("remove") == 1 && b.segno.now.entries.size() == 4 && b.segno.now.entries[3].song_id == "a-red-1");
+    b.f.key({VK_RETURN}); // the keyboard stayed at its place
+    CHECK(b.segno.done.back() == "jump 0");
+}
+
+TEST(queue_menu_late, "REQ-QUE-02: Play next in the queue's menu means the song that plays when it is chosen") {
+    editing b;
+    const std::string wanted = b.segno.now.entries[5].song_id;
+    const menu m = b.at(b.row(5));
+    b.segno.jump(1);
+    b.settle();
+    choose(m, L"Play next");
+    b.settle();
+    CHECK(b.segno.now.entries[2].song_id == wanted);
+    b.segno.jump(5);
+    b.settle();
+    const menu own = b.at(b.row(7));
+    b.segno.jump(7);
+    b.settle();
+    const int before = b.segno.count("move");
+    choose(own, L"Play next"); // it plays itself by now
+    CHECK(b.segno.count("move") == before);
 }
 
 TEST(queue_move_keys, "REQ-QUE-02: Alt with Up and Down moves a song by one, and again only once Segno's list has it there") {
@@ -72,6 +135,18 @@ TEST(queue_drag_rows, "REQ-QUE-02, design guide §3: songs land above or below t
     CHECK(b.segno.count("move") == 0);
     b.drag(b.heading(), b.below(b.row_2(17)));
     CHECK(b.segno.count("move 0 1 2 3 4 5 6 7 8 9 to 8") == 1);
+}
+
+TEST(queue_gap, "Design guide §3: the line stands where the music lands, above the headings of the song that it comes before") {
+    bench b;
+    song_list list(b.f.tools(), {.row = 34, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 20, .length = 44}, {});
+    list.show({{.of = song_line::kind::album, .index = 0}, {.index = 0}, {.of = song_line::kind::album, .index = 1}, {.of = song_line::kind::disc, .index = 1}, {.index = 1}});
+    list.lay(0, 0, 300);
+    std::map<size_t, std::set<float>> lines; // for each place in the queue
+    for (float y = 0; y < height(list.area()); y += 2)
+        if (const auto gap = list.gap_at(y)) lines[gap->before].insert(gap->line);
+    CHECK(lines.size() == 3 && lines[0].size() == 1 && lines[1].size() == 1 && lines[2].size() == 1);
+    CHECK(*lines[0].begin() < 34 && *lines[1].begin() < *lines[2].begin() - 3 * 34 && *lines[2].begin() == height(list.area()));
 }
 
 TEST(queue_drag_several, "REQ-QUE-02: all that is selected moves together, and a mere click selects the one row") {
