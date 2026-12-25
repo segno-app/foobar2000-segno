@@ -113,6 +113,12 @@ struct fake_host : host {
         entry = ours;
         chosen = std::move(f);
     }
+    std::wstring question;
+    std::function<void()> yes;
+    void ask(const wchar_t* title, const wchar_t*, std::function<void()> f) override {
+        question = title;
+        yes = std::move(f);
+    }
     bool turn() { // all that is posted, and what that posts
         bool any = false;
         while (true) {
@@ -344,9 +350,29 @@ TEST(the_menu_signs_out, "the menu has Sign Out with the account's name while th
     CHECK(s.out.entry == L"Sign Out of Segno (Ann on Music)");
     s.out.chosen();
     s.out.turn();
+    CHECK(s.out.question == words::sign_out_title && s.segno->connection() == connection::connecting && s.bridge.requests.empty());
+    s.out.yes();
+    s.out.turn();
     CHECK(s.segno->connection() == connection::signed_out && s.bridge.last().what["ask"] == "signOut");
     s.segno->main_menu(0, 0);
     CHECK(s.out.entry.empty());
+}
+
+TEST(a_late_yes_signs_nobody_else_out, "a Yes to Sign Out is for the sign-in that was asked about (REQ-SES-03)") {
+    stage s;
+    s.segno->main_menu(0, 0);
+    s.out.chosen();
+    s.out.turn();
+    s.update({{"type", "connection"}, {"state", "signedOut"}}); // Segno was faster
+    s.answer(segno_ok, {{"revoked", false}});
+    s.out.yes();
+    s.out.turn();
+    CHECK(s.segno->signed_out_there() && s.bridge.requests.size() == 1);
+    s.segno->sign_in(L"a", L"b", L"c", s.alive, [](sign_in_fault) {});
+    s.answer(segno_ok, signed_in);
+    s.out.yes();
+    s.out.turn();
+    CHECK(s.segno->connection() == connection::connecting && s.bridge.last().what["ask"] == "signIn");
 }
 
 TEST(signing_out, "a sign-out deletes the sign-in at once, revokes it, and says when that failed (REQ-SES-03)") {

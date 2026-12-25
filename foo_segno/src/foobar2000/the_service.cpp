@@ -38,6 +38,20 @@ public:
         // On a later turn: a command can close the window that asked for the menu.
         fb2k::inMainThread([=] { show_menu(x, y, ours, chosen); });
     }
+    void ask(const wchar_t* title, const wchar_t* text, std::function<void()> yes) override {
+        const std::string name = segno::utf8(title), words = segno::utf8(text);
+        popup_message_v3::query_t question;
+        question.title = name.c_str();
+        question.msg = words.c_str();
+        question.buttons = popup_message_v3::buttonOK | popup_message_v3::buttonCancel;
+        question.defButton = popup_message_v3::buttonCancel;
+        question.icon = popup_message_v3::iconQuestion;
+        question.wndParent = core_api::get_main_window();
+        question.reply = fb2k::makeCompletionNotify([yes = std::move(yes)](unsigned button) {
+            if (button == popup_message_v3::buttonOK) yes();
+        });
+        popup_message_v3::get()->show_query(question);
+    }
 
 private:
     static void show_menu(int x, int y, const std::wstring& ours, const std::function<void()>& ours_chosen) {

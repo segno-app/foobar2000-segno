@@ -22,6 +22,8 @@ public:
     virtual void preferences() = 0;
     // foobar2000's, with an entry of ours above it unless it has no name
     virtual void main_menu(int x, int y, const std::wstring& ours, std::function<void()> chosen) = 0;
+    // A question that holds up nothing; yes on the UI thread, for OK only. Enter and Esc mean Cancel.
+    virtual void ask(const wchar_t* title, const wchar_t* text, std::function<void()> yes) = 0;
 
 protected:
     ~host() = default;
@@ -118,6 +120,7 @@ private:
     void forget(); // everything of the account
     void revoke(const std::string& sign_in); // one that nobody wants any more (REQ-SES-03)
     void end_session(bool refused); // refused: by Segno, so there is nothing left to revoke
+    void ask_to_sign_out();
 
     // The answer in read()'s form on the UI thread. read runs on the bridge's thread, so that a long list never stops the window
     // (REQ-SPD-03). Nothing is called when another sign-in has come meanwhile.

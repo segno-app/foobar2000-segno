@@ -315,7 +315,16 @@ void bridge_service::sign_out() { end_session(false); }
 void bridge_service::try_again() { m_bridge.press({{"press", "tryAgain"}}); }
 void bridge_service::main_menu(int x, int y) {
     const bool is_in = !m_own_id.empty();
-    m_host.main_menu(x, y, is_in ? words::sign_out(m_account) : std::wstring(), [this] { later([this] { sign_out(); }); });
+    m_host.main_menu(x, y, is_in ? words::sign_out(m_account) : std::wstring(), [this] { later([this] { ask_to_sign_out(); }); });
+}
+void bridge_service::ask_to_sign_out() {
+    if (m_own_id.empty()) return;
+    // Whoever is signed in when the answer comes may be somebody else.
+    m_host.ask(words::sign_out_title, words::sign_out_text, [this, session = m_session] {
+        later([this, session] {
+            if (session == m_session) sign_out();
+        });
+    });
 }
 void bridge_service::woke() { m_bridge.press({{"press", "woke"}}); }
 void bridge_service::sleeps() { m_bridge.press({{"press", "pauseHere"}}); }

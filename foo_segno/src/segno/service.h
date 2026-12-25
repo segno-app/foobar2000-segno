@@ -53,7 +53,7 @@ public:
     // ---- Sign-in
     virtual void sign_in(std::wstring address, std::wstring user, std::wstring password, life, std::function<void(sign_in_fault)>) = 0;
     virtual void cancel_sign_in() = 0; // the function of sign_in() is not called any more
-    virtual void sign_out() = 0;
+    virtual void sign_out() = 0; // at once: main_menu() asks the user first
     virtual bool signed_out_there() const { return false; } // Segno refused the sign-in, the user did not sign out
     virtual void try_again() = 0;
 
