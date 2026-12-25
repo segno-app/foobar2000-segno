@@ -47,6 +47,10 @@ public:
         const std::lock_guard lock(m_lock);
         return static_cast<int>(std::ranges::count(m_all, what));
     }
+    bool has_time() { // "changed 1:20 of 4:52"
+        const std::lock_guard lock(m_lock);
+        return std::ranges::any_of(m_all, [](const std::wstring& one) { return one.starts_with(L"changed ") && one.find(L" of ") != std::wstring::npos; });
+    }
     void print() {
         const std::lock_guard lock(m_lock);
         for (const auto& one : m_all) std::printf("  heard: %ls\n", one.c_str());
@@ -257,9 +261,13 @@ TEST(client_hears, "FB-UI-06: what has the keyboard is told when it changes, its
     on(L"Seek");
     h.hears(L"focus Seek");
     for (int i = 0; i < 40; ++i) h.w.segno.pass(0.1), h.w.settle();
-    CHECK(!h.heard->has(L"changed " + h.w.f->with_keyboard()->told(h.w.f->with_keyboard()->focused()).value));
+    const auto told_time = [&](int turns) {
+        for (int i = 0; i < turns && !h.heard->has_time(); ++i) MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT), h.w.settle();
+        return h.heard->has_time();
+    };
+    CHECK(!told_time(40)); // the song goes on meanwhile
     h.w.key(VK_RIGHT);
-    h.hears(L"changed " + h.w.f->with_keyboard()->told(h.w.f->with_keyboard()->focused()).value);
+    CHECK(told_time(200));
     h.w.segno.said = L"Added to the queue", h.w.segno.tell(change::notice);
     h.hears(L"said Added to the queue");
     h.w.key('S', {VK_CONTROL});
