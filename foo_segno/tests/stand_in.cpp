@@ -274,6 +274,12 @@ void stand_in::insert_at(source of, queue_gap gap, life to, segno::told then) {
     }
     later(std::move(to), [then, same] { then(same ? outcome::done : outcome::changed); });
 }
+void stand_in::give_up_edit() {
+    done.push_back("give up");
+    said = L"The queue changed meanwhile, so nothing was done";
+    tell(change::notice);
+}
+
 void stand_in::empty() {
     m_queue.clear();
     now.entries.clear();

@@ -573,6 +573,8 @@ void bridge_service::insert_at(source of, queue_gap gap, life l, told then) {
           std::move(l), std::move(then));
 }
 
+void bridge_service::give_up_edit() { say(words::notice("queueChanged", {}, {})); }
+
 // ---- The whole queue, playlists and the DJs
 
 void bridge_service::new_queue() { m_bridge.press({{"press", "new"}}); }

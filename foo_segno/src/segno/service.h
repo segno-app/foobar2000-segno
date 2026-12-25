@@ -99,7 +99,8 @@ public:
     virtual void play_next(music) = 0;
     virtual void append(music) = 0;
 
-    // Edits of the live queue, with the rows that the user saw: when the list has become another one there, nothing is done.
+    // Edits of the live queue, with the rows that the user saw. When the list has become another one there, Segno Core makes the edit
+    // again for the same songs, or not at all (REQ-CON-10). They are for the queue that is live by then: see give_up_edit().
     struct queue_row {
         size_t index;
         std::string song_id;
@@ -117,6 +118,7 @@ public:
         bool operator==(const queue_gap&) const = default;
     };
     virtual void insert_at(source of, queue_gap gap, life, told) = 0;
+    virtual void give_up_edit() = 0; // another queue is live since the user saw the rows: nothing is done, and a notice says so
     // An artist's albums, by year, the newest one, or the best rated.
     enum class artist_order { discography, newest, best };
     virtual void play_artist(std::string id, artist_order, bool shuffle) = 0;

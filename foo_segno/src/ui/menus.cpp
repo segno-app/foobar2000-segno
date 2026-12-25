@@ -161,20 +161,27 @@ menu queue_menu(const page_tools& t, const song_list& list, size_t line) {
     const auto& of = list.lines()[line];
     const auto rows = list.rows_of(line);
     const auto edit = t.arrives<outcome>(t.alive, [](outcome) {}); // a line for the user comes by itself
+    // The menu can stay open while another device makes another queue the live one: these rows are not for that one (REQ-QUE-03).
+    const auto here = [&s, queue = s.live().queue_id](std::function<void()> run) {
+        return [&s, queue, run = std::move(run)] {
+            if (s.live().queue_id == queue) run();
+            else s.give_up_edit();
+        };
+    };
     menu m;
-    if (of.is_song()) m.push_back({L"Play", [&s, row = service::queue_row{of.index, of.song_id}] { s.jump_to(row); }});
+    if (of.is_song()) m.push_back({L"Play", here([&s, row = service::queue_row{of.index, of.song_id}] { s.jump_to(row); })});
     // Right after the song that plays by then, which stays where it is.
-    m.push_back({L"Play next", [&s, rows, edit, life = t.alive] {
+    m.push_back({L"Play next", here([&s, rows, edit, life = t.alive] {
         auto next = rows;
         const int now = s.live().current;
         std::erase_if(next, [&](const auto& r) { return static_cast<int>(r.index) == now; });
         if (!next.empty()) s.move_rows(next, index_in_gap(next, static_cast<size_t>(now + 1)), life, edit);
-    }});
+    })});
     if (!of.is_song()) {
         service::song_ids from_here;
         for (size_t i = line; i < list.lines().size(); ++i)
             if (list.lines()[i].is_song()) from_here.ids.push_back(list.lines()[i].song_id);
-        m.push_back({L"New queue from here", [&s, from_here] { s.play(from_here); }});
+        m.push_back({L"New queue from here", here([&s, from_here] { s.play(from_here); })});
     }
     m.push_back({});
     if (const song* const one = rows.empty() || rows.front().index >= s.live().entries.size() ? nullptr : s.live().entries[rows.front().index].song) {
@@ -184,7 +191,7 @@ menu queue_menu(const page_tools& t, const song_list& list, size_t line) {
         if (m.back().run) m.push_back({});
     }
     m.push_back({.words = !of.is_song() ? L"Remove album from queue" : rows.size() > 1 ? L"Remove " + count_of(static_cast<int>(rows.size()), L"song") + L" from queue" : L"Remove from queue",
-        .run = [&s, rows, edit, life = t.alive] { s.remove_rows(rows, life, edit); }, .keys = of.is_song() ? L"Del" : L""});
+        .run = here([&s, rows, edit, life = t.alive] { s.remove_rows(rows, life, edit); }), .keys = of.is_song() ? L"Del" : L""});
     return m;
 }
 

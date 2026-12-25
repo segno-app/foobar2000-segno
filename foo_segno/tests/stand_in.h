@@ -74,6 +74,7 @@ public:
     void insert_at(source of, queue_gap gap, life, segno::told) override; // also an artist
     void remove_rows(std::vector<queue_row> rows, life, segno::told) override;
     void move_rows(std::vector<queue_row> rows, size_t to, life, segno::told) override;
+    void give_up_edit() override;
     void empty(); // nothing is queued
     void play_artist(std::string id, artist_order o, bool mixed) override;
     void play_artist_next(std::string id) override { done.push_back("artist next " + id); }

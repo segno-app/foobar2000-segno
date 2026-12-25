@@ -595,6 +595,9 @@ TEST(edits_say_what_became_of_them,
     gone.reset();
     pressed("done", 5);
     CHECK(told.size() == 5);
+    const auto presses = s.bridge.presses.size();
+    s.segno->give_up_edit();
+    CHECK(s.bridge.presses.size() == presses && s.segno->notice() == words::notice("queueChanged", {}, {}));
     s.segno->jump_to({1, "so_seen"});
     CHECK((s.bridge.presses.back() == json{{"press", "jump"}, {"index", 1}, {"songId", "so_seen"}}));
 }

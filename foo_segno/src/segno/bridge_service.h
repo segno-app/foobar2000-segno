@@ -97,6 +97,7 @@ public:
     void remove_rows(std::vector<queue_row> rows, life, told) override;
     void move_rows(std::vector<queue_row> rows, size_t to, life, told) override;
     void insert_at(source of, queue_gap gap, life, told) override;
+    void give_up_edit() override;
     void play_artist(std::string id, artist_order, bool shuffle) override;
     void play_artist_next(std::string id) override;
     void append_artist(std::string id) override;
