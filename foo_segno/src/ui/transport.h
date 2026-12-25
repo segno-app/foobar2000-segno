@@ -21,6 +21,7 @@ public:
     void follow(); // the live queue has changed, or whether a DJ goes on
 
     void draw(painter& p, const paints& c) override;
+    bool key(const key_press& k) override;
 
 private:
     enum { shuffle, previous, play, next, repeat };

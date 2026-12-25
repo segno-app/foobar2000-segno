@@ -10,6 +10,8 @@ class queue_list : public song_scroll {
 public:
     queue_list(const page_tools& t, song_list::look l);
 
+    void show(std::vector<song_line> lines, std::optional<size_t> now, wchar_t sign, bool other_music);
+
     // The mouse carries something over it, or nothing any more. Where it could land stands a line.
     void carry(std::optional<point> at, const dragged& what);
     void drop(const dragged& what); // where the line stands
@@ -29,6 +31,13 @@ private:
     std::optional<point> m_over;
     std::optional<song_list::gap> m_gap;
     std::string m_before, m_after; // beside it
+    // What the user has removed here, until Segno's list is without it: then the row that is there now is highlighted, as in Windows' own
+    // lists, and Del can go on.
+    struct removal {
+        std::vector<std::string> before, after; // the songs of the queue
+        bool album;
+    };
+    std::optional<removal> m_removed;
     bool m_waits = false;          // for the answer to an edit: until then the keys have nothing to go on from
 };
 

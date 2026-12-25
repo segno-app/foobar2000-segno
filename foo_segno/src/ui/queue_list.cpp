@@ -5,6 +5,8 @@
 #include "ui/menus.h"
 #include "ui/queue_lines.h"
 
+#include <ranges>
+
 namespace segno {
 
 using namespace measure;
@@ -23,6 +25,21 @@ queue_list::queue_list(const page_tools& t, song_list::look l)
                             .menu_of = [&t, this](size_t line) { return queue_menu(t, m_rows, line); },
                             .drag_of = [&t, this](size_t line) { return dragged_rows(t, m_rows, line); }}),
       m_tools(t) {}
+
+static std::vector<std::string> songs_in(const live& l) {
+    std::vector<std::string> all;
+    for (const auto& e : l.entries) all.push_back(e.song_id);
+    return all;
+}
+
+void queue_list::show(std::vector<song_line> lines, std::optional<size_t> now, wchar_t sign_of, bool other_music) {
+    song_scroll::show(std::move(lines), now, sign_of, other_music);
+    if (!m_removed) return;
+    const auto songs = songs_in(m_tools.segno.live());
+    if (songs == m_removed->before) return; // it is still to come
+    if (songs == m_removed->after) m_rows.select_chosen(m_removed->album);
+    m_removed.reset(); // or somebody else has changed it
+}
 
 told queue_list::answered() {
     m_waits = true;
@@ -105,12 +122,17 @@ bool queue_list::key(const key_press& k) {
     if (m_rows.focused() < 0 || (!moves && !removes)) return song_scroll::key(k);
     auto rows = m_rows.selected(); // what is highlighted, wherever the keyboard is
     if (m_waits || rows.empty() || (removes && k.again)) return true; // a key that is held would empty the queue
+    const int line = m_rows.chosen();
+    const bool album = line >= 0 && m_rows.lines()[static_cast<size_t>(line)].of == song_line::kind::album && m_rows.rows_of(static_cast<size_t>(line)) == rows;
     if (removes) {
+        const auto before = songs_in(m_tools.segno.live());
+        auto after = before;
+        for (const auto& row : rows | std::views::reverse)
+            if (row.index < after.size()) after.erase(after.begin() + static_cast<ptrdiff_t>(row.index));
+        m_removed = {before, std::move(after), album};
         m_tools.segno.remove_rows(std::move(rows), alive(), answered());
         return true;
     }
-    const int line = m_rows.chosen();
-    const bool album = line >= 0 && m_rows.lines()[static_cast<size_t>(line)].of == song_line::kind::album && m_rows.rows_of(static_cast<size_t>(line)) == rows;
     if (const auto gap = gap_beside(rows, album, k.code == VK_DOWN)) move(std::move(rows), *gap);
     return true;
 }

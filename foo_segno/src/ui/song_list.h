@@ -43,6 +43,8 @@ public:
     std::vector<service::queue_row> selected() const; // all that are highlighted
     std::vector<const song*> songs_from(const std::vector<song>& all, size_t line) const; // the same, when the lines stand for these
     int chosen() const { return m_chosen; } // the line that has the keyboard, or -1
+    // That line is highlighted when nothing else is. Without `album` a heading gives way to its first song.
+    void select_chosen(bool album);
     // Where something dropped at this height lands: before this song of the queue, and where the line stands that says so.
     struct gap {
         size_t before;

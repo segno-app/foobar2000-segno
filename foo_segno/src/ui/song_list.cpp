@@ -114,6 +114,11 @@ bool song_list::forget_selection() {
     return any;
 }
 
+void song_list::select_chosen(bool album) {
+    if (m_chosen < 0 || std::ranges::find(m_selected, true) != m_selected.end()) return;
+    choose(!album && !m_lines[static_cast<size_t>(m_chosen)].is_song() ? m_chosen + 1 : m_chosen, 1, false);
+}
+
 std::vector<service::queue_row> song_list::rows_of(size_t line) const {
     if (m_lines[line].is_song() && m_selected[line]) return selected();
     std::vector<service::queue_row> rows;

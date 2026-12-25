@@ -244,6 +244,24 @@ TEST(command_held, "REQ-QUE-05, REQ-QUE-07: a key that is held skips one album, 
     CHECK(b.segno.count("skip album") == 0 && b.segno.count("new queue") == 0 && b.f.command({VK_BACK, true})); // no dialog is open
 }
 
+TEST(button_held, "REQ-QUE-07: Enter or Space held on Dislike or Skip Album is one press") {
+    bench b;
+    b.segno.play_dj("liked");
+    b.settle();
+    transport t(b.f.tools(), {});
+    t.follow();
+    for (const int button : {0, 4})
+        for (const unsigned code : {VK_RETURN, VK_SPACE}) {
+            t.focus(button);
+            CHECK(t.key({.code = code, .again = true}));
+        }
+    b.settle();
+    CHECK(b.segno.count("skip album") == 0 && b.segno.count("dislike") == 0);
+    CHECK(t.key({VK_RETURN}));
+    b.settle();
+    CHECK(b.segno.count("skip album") == 1);
+}
+
 TEST(news_undo, "REQ-QUE-07: Undo stands for eight seconds, once, and is no Try Again nor the other way round") {
     bench b;
     b.segno.play_dj("liked");

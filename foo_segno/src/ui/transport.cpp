@@ -65,6 +65,12 @@ std::wstring transport::words_of(int index) const {
     }
 }
 
+// Held on Dislike or Skip Album, a key would go through album after album (REQ-QUE-07).
+bool transport::key(const key_press& k) {
+    const bool leaves = m_tools.segno.live().dj && (focused() == shuffle || focused() == repeat);
+    return (k.again && leaves && k.plain() && (k.code == VK_SPACE || k.code == VK_RETURN)) || buttons::key(k);
+}
+
 void transport::pressed(int index) {
     auto& s = m_tools.segno;
     const auto& l = s.live();

@@ -75,9 +75,32 @@ TEST(queue_same_song, "REQ-QUE-02: when one of two entries with the same song is
     b.settle();
     b.f.key(b.del);
     b.settle();
-    CHECK(b.segno.count("remove") == 1 && b.segno.now.entries.size() == 4 && b.segno.now.entries[3].song_id == "a-red-1");
+    CHECK(b.segno.count("remove 0") == 2 && b.segno.now.entries.size() == 3 && b.segno.now.entries[2].song_id == "a-red-1");
     b.f.key({VK_RETURN}); // the keyboard stayed at its place
     CHECK(b.segno.done.back() == "jump 0");
+}
+
+TEST(queue_remove_on, "REQ-QUE-02: Del again removes the next song or the next album, but not what is next after another device removed something") {
+    editing b;
+    b.choose(8);
+    for (int i = 0; i < 3; ++i) b.f.key(b.del), b.settle();
+    CHECK(b.segno.count("remove 8") == 3 && b.segno.now.entries.size() == 15); // the last two of one album and the first of the next
+    b.click(b.heading());
+    for (int i = 0; i < 2; ++i) b.f.key(b.del), b.settle();
+    CHECK(b.segno.count("remove 0 1 2 3 4 5 6 7") == 1 && b.segno.count("remove 0 1 2 3 4 5 6") == 2 && b.segno.now.entries.empty());
+
+    editing other;
+    other.choose(2);
+    other.segno.remove({2});
+    other.settle();
+    other.f.key(other.del), other.settle();
+    CHECK(other.segno.count("remove") == 1);
+    other.choose(2);
+    other.f.key(other.del);
+    other.segno.remove({5}); // at the same time
+    other.settle();
+    other.f.key(other.del), other.settle();
+    CHECK(other.segno.count("remove") == 3);
 }
 
 TEST(queue_menu_late, "REQ-QUE-02: Play next in the queue's menu means the song that plays when it is chosen") {
