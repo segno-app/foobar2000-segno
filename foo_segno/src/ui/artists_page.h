@@ -5,7 +5,7 @@
 
 namespace segno {
 
-// The artists played last, and all of them by name under their letters. Round.
+// The artists played last, as circles, and below them all by name, in rows under their letters.
 class artists_page : public page {
 public:
     explicit artists_page(const page_tools& t);
@@ -14,6 +14,7 @@ public:
     void shown() override { load(); }
     void changed(change c) override;
     void place(const rect& area) override;
+    void draw_words(painter& p, const paints& c) override;
 
 private:
     tiles::actions actions_of(const std::vector<artist>& these);
@@ -28,6 +29,7 @@ private:
     shelf m_recent;
     tiles m_covers;
     trouble m_trouble;
+    rect m_head{}; // of all of them
 };
 
 } // namespace segno

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "draw/highlight.h"
 #include "ui/marked_cover.h"
 #include "ui/page.h"
 
@@ -24,15 +25,16 @@ struct tile {
 std::vector<tile> tiles_of(std::span<const album> all, bool with_rating);
 
 // Covers in rows that fill the width: at every width the last one of a row ends at the right edge, and the covers change size
-// (REQ-BRW-02). Thousands of them are no more work than those in sight (FB-Q-02). For the keyboard it is one stop, and the arrow
+// (REQ-BRW-02), or, where they have one, the gaps. In a list each has a small picture with its words beside it. Thousands of them are no more work than those in sight (FB-Q-02). For the keyboard it is one stop, and the arrow
 // keys go from cover to cover.
 //
 // UI thread only; belongs to a page, which owns what the tiles stand for.
 class tiles : public part {
 public:
     struct look {
-        float gap, most;     // between the covers, and their largest side
-        bool words = false;  // name and line under each
+        enum class kind { covers, circles, list } of = kind::covers; // covers change their size, circles their gaps
+        float gap = 0, most = 0; // between the covers, at least, and their largest side. A list has its own (look/measures.h)
+        int words = 0;           // lines under each cover: the name, and the line
         int rows = 0;        // of covers; 0: as many as it takes
         std::wstring name = L"Albums"; // of all of them, for a screen reader
     };
@@ -66,7 +68,7 @@ public:
     menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_all.empty() ? 0 : 1; }
     void focus(int stop) override;
-    rect focus_place() const override { return grown(place_of(m_chosen), cover_focus_away); }
+    rect focus_place() const override { return grown(place_of(m_chosen), is_list() ? 0 : cover_focus_away); }
     bool key(const key_press& k) override;
     spoken told(int stop, int row = -1) const override; // the rows are the covers, with a number of rows those that are shown
     void use(int, int row = -1) override;
@@ -79,9 +81,18 @@ private:
         float top;           // of its heading, or of its first row
         std::wstring text;
     };
+    bool is_list() const { return m_look.of == look::kind::list; }
     float cell() const;
     float row_gap() const;
-    rect place_of(size_t index) const; // of the cover
+    struct head {
+        float above, line, below;
+    };
+    head heads() const; // the room for a group's heading; above: not of the first
+    float rows_top(const group& g) const;
+    rect place_of(size_t index) const; // of the cover, or in a list of the row
+    rect picture_of(size_t index) const;
+    void draw_heading(painter& p, const paints& c, const group& g) const;
+    void draw_row(painter& p, const paints& c, size_t index);
     size_t group_of(size_t index) const;
     marked_cover cover_at(size_t index) const;
     cover_hover::target find(point at) const;
@@ -94,9 +105,10 @@ private:
     std::vector<heading> m_headings;
     std::vector<group> m_groups;
     size_t m_columns = 1, m_first = 0, m_chosen = 0;
-    float m_side = 0;
+    float m_side = 0, m_wide = 0, m_gap = 0; // of a cover; of what one of them has; between them
 
     cover_hover m_hover;
+    highlight m_light; // in a list
     cover_hover::target m_pressed;
     drag_start m_drag;
     spring m_way{1, 24};

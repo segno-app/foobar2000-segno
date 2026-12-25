@@ -81,8 +81,11 @@ constexpr float ways_button = 38;                            // beside Play, wit
 constexpr float page_caption_line = 18, comment_line = 20;    // over the title of a playlist, and under its picture
 constexpr float page_stars_line = 24, details_gap = 20, details_line = 28, details_label = 92, details_label_narrow = 62, details_narrow = 240, details_sign = 12, details_row = 20, details_row_gap = 6;
 
-// Artists: their circles in the list
-constexpr float artists_gap = 24, artists_most = 140;
+// Artists
+constexpr float artist_circle = 92, artist_apart = 20, artist_name_out = 6; // in Recently played: at least so far apart, and the name may be so much wider
+constexpr float artists_head = 32;                                         // the heading of all of them
+constexpr float artist_row = 52, artist_row_least = 250, artist_row_gap = 16, artist_row_picture = 40, artist_row_words = 12, artist_arrow = 11, artist_arrow_end = 12;
+constexpr float letter_above = 14, letter_line = 24, letter_below = 6, letter_gap = 12; // over the artists with that letter; the gap is before its line
 // An artist's own page, with a picture as large as an album's cover, but its facts have room below it
 constexpr float artist_title = 44, artist_title_least = 28, artist_name = 61, artist_facts = 226;
 constexpr float artist_gap_narrow = 32, artist_narrow = 1000; // between picture and words
@@ -155,7 +158,7 @@ constexpr float mark = 16, mark_large = 20, mark_edge = 5, mark_edge_large = 7;
 constexpr float play_on_cover = 28, play_on_cover_large = 36;
 constexpr float heard_least = 0.10f;    // less is not marked as unfinished
 constexpr float hover_rest = 0.15f;     // seconds that the mouse rests before a cover answers
-constexpr float tile_words_gap = 8, tile_words = 43, tile_row_gap = 22;
+constexpr float tile_words_gap = 8, tile_words = 43, tile_line = 16, tile_row_gap = 22;
 constexpr float heading_line = 28, heading_gap = 10, shelf_gap = 26;
 constexpr float turn_button = 28, turn_sign = 11, turn_out = 9; // the arrows; their signs end at the covers' edge
 constexpr float shelf_name_gap = 14;

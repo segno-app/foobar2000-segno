@@ -5,11 +5,14 @@
 #include "ui/facts.h"
 #include "ui/menus.h"
 
+#include <cmath>
+
 namespace segno {
 
 using namespace measure;
 
 constexpr int recent_most = 24; // some pages of the shelf
+constexpr const wchar_t* all_artists = L"All artists";
 
 static tile tile_of(const artist& a) {
     return {.cover = a.cover, .name = a.name, .line = count_of(a.album_count, L"album"), .other_id = a.id, .round = true};
@@ -17,8 +20,8 @@ static tile tile_of(const artist& a) {
 
 artists_page::artists_page(const page_tools& t)
     : m_tools(t),
-      m_recent(t, L"Recently played", {.gap = artists_gap, .most = artists_most, .words = true, .rows = 1}, actions_of(m_played.artists)),
-      m_covers(t, {.gap = artists_gap, .most = artists_most, .words = true, .name = L"Artists"}, actions_of(m_named.artists)),
+      m_recent(t, L"Recently played", {.of = tiles::look::kind::circles, .gap = artist_apart, .most = artist_circle, .words = 1, .rows = 1}, actions_of(m_played.artists)),
+      m_covers(t, {.of = tiles::look::kind::list, .name = all_artists}, actions_of(m_named.artists)),
       m_trouble(t, [this] { load(); }) {
     load();
 }
@@ -76,7 +79,16 @@ void artists_page::lay() {
     float y = r.top + page_top;
     m_trouble.lay(left, y, wide);
     if (const float high = m_recent.lay(left, y, wide); high > 0) y += high + shelf_gap;
+    m_head = {left, y, left + wide, y + artists_head};
+    y = m_head.bottom + letter_above;
     m_scroll.place({left, r.top, left + wide, r.bottom}, y + m_covers.lay(left, y, wide) + margin - r.top);
+}
+
+void artists_page::draw_words(painter& p, const paints& c) {
+    if (m_named.artists.empty()) return;
+    p.text(type::shelf_title, all_artists, m_head, c.ink);
+    const float wide = std::ceil(p.text_width(type::shelf_title, all_artists));
+    p.text(type::body, std::to_wstring(m_named.artists.size()), {m_head.left + wide + release_count_gap, m_head.top, m_head.right, m_head.bottom}, c.ink_secondary);
 }
 
 } // namespace segno

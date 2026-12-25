@@ -153,7 +153,7 @@ TEST(artist_playing, "Design guide §5: the artist who plays has the sign before
     sheet s(200, 260);
     b.p.use(s.dc.Get());
     const paints c = neutral_paints(false);
-    tiles t(b.f.tools(), {.gap = 20, .most = 160, .words = true}, {.open = [](size_t) {}});
+    tiles t(b.f.tools(), {.gap = 20, .most = 160, .words = 2}, {.open = [](size_t) {}});
     const auto show = [&](std::string id) {
         t.show({{.name = L"A", .other_id = std::move(id), .round = true}});
         t.lay(0, 0, 160);

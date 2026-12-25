@@ -16,7 +16,7 @@ albums_page::albums_page(const page_tools& t)
     : m_tools(t),
       m_tabs(t.paint, {L"Recently added", L"Recent releases", L"Best new", L"Recently played", L"Title"}, // as in album_order
           [this](int index) { choose(static_cast<album_order>(index)); }),
-      m_covers(t, {.gap = new_gap, .most = new_most, .words = true},
+      m_covers(t, {.gap = new_gap, .most = new_most, .words = 2},
           {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_list.albums[i])); },
               .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_list.albums[i]); },
               .menu_of = [this](size_t i) { return album_menu(m_tools, m_list.albums[i]); }, .drag_of = [this](size_t i) { return dragged_album(m_list.albums[i]); }}),

@@ -30,7 +30,7 @@ struct alone {
 };
 album named(const std::string& id) { return *std::ranges::find(invented_albums(), id, &album::id); }
 
-constexpr point first_cover{100, 160};
+constexpr point first_cover{100, 160}, first_row{100, 118}; // first_row: on Artists without a shelf
 constexpr point play{500, 148}, first_song{600, 208}, third_song{600, 288}, again{500, 184}, details_head{100, 450}; // on an album's page
 
 } // namespace
@@ -72,7 +72,7 @@ TEST(artists_played, "Design guide §6: Artists begins with those played last, a
     alone<artists_page> b;
     b.b.segno.recent = stand_in::mood::fails;
     b.make();
-    b.click(first_cover);
+    b.click(first_row);
     CHECK(b.b.segno.count(by_name) == 1);
     b.b.segno.recent = stand_in::mood::answers;
     b.tell(change::connection);
