@@ -36,6 +36,8 @@ void text_field::open(const std::wstring& what) {
 
 void text_field::close() {
     if (m_edit) {
+        if (!m_secret) m_text = text();
+        else m_text.clear();
         if (here()) SetFocus(m_tools.window);
         RemoveWindowSubclass(m_edit, procedure, 0);
         name_window(nullptr);
@@ -76,9 +78,14 @@ void text_field::lock(bool on) {
     if (m_edit) SendMessageW(m_edit, EM_SETREADONLY, on, 0);
 }
 
-void text_field::show(const rect& area, float scrolled) {
+void text_field::show(const rect& area, float scrolled, std::optional<rect> clip) {
     place(area);
     if (!m_edit) return;
+    if (width(area) <= 0 || (clip && (area.top - scrolled < clip->top || area.bottom - scrolled > clip->bottom))) {
+        if (IsWindowVisible(m_edit)) ShowWindow(m_edit, SW_HIDE);
+        return;
+    }
+    if (!IsWindowVisible(m_edit)) ShowWindow(m_edit, SW_SHOWNOACTIVATE);
     const float scale = static_cast<float>(GetDpiForWindow(m_tools.window)) / 96;
     const auto pixels = [scale](float v) { return static_cast<LONG>(std::lround(v * scale)); };
     if (const int high = pixels(14); high != m_height) {

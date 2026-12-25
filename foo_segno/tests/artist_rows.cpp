@@ -1,5 +1,8 @@
 #include "bench.h"
+#include "frame_window.h"
 #include "sheet.h"
+#include "ui/artists_page.h"
+#include "ui/facts.h"
 #include "ui/shelf.h"
 
 using namespace segno;
@@ -117,4 +120,90 @@ TEST(artist_picture_sizes, "Design guide §4: artists in rows have pictures of 1
     };
     CHECK(asked(40) == std::vector<std::string>{"cover green 192"} && asked(92) == std::vector<std::string>{"cover green 472"});
     b.p.use(nullptr);
+}
+
+TEST(fold_letters_rules, "FB-UI-13: folding ignores case, combining accents and non-decomposing Latin letters") {
+    CHECK(fold_letters(L"Bj\u00F6rk") == L"bjork");
+    CHECK(fold_letters(L"Sigur R\u00F3s") == L"sigur ros");
+    CHECK(fold_letters(L"\u00D8resund \u00C6ther \u0152uvre \u0141\u00F3d\u017A Stra\u00DFe") == L"oresund aether oeuvre lodz strasse");
+}
+
+TEST(artist_filter, "FB-UI-13: Filter artists hides Recently played, narrows rows and opens the filtered artist, and waits for the whole list before saying No results") {
+    bench b;
+    b.segno.beginning = 3, b.segno.rest_later = 1;
+    std::wstring opened_name;
+    auto tools = b.f.tools();
+    tools.open = [&](std::unique_ptr<page> p) { opened_name = p->name(); };
+    artists_page page(tools);
+    page.place({0, 0, 1000, 700});
+    b.settle();
+
+    // While only the beginning is loaded: filtering for an artist not in the first 3 must NOT say "No results".
+    page.filter(L"vesper");
+    std::vector<said_words> words;
+    page.said(words);
+    CHECK(words.empty());
+
+    // Once the whole list arrives, Vesper Mill appears and clicking row 0 opens Vesper Mill (not artist 0).
+    b.pass(1), b.settle();
+    const auto list_stop = [&] {
+        for (int i = 0; i < page.stops(); ++i)
+            if (page.told(i).name == L"All artists") return i;
+        return -1;
+    };
+    CHECK(list_stop() == 1); // only Filter artists + All artists (Recently played is hidden)
+    CHECK(page.told(list_stop()).rows == 1 && page.told(list_stop(), 0).name.starts_with(L"Vesper Mill"));
+    const rect row0 = page.told(list_stop(), 0).at;
+    page.hover(centre(row0)), page.press(centre(row0), {}), page.release(centre(row0));
+    CHECK(opened_name == L"Vesper Mill");
+
+    // Non-matching filter shows "No results for “…"" once the whole list is loaded.
+    page.filter(L"xyzzy");
+    words.clear();
+    page.said(words);
+    CHECK(!words.empty() && words.front().words == L"No results for \x201Cxyzzy\x201D" && list_stop() < 0);
+
+    // Clearing restores Recently played and all artists.
+    page.filter(L"");
+    CHECK(list_stop() > 1 && page.told(list_stop()).rows > 3);
+}
+
+TEST(artist_filter_window, "FB-UI-13: the filter field opens on Artists, closes on other pages and keeps its text on Back") {
+    frame_window w;
+    w.f->open(section::artists);
+    w.settle();
+    const auto edit_count = [&] {
+        int n = 0;
+        for (HWND c = GetWindow(w.window, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) ++n;
+        return n;
+    };
+    const auto filter_box = [&]() -> HWND {
+        RECT parent{};
+        GetClientRect(w.window, &parent);
+        POINT origin{0, 0};
+        ClientToScreen(w.window, &origin);
+        for (HWND c = GetWindow(w.window, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
+            RECT r{};
+            GetWindowRect(c, &r);
+            if (r.top - origin.y > 60) return c; // below the top bar's search field
+        }
+        return nullptr;
+    };
+    CHECK(edit_count() == 2); // search box + Filter artists
+    HWND filter = filter_box();
+    CHECK(filter != nullptr);
+    SetFocus(filter);
+    for (const wchar_t* c = L"tessel"; *c; ++c) SendMessageW(filter, WM_CHAR, static_cast<WPARAM>(*c), 0);
+    w.settle();
+    w.f->show_now_playing(true);
+    w.settle();
+    CHECK(edit_count() == 0);
+    w.f->show_now_playing(false);
+    w.settle();
+    CHECK(edit_count() == 2);
+    filter = filter_box();
+    CHECK(filter != nullptr);
+    wchar_t kept[64]{};
+    GetWindowTextW(filter, kept, 64);
+    CHECK(std::wstring(kept) == L"tessel");
 }

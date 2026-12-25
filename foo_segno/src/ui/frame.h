@@ -103,6 +103,7 @@ private:
     void colours_came();
     void pressed() override;
     bool search_shows() const;
+    bool page_active() const { return m_signed_in && !m_playing && !m_dialog.seen() && !m_flyout.seen() && !m_way.moves(); }
     void open_menu(const rect& button);
     void open_flyout(const rect& button, bool above, flyout_look look, flyout::maker make);
     bool close_flyout();        // true: there was one

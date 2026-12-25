@@ -17,6 +17,7 @@ std::wstring gone_by(int64_t when, std::time_t now, bool finer = false); // 3 da
 int year_of(const album& a);                // of its first release
 std::wstring album_line(const album& a);    // 2024 · CD · 11 songs · 51m
 std::wstring without_ends(const std::wstring& typed); // the spaces before and after it
+std::wstring fold_letters(std::wstring_view text);    // lower case without accents, for filtering artists
 // With " · " between those that are not empty.
 std::wstring joined(std::initializer_list<std::wstring> facts);
 std::wstring aloud(std::wstring facts); // for a screen reader: with commas instead

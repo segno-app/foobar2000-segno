@@ -1,5 +1,10 @@
 #include "ui/facts.h"
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+
 #include <array>
 
 namespace segno {
@@ -77,6 +82,37 @@ std::wstring album_line(const album& a) {
 std::wstring without_ends(const std::wstring& typed) {
     const auto from = typed.find_first_not_of(L" \t"), to = typed.find_last_not_of(L" \t");
     return from == std::wstring::npos ? L"" : typed.substr(from, to - from + 1);
+}
+
+std::wstring fold_letters(std::wstring_view text) {
+    if (text.empty()) return {};
+    const int n = static_cast<int>(text.size());
+    const int low_len = LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, text.data(), n, nullptr, 0, nullptr, nullptr, 0);
+    std::wstring lowered(static_cast<size_t>(std::max(0, low_len)), L'\0');
+    if (low_len > 0) LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE, text.data(), n, lowered.data(), low_len, nullptr, nullptr, 0);
+    const int dec_len = FoldStringW(MAP_COMPOSITE, lowered.data(), static_cast<int>(lowered.size()), nullptr, 0);
+    std::wstring decomposed(static_cast<size_t>(std::max(0, dec_len)), L'\0');
+    if (dec_len > 0) FoldStringW(MAP_COMPOSITE, lowered.data(), static_cast<int>(lowered.size()), decomposed.data(), dec_len);
+    std::vector<WORD> types(decomposed.size());
+    if (!decomposed.empty()) GetStringTypeW(CT_CTYPE3, decomposed.data(), static_cast<int>(decomposed.size()), types.data());
+    std::wstring out;
+    out.reserve(decomposed.size());
+    for (size_t i = 0; i < decomposed.size(); ++i) {
+        if ((types[i] & C3_NONSPACING) && !(types[i] & C3_ALPHA)) continue;
+        switch (decomposed[i]) {
+        case L'\x00F8': out += L'o'; break;  // ø
+        case L'\x00E6': out += L"ae"; break; // æ
+        case L'\x0153': out += L"oe"; break; // œ
+        case L'\x0142': out += L'l'; break;  // ł
+        case L'\x0111': out += L'd'; break;  // đ
+        case L'\x00F0': out += L'd'; break;  // ð
+        case L'\x00FE': out += L"th"; break; // þ
+        case L'\x00DF': out += L"ss"; break; // ß
+        case L'\x0131': out += L'i'; break;  // ı
+        default: out += decomposed[i]; break;
+        }
+    }
+    return out;
 }
 
 std::wstring joined(std::initializer_list<std::wstring> facts) {

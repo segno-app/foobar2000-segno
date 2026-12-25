@@ -33,7 +33,8 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, frame_host h
       m_tools{p, m_covers, s, std::move(box), m_host.window, m_host.memory,
           [this](const frame_memory& now) { m_host.memory = now, m_host.remember(m_host.memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
           [this](question q) { ask(std::move(q)); }, [this](menu m, rect at) { show_menu(std::move(m), at, opens::by_left); },
-          [this](const std::string& id) { forget_playlist(id); }, [this](bool dislike) { leave_album(dislike); }, m_leaving, m_alive, m_host.by_year},
+          [this](const std::string& id) { forget_playlist(id); }, [this](bool dislike) { leave_album(dislike); }, m_leaving, m_alive, m_host.by_year,
+          [this](part& p, int stop) { set_focus(&p, stop); }},
       m_palettes(m_tools, [this] { colours_came(); }), m_pages(make_page(m_tools, section::home), section::home),
       m_way({.page = m_pages.top().number(), .colours = m_page_colours}), m_flight(m_covers),
       m_now_playing(m_tools, {.close = [this] { show_now_playing(false); }, .play_on = [this](const rect& at) { open_play_on(at); }, .use = [this](tool which, const rect& at) { use(which, at); }}), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
@@ -212,6 +213,7 @@ void frame::take_up() {
     if (!m_signed_in || m_playing || m_dialog.seen()) m_search.close();
     else if (search_shows()) m_search.open();
     if (const std::wstring words = results() ? results()->words() : L""; words != m_search.text() && !m_typing) m_search.text(words);
+    m_pages.top().active(page_active());
     arrange();
     root::take_up(front_page());
 }
@@ -251,6 +253,7 @@ void frame::lead_to(const opening& to, const std::function<void()>& change) {
     if (cover) m_covers.leave_out(cover);
     else m_flight.end();
     page_look left = left_look();
+    m_pages.top().active(false);
     change();
     take_up();
     take_colours();
@@ -270,6 +273,7 @@ void frame::lead_back(part& to, point there, page_way::pace out, const std::func
     if (home) m_covers.leave_out(large);
     else m_flight.end();
     page_look left = left_look();
+    m_pages.top().active(false);
     change();
     take_up();
     take_colours();
@@ -280,6 +284,7 @@ void frame::lead_back(part& to, point there, page_way::pace out, const std::func
 }
 
 void frame::lead_at_once(const std::function<void()>& change) {
+    m_pages.top().active(false);
     change();
     take_up();
     take_colours();
@@ -404,6 +409,7 @@ void frame::toggle_queue() {
 // ---- What lies over the page or beside it -----------------------------------------------------------------------------
 
 void frame::open_flyout(const rect& button, bool above, flyout_look look, flyout::maker make) {
+    m_pages.top().active(false);
     m_flyout.open(button, above, std::move(look), std::move(make));
     go_over(m_flyout);
 }
@@ -413,6 +419,7 @@ bool frame::close_flyout() {
     m_flyout.close();
     hold({});
     come_back();
+    m_pages.top().active(page_active());
     return true;
 }
 
@@ -447,6 +454,7 @@ void frame::save() {
 void frame::ask(question q) {
     if (!m_signed_in || m_dialog.seen()) return;
     close_flyout();
+    m_pages.top().active(false);
     m_dialog.open(std::move(q));
     go_over(m_dialog, true);
     m_search.close(); // Windows' own field would lie over the dialog
@@ -561,6 +569,7 @@ float frame::step(passed t) {
     m_now_playing.still(!m_playing || m_way.moves());
     // Later: while Windows makes one it sends messages, and with each of them comes a step.
     if (m_tools.window && !m_search.is_open() && search_shows()) m_tools.box->post(m_alive, [this] { if (search_shows()) m_search.open(), arrange(); });
+    m_pages.top().active(page_active());
     if (const float was = m_queue_way.x; m_queue_way.step(t) || m_queue_way.x != was) {
         moving = true;
         arrange();

@@ -30,7 +30,7 @@ public:
     void text(const std::wstring& t);
     void select_all();
     void lock(bool on); // while the sign-in runs
-    void show(const rect& area, float scrolled); // the frame's place, and how far the page has scrolled
+    void show(const rect& area, float scrolled, std::optional<rect> clip = {}); // the frame's place, how far the page has scrolled, and where it may show
 
     void draw(painter& p, const paints& c) override;
     bool press(point at, mouse_press c) override; // beside the letters, on the frame

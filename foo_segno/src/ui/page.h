@@ -22,6 +22,8 @@ public:
     virtual cover_id coloured_by() const { return {}; }
     // The page is in front again, after another one. What it shows may have changed meanwhile.
     virtual void shown() {}
+    // Whether the page's own Windows child controls (such as a filter field) may be open over the panel.
+    virtual void active(bool) {}
     virtual void changed(change) {} // while it is in front
     // Its large cover, where it stands on the panel, if at least half of it is in sight (FB-UI-07).
     virtual std::optional<shown_cover> large() const { return {}; }
@@ -63,6 +65,7 @@ struct page_tools {
     const bool& leaving_album;                       // until the DJ has gone on it cannot be asked again
     service::life alive;                             // the frame's, for what goes on without the page that began it
     std::function<bool()> by_year;                   // whether an artist's albums are one list by year (FB-UI-12)
+    std::function<void(part&, int)> focus_stop;      // puts the keyboard on this stop of a page (e.g. a clicked child text field)
 
     // For the functions that the service calls: it does so outside of the window's messages. The box brings them in, so that the
     // time before them has passed for all that moves, and a frame comes after them.
