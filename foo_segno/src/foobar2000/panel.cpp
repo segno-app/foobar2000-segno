@@ -1,4 +1,5 @@
 #include "foobar2000/the_service.h"
+#include "look/measures.h"
 #include "ui/frame.h"
 #include "window/panel_window.h"
 
@@ -81,6 +82,7 @@ private:
                     return host.is_valid() && host->get_keyboard_shortcuts_enabled() && g_process_keydown_keyboard_shortcuts(key);
                 },
             .leave = [wnd] { return g_on_tab(wnd) != nullptr; },
+            .least = {segno::measure::panel_least_wide, segno::measure::panel_least_high},
             .steered = test_word(L"steered"),
             .moves = test_word(L"moving") ? std::optional(true) : test_word(L"still") ? std::optional(false) : std::nullopt,
         };

@@ -2,6 +2,7 @@
 #include "list_page.h"
 #include "test.h"
 #include "ui/root.h"
+#include "window/least_size.h"
 #include "window/panel_window.h"
 
 #include <commctrl.h>
@@ -66,7 +67,7 @@ struct lone_panel {
     std::unique_ptr<panel_window> content;
     HWND window;
 
-    lone_panel(HWND in, int top, int high) {
+    lone_panel(HWND in, int top, int high, SIZE least = {}) {
         const WNDCLASSW c{.lpfnWndProc = procedure, .lpszClassName = L"foo_segno_test"};
         RegisterClassW(&c);
         RECT r{};
@@ -75,7 +76,7 @@ struct lone_panel {
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
         content = std::make_unique<panel_window>(window, panel_options{
             .make = [this](painter& p, std::shared_ptr<post_box> b) { box = std::move(b); return std::make_unique<lone_part>(p, list); },
-            .steered = true, .moves = true});
+            .least = least, .steered = true, .moves = true});
         ShowWindow(window, SW_SHOW);
     }
     ~lone_panel() {
@@ -210,4 +211,141 @@ TEST(caption_shared, "The caption has a panel's colours while one is shown that 
         pump(100);
     }
     CHECK(!dark(w));
+}
+
+// ---- The smallest window ----------------------------------------------------------------------------------------------
+
+namespace {
+
+constexpr SIZE least{500, 300};
+
+// As in foobar2000: a layout below a toolbar of 40 pixels, and panels in the layout.
+struct layout_window : main_window {
+    HWND layout = child(window, 0);
+    const LONG_PTR procedure = GetWindowLongPtrW(window, GWLP_WNDPROC);
+    layout_window() { lay(); }
+    static HWND child(HWND in, int left) { return CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE, left, 0, 10, 10, in, nullptr, nullptr, nullptr); }
+    void lay() const {
+        RECT r{};
+        GetClientRect(window, &r);
+        SetWindowPos(layout, nullptr, 0, 40, r.right, r.bottom - 40, SWP_NOZORDER);
+    }
+    void fill(HWND panel, int share = 1) const {
+        RECT r{};
+        GetClientRect(layout, &r);
+        SetWindowPos(panel, nullptr, 0, 0, r.right / share, r.bottom, SWP_NOZORDER);
+    }
+    SIZE limit() const {
+        MINMAXINFO i{.ptMinTrackSize = {111, 22}};
+        SendMessageW(window, WM_GETMINMAXINFO, 0, reinterpret_cast<LPARAM>(&i));
+        return {i.ptMinTrackSize.x, i.ptMinTrackSize.y};
+    }
+    // The panel's room in the smallest window, in logical pixels.
+    SIZE room() const {
+        RECT all{}, r{};
+        GetWindowRect(window, &all), GetClientRect(window, &r);
+        const int dpi = static_cast<int>(GetDpiForWindow(window));
+        const SIZE to = limit();
+        return {MulDiv(to.cx - (all.right - all.left - r.right), 96, dpi), MulDiv(to.cy - (all.bottom - all.top - r.bottom) - 40, 96, dpi)};
+    }
+    bool free() const { return limit().cx == 111 && limit().cy == 22; }
+    bool left() const { return free() && GetWindowLongPtrW(window, GWLP_WNDPROC) == procedure; } // nobody stands in its messages
+    SIZE size() const {
+        RECT r{};
+        GetWindowRect(window, &r);
+        return {r.right - r.left, r.bottom - r.top};
+    }
+    SIZE sized(int wide, int high) const {
+        SetWindowPos(window, nullptr, 0, 0, wide, high, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return size();
+    }
+};
+bool same(SIZE a, SIZE b) { return a.cx == b.cx && a.cy == b.cy; }
+
+} // namespace
+
+TEST(least_held, "FB-UI-11: the window gets no smaller than its only panel needs, and what is asked of it otherwise stays") {
+    const layout_window w;
+    const HWND panel = w.child(w.layout, 0);
+    w.fill(panel);
+    least_size held(panel, least);
+    CHECK(w.free());
+    CHECK(held.hold() && !held.hold());
+    CHECK(same(w.room(), least));
+    const SIZE smallest = w.limit(); // the panels do not follow the window here
+    CHECK(same(w.sized(50, 50), smallest) && same(w.sized(800, 600), {800, 600}));
+    held.let_go();
+    CHECK(w.left() && w.sized(300, 200).cx == 300);
+}
+
+TEST(least_shared, "FB-UI-11: beside another panel, behind a tab and while it is hidden a panel holds nothing") {
+    const layout_window w;
+    const HWND panel = w.child(w.layout, 0);
+    w.fill(panel);
+    least_size held(panel, least);
+    CHECK(held.hold());
+    w.fill(panel, 2); // a second one got half of the splitter
+    CHECK(w.free() && !held.hold() && w.left());
+    w.fill(panel);
+    CHECK(w.free() && held.hold() && !w.free());
+    ShowWindow(w.layout, SW_HIDE); // nobody tells the panel
+    CHECK(w.free());
+    ShowWindow(w.layout, SW_SHOW);
+    CHECK(!w.free());
+    ShowWindow(panel, SW_HIDE);
+    CHECK(w.free());
+}
+
+TEST(least_two, "FB-UI-11: of two panels each lets go only for itself, and a window that closes first leaves nothing behind") {
+    auto w = std::make_unique<layout_window>();
+    const HWND panels[] = {w->child(w->layout, 0), w->child(w->layout, 0)};
+    for (const HWND p : panels) w->fill(p);
+    least_size other(panels[1], least);
+    {
+        least_size one(panels[0], {400, 700});
+        CHECK(one.hold() && other.hold());
+        CHECK(same(w->room(), {500, 700}));
+    }
+    CHECK(same(w->room(), least));
+    w.reset();
+    CHECK(!other.hold());
+}
+
+TEST(least_grows, "FB-UI-11: a window that is too small when the panel comes grows once, and not one that the user has locked, minimised or maximised") {
+    const layout_window w;
+    const HWND panel = w.child(w.layout, 0);
+    const SIZE before = w.sized(300, 200);
+    w.lay(), w.fill(panel);
+    least_size held(panel, least);
+    CHECK(held.hold());
+    const LONG_PTR style = GetWindowLongPtrW(w.window, GWL_STYLE);
+    SetWindowLongPtrW(w.window, GWL_STYLE, style & ~WS_THICKFRAME);
+    held.grow();
+    CHECK(same(w.size(), before));
+    SetWindowLongPtrW(w.window, GWL_STYLE, style);
+    const SIZE smallest = w.limit(); // the panel does not follow the window here
+    held.grow();
+    CHECK(same(w.size(), smallest) && smallest.cx > before.cx);
+    ShowWindow(w.window, SW_SHOWMINNOACTIVE);
+    held.grow();
+    CHECK(IsIconic(w.window));
+}
+
+TEST(least_panel, "FB-UI-11: a panel that is shown grows its window, holds it, and lets go when it is hidden and when it ends") {
+    const layout_window w;
+    w.sized(300, 200), w.lay();
+    {
+        const lone_panel p(w.layout, 0, 10, least);
+        CHECK(w.free());
+        w.fill(p.window);
+        pump(100);
+        CHECK(!w.free() && w.size().cx > 300 && w.sized(1, 1).cx > 300);
+        w.lay(), w.fill(p.window);
+        ShowWindow(p.window, SW_HIDE);
+        CHECK(w.left());
+        ShowWindow(p.window, SW_SHOW);
+        pump(100);
+        CHECK(!w.free());
+    }
+    CHECK(w.left());
 }

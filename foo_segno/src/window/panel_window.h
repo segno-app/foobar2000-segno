@@ -4,6 +4,7 @@
 #include "ui/root.h"
 #include "window/automation.h"
 #include "window/caption.h"
+#include "window/least_size.h"
 #include "window/screen_clock.h"
 #include "window/surface.h"
 #include "window/tooltip.h"
@@ -14,6 +15,7 @@ struct panel_options {
     std::function<std::unique_ptr<root>(painter&, std::shared_ptr<post_box>)> make; // what the window shows
     std::function<bool(WPARAM key)> shortcut; // a key for foobar2000; true: it was one of its shortcuts
     std::function<bool()> leave;              // gives the keyboard to the next panel; false: there is none
+    SIZE least{};                             // logical pixels; the window gets no smaller while it holds only this (FB-UI-11)
     // For scripts/drive.ps1 and the unit tests, which steer the panel with posted messages: the real mouse does not matter then,
     // and the window's properties "frames" and "spent" count what was drawn and the microseconds it took.
     bool steered = false;
@@ -57,6 +59,7 @@ private:
     const std::unique_ptr<root> m_root;
     automation m_automation;
     caption m_caption;
+    least_size m_least;
     tooltip m_tooltip;
     LARGE_INTEGER m_last{};
     bool m_still = false; // Windows' animations are off (FB-UI-07)

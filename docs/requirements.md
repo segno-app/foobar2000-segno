@@ -53,6 +53,11 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-UI-08 | It works at 100 to 200 % scaling, on several screens with different scaling, and from 900 × 608 logical pixels, which is what the smallest window leaves. From 900 on the queue stands beside the page: the page keeps at least 640, the queue has what is left, from 260 to its usual or chosen width, and nothing is cut off or covered. In a narrower panel, beside other panels, the queue lies over the page. | T, V |
 | FB-UI-09 | A page or part knows nothing of the panel that hosts it, so that a part can also become a panel of its own. | T |
 | FB-UI-10 | Now Playing and the menu of the playing song offer a rating only while an album plays: the song is in an album block of the queue (REQ-QUE-02). For a song that stands alone in the queue they show no stars. | T, V |
+| FB-UI-11 | While the panel alone fills Columns UI's layout, foobar2000's window gets no smaller than leaves the panel 900 × 608 logical pixels. With the caption that is 900 × 640, the smallest window of Segno's Windows app. A window that was left smaller grows once. Beside other panels, in splitters or tabs, there is no limit. | T, S |
+
+Columns UI has no smallest window and asks no panel for one: splitters only divide their own room by such limits, and would push other
+panels out of sight. FB-UI-11 therefore stands in the messages of foobar2000's window (`SetWindowSubclass`) and only ever raises the
+smallest size in Windows' question for it, `WM_GETMINMAXINFO`.
 
 ## 4. foobar2000
 
