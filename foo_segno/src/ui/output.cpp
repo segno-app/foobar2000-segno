@@ -104,12 +104,13 @@ flyout_content devices_of(service& s) {
     return all;
 }
 
-std::wstring news_of_device(const live& l, int64_t place) {
+std::wstring news_of_device(const live& l, int64_t place, bool brief) {
     if (!l.moving_to.empty()) {
         const auto to = std::ranges::find(l.devices, l.moving_to, &live::device::id);
         if (to != l.devices.end()) return to->here ? L"Starting on this PC…" : L"Moving to " + to->name + L"…";
     }
-    return l.lost ? l.lost->name + L" is offline · stopped at " + place_in_song(place) : L"";
+    if (!l.lost) return L"";
+    return l.lost->name + L" is offline" + (brief ? L"" : L" · stopped at " + place_in_song(place));
 }
 
 } // namespace segno

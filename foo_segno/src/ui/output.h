@@ -46,7 +46,7 @@ struct flyout_content;
 flyout_look devices_look();
 flyout_content devices_of(service& s);
 
-// In the place of the artist while the music is on its way to a device, or after one was lost; else empty.
-std::wstring news_of_device(const live& l, int64_t place);
+// In the place of the artist while the music is on its way to a device, or after one was lost; else empty. brief: without the place.
+std::wstring news_of_device(const live& l, int64_t place, bool brief = false);
 
 } // namespace segno

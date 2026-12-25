@@ -15,6 +15,8 @@ namespace {
 
 void click(part& p, point at) { p.press(at, false), p.release(at); }
 
+bool same(const rect& a, const rect& b) { return near_to(a.left, b.left) && near_to(a.top, b.top) && near_to(a.right, b.right) && near_to(a.bottom, b.bottom); }
+
 std::vector<tile> covers_of(int n) {
     std::vector<tile> all;
     for (int i = 0; i < n; ++i) all.push_back({.cover = {"17." + std::to_string(i)}, .name = L"Album", .album_id = "x" + std::to_string(i)});
@@ -270,6 +272,58 @@ TEST(waveforms_again_in_frame, "FB-UI-03: the player bar and Now Playing, and it
     b.segno.tell(change::connection);
     b.settle();
     CHECK(b.segno.count("waveform") == 2);
+}
+
+struct tile_bench : bench {
+    int opened = 0;
+    player_bar bar{f.tools(), [this] { ++opened; }, [](const rect&) {}};
+    rect at(float wide) { return bar.place({0, 836, wide, 900}), bar.told(0).at; }
+    void title(std::wstring words) { segno.now.now->title = std::move(words), bar.changed(change::live); }
+};
+
+TEST(player_tile, "FB-UI-03: the playing song stands on a tile as wide as its words, which never reaches the buttons and opens Now Playing") {
+    tile_bench b;
+    b.title(L"Rain");
+    const auto& now = *b.segno.now.now;
+    const float words = std::ceil(b.p.text_width(type::minor, now.artist + L" · " + now.album));
+    CHECK(words > b.p.text_width(type::strong, L"Rain") && same(b.at(1400), {26, 842, 84 + words + 20, 894}));
+    b.title(std::wstring(80, L'W'));
+    const rect at_once_wide = b.bar.told(0).at; // not only with the next change of size
+    CHECK(same(at_once_wide, b.at(1400)));
+    CHECK(b.at(1800).right == 426 && b.at(900).right == 226);
+    for (const float wide : {900.f, 1299.f, 1300.f, 1400.f, 1600.f, 1800.f}) {
+        const float right = b.at(wide).right; // told by the bar itself, before its next button
+        CHECK(right + 8 <= b.bar.told(1).at.left && right > 200);
+    }
+    click(b.bar, {150, 868});
+    CHECK(b.opened == 1);
+    b.segno.empty();
+    b.bar.changed(change::live);
+    CHECK(same(b.at(1400), {32, 848, 72, 888})); // only a plate
+}
+
+TEST(player_tile_paints, "FB-UI-03: the tile has the playing cover's colours on every page, and under the pointer only its cover is darker") {
+    tile_bench b;
+    b.title(std::wstring(40, L'i'));
+    const rect r = b.at(1400);
+    sheet s(1400, 900);
+    b.p.use(s.dc.Get());
+    paints c = page_paints({colour::from_rgb(0, 0, 255), colour::from_rgb(255, 255, 255), colour::from_rgb(0, 255, 255)});
+    put_tile(c, cover_palette{colour::from_rgb(200, 0, 0), colour::from_rgb(255, 255, 255), colour::from_rgb(0, 255, 0)});
+    const auto draw = [&] { s.draw([&] { b.bar.draw(b.p, c); }); };
+    for (int i = 0; i < 3; ++i) draw(), b.settle(); // its cover comes
+    const int inside_x = static_cast<int>(r.right) - 6, y = 868;
+    CHECK(s.red(inside_x, y) == 200 && s.red(static_cast<int>(r.right) + 3, y) == 0);
+    CHECK(s.green(static_cast<int>(r.right) - 1, y) > 10); // its hairline
+    const int cover = s.red(52, 852);
+    b.bar.hover(point{150, 868});
+    b.bar.step(at_once);
+    draw();
+    CHECK(s.red(inside_x, y) == 200 && s.red(52, 852) < cover * 2 / 3 && cover > 60);
+    b.segno.empty();
+    b.bar.changed(change::live);
+    draw();
+    CHECK(s.red(76, 868) == 0 && s.green(600, 868) == 0); // neither tile nor waveform
 }
 
 TEST(time_goes_on, "FB-Q-01: the time beside the waveform needs a frame each second, and none while the song is paused") {

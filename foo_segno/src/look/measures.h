@@ -52,7 +52,9 @@ constexpr float player = 64;
 constexpr float player_cover = 40;
 constexpr float player_play = 40, player_button = 32;
 constexpr float player_wave = 480, player_wave_high = 32;
-constexpr float player_song = 352, player_song_narrow = 190;
+constexpr float tile_around = 6, tile_corner = 8; // the tile with the playing song: round its cover
+constexpr float tile_gap = 12, tile_end = 20, tile_end_narrow = 10; // from the cover to the words, and after them
+constexpr float tile_most = 400, tile_most_narrow = 200, tile_apart = 8; // as wide as its words, and clear of the buttons
 constexpr float player_narrow = 1300;  // in a narrower panel song, waveform and volume give way
 constexpr float player_others = 752;   // what all but the waveform takes then
 constexpr float player_volume = 100, player_volume_narrow = 64;

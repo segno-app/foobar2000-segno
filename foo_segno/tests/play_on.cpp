@@ -57,7 +57,7 @@ TEST(play_on_lost, "REQ-CON-09: a device that Segno lost is said with the place 
     b.segno.now.state = live::state::paused;
     b.segno.now.devices.erase(b.segno.now.devices.begin() + 1);
     b.segno.now.devices[0].plays = false;
-    CHECK(news_of_device(b.segno.live(), 101000) == L"Pixel 9 is offline · stopped at 1:41");
+    CHECK(news_of_device(b.segno.live(), 101000) == L"Pixel 9 is offline · stopped at 1:41" && news_of_device(b.segno.live(), 101000, true) == L"Pixel 9 is offline");
     CHECK(rows_of(b.segno) == L"This PC, Kitchen, " && devices_of(b.segno).note.empty());
     CHECK(device_of(b.segno.live())->offline && playing_sign(b.segno.live()) == device_sign(device_kind::phone));
     b.segno.tell(change::live);

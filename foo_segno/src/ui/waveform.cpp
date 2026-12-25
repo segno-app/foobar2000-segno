@@ -102,6 +102,7 @@ std::vector<float> waveform::in_parts(std::span<const float> values, int n) {
 void waveform::draw(painter& p, const paints& c) {
     const rect& r = area();
     const bool floor = m_look == look::on_the_floor;
+    if (!floor && !m_tools.segno.live().now) return;
     const int n = bars();
     const float pitch = floor ? width(r) / static_cast<float>(n) : wave_pitch, wide = floor ? pitch * wave_floor_bar : wave_bar;
     const float least = wide; // round, so never lower than wide
