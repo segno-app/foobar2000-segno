@@ -43,10 +43,7 @@ void start_buttons::draw(painter& p, const paints& c) {
         draw_pointed(p, half, {a.left, a.top, w.right, a.bottom}, corner, c.plate_on);
         p.uncut();
     }
-    {
-        const painter::moved faint(p, 0.4f, 0, 0);
-        p.box(at(w.left, w.top, 1, height(w)), 0, c.ground);
-    }
+    p.box(at(w.left, w.top, 1, height(w)), 0, c.on_accent_line);
     for (const int half : {play, ways})
         if (stop() == half) p.edge(grown(m_buttons[half].at, 3), corner + 3, focus_line, c.ink);
     p.icon(m_word == L"Pause" ? sign_pause : sign_play, {a.left + word_button_side + 7, centre(a).y}, 14, ink);

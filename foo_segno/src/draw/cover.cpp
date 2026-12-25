@@ -26,7 +26,7 @@ void draw_no_artist(painter& p, const paints& c, const rect& r) {
 }
 
 void draw_ring(painter& p, point middle, float across, float line, float part, const colour& heard, const colour& rest) {
-    p.ring(middle, (across - line) / 2, line, 1, rest);
+    p.ring(middle, (across - line) / 2, high_contrast() ? 1 : line, 1, rest); // there the two parts differ by more than their colour
     p.ring(middle, (across - line) / 2, line, part, heard);
 }
 

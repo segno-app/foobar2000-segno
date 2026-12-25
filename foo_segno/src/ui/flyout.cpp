@@ -79,7 +79,7 @@ void flyout_rows::draw(painter& p, const paints& c) {
             const float second = left + (one.below_sign ? sign_back + 6 : 0);
             if (one.below_sign) p.icon(one.below_sign, {left + sign_back / 2, y + 9}, sign_back, c.ink_secondary);
             p.text(type::minor, one.below, {second, y + 1, right, y + 17}, c.ink_secondary);
-            if (one.sign) p.icon(one.sign, {left + row_sign / 2, y - 9}, row_sign, c.accent_text), left += row_sign + 6;
+            if (one.sign) p.icon(one.sign, {left + row_sign / 2, y - 9}, row_sign, one.sign_away ? c.ink_secondary : c.accent_text), left += row_sign + row_sign_gap;
             p.text(type::body, one.words, {left, y - 19, right, y + 1}, ink);
             continue;
         }

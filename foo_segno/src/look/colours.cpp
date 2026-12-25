@@ -51,8 +51,11 @@ paints inked(colour ink) {
     p.ink_off = clear(ink, 0.28f);
     p.plate = p.row = clear(ink, 0.06f);
     p.plate_on = clear(ink, 0.10f);
+    p.row_on = clear(ink, 0.09f);
     p.track = p.volume_rest = clear(ink, 0.22f);
     p.star = clear(ink, 0.38f);
+    p.strip_track = clear(ink, 0.16f);
+    p.dj_sign = clear(ink, 0.75f);
     p.pane = clear(ink, 0.03f);
     p.pane_over = clear(ink, 0.06f);
     p.bar_line = clear(ink, 0.06f);
@@ -79,11 +82,6 @@ paints inked(colour ink) {
     return p;
 }
 
-bool high_contrast() {
-    HIGHCONTRASTW h{.cbSize = sizeof h};
-    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof h, &h, 0) && (h.dwFlags & HCF_HIGHCONTRASTON);
-}
-
 paints desktop_paints() {
     auto of = [](int index) {
         const COLORREF c = GetSysColor(index);
@@ -98,11 +96,12 @@ paints desktop_paints() {
     p.behind = clear(ground, 0.5f);
     p.mark = p.play = p.play_pointed = p.play_row = p.field = p.field_here = ground;
     p.ink = p.ink_secondary = p.ink_faint = p.ink_button = p.ink_quiet = p.bar_line = p.grip = p.scroll_bar = p.cover_sign = p.cover_edge = ink;
-    p.star = p.mark_ink = p.field_edge = p.field_line = p.fault = ink;
-    p.ink_off = p.track = p.volume_rest = p.mark_track = p.play_track = p.wave_top = p.wave_foot = of(COLOR_GRAYTEXT);
+    p.star = p.dj_sign = p.mark_ink = p.field_edge = p.field_line = p.fault = ink;
+    p.ink_off = p.track = p.strip_track = p.volume_rest = p.mark_track = p.play_track = p.wave_top = p.wave_foot = of(COLOR_GRAYTEXT);
     p.accent = p.accent_text = p.round = p.volume = chosen;
     p.on_accent = p.on_round = of(COLOR_HIGHLIGHTTEXT);
-    p.plate = p.plate_on = p.row = clear(chosen, 0.35f);
+    p.plate = p.plate_on = p.row = p.row_on = clear(chosen, 0.35f);
+    p.on_accent_line = clear(ground, 0.4f);
     return p;
 }
 
@@ -114,10 +113,16 @@ const now_playing_colours standard_now_playing{
 
 album_colours colours_of(const accent& a) { return {mixer::of(a.raw), mixer::of(a.text), mixer::of(a.on_accent), mixer::of(a.backdrop)}; }
 
+bool high_contrast() {
+    HIGHCONTRASTW h{.cbSize = sizeof h};
+    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof h, &h, 0) && (h.dwFlags & HCF_HIGHCONTRASTON);
+}
+
 paints page_paints(const album_colours& c) {
     if (high_contrast()) return desktop_paints();
     paints p = inked(white);
     p.ground = quiet_ground;
+    p.on_accent_line = clear(quiet_ground, 0.4f);
     p.glow = clear(c.backdrop, 0.30f);
     p.foot = p.bar = quiet_foot;
     p.accent = p.round = p.volume = c.raw;
@@ -135,14 +140,15 @@ paints now_playing_paints(const now_playing_colours& c) {
     paints p = inked(c.ink);
     p.ink = c.ink;
     p.ink_secondary = p.ink_faint = p.ink_quiet = p.star = clear(c.ink, 0.75f);
-    p.ink_button = p.ink_sign = p.volume = clear(c.ink, 0.9f);
+    p.ink_button = p.ink_sign = p.dj_sign = p.volume = clear(c.ink, 0.9f);
     p.plate = clear(c.ink, 0.12f);
-    p.row = p.plate_on = clear(c.ink, 0.1f);
-    p.track = clear(c.ink, 0.24f);
+    p.row = p.row_on = p.plate_on = clear(c.ink, 0.1f);
+    p.track = p.strip_track = clear(c.ink, 0.24f);
     p.volume_rest = clear(c.ink, 0.25f);
     p.cover_tile = clear(c.ink, 0.09f);
     p.cover_sign = clear(c.ink, 0.35f);
     p.ground = p.bar = p.on_round = p.on_accent = c.ground; // flat: no light and no foot
+    p.on_accent_line = clear(c.ground, 0.4f);
     p.shade = clear(black, 0.42f);
     p.accent = p.accent_text = p.chosen = c.accent;
     p.round = c.ink;

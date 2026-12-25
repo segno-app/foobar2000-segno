@@ -289,7 +289,7 @@ void song_list::draw(painter& p, const paints& c) {
 void song_list::draw_line(painter& p, const paints& c, size_t i) const {
     const song_line& l = m_lines[i];
     const rect r = place_of(i);
-    if (l.of != song_line::kind::disc && is_selected(i)) p.box(r, corner, c.plate_on);
+    if (l.of != song_line::kind::disc && is_selected(i)) p.box(r, corner, c.row_on);
     else if (l.best) draw_best(p, c, r, m_hover.pointed().index == static_cast<int>(i));
     else if (m_hover.pointed().index == static_cast<int>(i)) p.box(r, corner, c.row);
     if (m_chosen == static_cast<int>(i) && (m_keys || !is_selected(i)) && stop() == 0) p.edge(r, corner, focus_line, c.ink);

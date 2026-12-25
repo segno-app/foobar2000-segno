@@ -20,6 +20,7 @@ struct flyout_row {
     wchar_t sign = 0, below_sign = 0;  // before the words, in the album's colour; before the second line
     std::function<void(painter&, const paints&, const rect&)> end; // a second picture, as wide as in flyout_look
     std::wstring tip;
+    bool sign_away = false;            // it is another device's, so it is quieter (design guide §5)
     std::wstring sign_words;           // what the sign says, for a screen reader
 };
 struct flyout_look {

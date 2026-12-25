@@ -32,7 +32,7 @@ static void draw_strip(painter& p, const paints& c, pictures& covers, const earl
         if (!alone) p.edge(grown(cover, 2), 6, 1.5f, c.ink_button);
         if (one.song_count < 2) continue;
         const rect track = at(cover.left, cover.bottom + 4, strip_cover, 2);
-        p.box(track, 1, c.track);
+        p.box(track, 1, c.strip_track);
         if (q.done > 0) p.box({track.left, track.top, track.left + strip_cover * std::min(1.f, static_cast<float>(q.done) / static_cast<float>(one.song_count)), track.bottom}, 1, c.ink_button);
     }
     // The menu's own ground comes over it step by step where it goes on.
@@ -58,7 +58,7 @@ flyout_content queues_of(const page_tools& t, std::function<void()> save) {
         flyout_row row{.id = q.id, .words = q.title.empty() ? L"Queue" : q.title, .below = plays ? L"now" : q.played_at ? gone_by(q.played_at, std::time(nullptr), true) : L" "};
         row.run = [&s, id = q.id, now] { if (!now) s.go_on_with(id); };
         row.lit = now;
-        if (now) row.sign = playing_sign(l), row.sign_words = playing_words(l); // which say the device too
+        if (now) row.sign = playing_sign(l), row.sign_words = playing_words(l), row.sign_away = device_of(l).has_value(); // the words say the device too
         else if (q.played_by) row.below_sign = device_sign(*q.played_by), row.tip = q.device.empty() ? L"This PC" : q.device;
         row.end = [&covers = t.covers, q](painter& p, const paints& c, const rect& r) { draw_strip(p, c, covers, q, r); };
         all.rows.push_back(std::move(row));

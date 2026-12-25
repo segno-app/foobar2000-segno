@@ -47,12 +47,14 @@ struct paints {
     colour ground, glow, foot; // the ground's colour, the light in it, and what it turns to at the foot
     colour shade;              // under the large cover
     colour ink, ink_secondary, ink_faint, ink_button, ink_sign, ink_quiet, ink_off; // sign: Previous and Next; quiet: Shuffle and Repeat, off
-    colour accent, accent_text, on_accent;
+    colour accent, accent_text, on_accent, on_accent_line; // line: between the halves of Play
     colour chosen;                 // the sign of Shuffle and Repeat, on
     colour round, on_round;        // the round Play button and its sign
     colour volume, volume_rest;
-    colour plate, plate_on, row; // under a button: pointed at, on; under a row that is pointed at
+    colour plate, plate_on, row, row_on; // under a button: pointed at, on; under a row: pointed at, selected
     colour track, star;        // what has not played yet, and a star not given
+    colour strip_track;        // the same under the cover of an earlier queue
+    colour dj_sign;            // of a DJ that is not on
     colour pane, pane_over;    // laid over the queue beside the page, and over it
     colour bar, bar_line;      // the player bar
     colour grip, scroll_bar;
@@ -66,7 +68,8 @@ struct paints {
     colour wave_top, wave_foot;
     bool operator==(const paints&) const = default;
 };
-// With Windows' high contrast on, both give the desktop's own colours (REQ-COL-08).
+bool high_contrast();
+// With it on, both give the desktop's own colours (REQ-COL-08).
 paints page_paints(const album_colours&);
 paints now_playing_paints(const now_playing_colours&);
 

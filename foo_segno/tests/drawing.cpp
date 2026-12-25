@@ -27,6 +27,13 @@ TEST(cover_shape, "Design guide §4: a cover has round corners by its size, and 
     CHECK(s.red(100, 10) > 0x85 && s.red(100, 12) == 0x80); // the edge is one pixel
 }
 
+TEST(strengths, "Design guide §4, §6, §10: how strong the dark on a cover in a row, a selected row, an earlier queue's track and a DJ's sign are; Now Playing keeps its own") {
+    const paints c = page_paints(standard_album), n = now_playing_paints(standard_now_playing);
+    const auto strength = [](const colour& of) { return std::lround(of.d2d().a * 100); };
+    CHECK(strength(c.play_row) == 45 && strength(c.row_on) == 9 && strength(c.strip_track) == 16 && strength(c.dj_sign) == 75);
+    CHECK(n.row_on == n.plate_on && n.strip_track == n.track && n.dj_sign == n.ink_button);
+}
+
 TEST(cover_missing, "Design guide §4: a missing cover is a quiet tile with a sign") {
     painter p;
     sheet s(100, 100);

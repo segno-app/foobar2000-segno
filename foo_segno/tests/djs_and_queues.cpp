@@ -91,6 +91,10 @@ TEST(queues_rows, "REQ-QUE-05, design guide §6: each queue says when it was pla
     CHECK(rows_of(all) == L"*The Long Red Hour, Night Swim | now, Sunday walk | 17 minutes ago, Terraces | 3 hours ago, Queue | 3 days ago, "
         || rows_of(all).find(L"Terraces | yesterday") != std::wstring::npos); // just after midnight
     CHECK(all.rows[0].sign && !all.rows[0].below_sign && all.rows[1].below_sign && all.rows[1].tip == L"Pixel 9" && all.rows[2].tip == L"This PC" && !all.rows[3].below_sign);
+    CHECK(!all.rows[0].sign_away);
+    b.segno.now.elsewhere = L"Pixel 9";
+    CHECK(queues_of(b.f.tools(), [] {}).rows[0].sign_away); // in the second ink (§5)
+    b.segno.now.elsewhere.clear();
     b.click(queues);
     b.click(queue_row(0));
     CHECK(b.segno.count("go on") == 0);
