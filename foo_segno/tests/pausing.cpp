@@ -28,6 +28,27 @@ TEST(paused_cover, "FB-UI-07: while the music is paused Now Playing's cover is a
     CHECK(width(page.shaded()) == width(cover) && s.red(x, y) == full);
 }
 
+TEST(paused_opened, "FB-UI-07: opened while the music is paused, Now Playing's cover appears with the page and is there in full") {
+    const auto opened = [](bool moving) {
+        bench b({}, true, 1400, 890);
+        b.segno.press(service::button::pause), b.settle();
+        sheet s(1400, 890);
+        b.p.use(s.dc.Get());
+        const auto draw = [&] { s.draw([&] { b.f.draw(); }); };
+        draw();
+        b.f.show_now_playing(true);
+        if (moving)
+            for (int i = 0; i < 100; ++i) b.segno.pass(0.02), b.box->deliver(), b.f.step({0.02f, false}), draw();
+        for (int i = 0; i < 2; ++i) b.settle(), draw(); // the first drawing asks for the cover
+        const point m = centre(b.f.parts()[0]->told(1).at);
+        std::vector<int> all;
+        for (int y = -200; y <= 260; y += 20) all.push_back(s.red(static_cast<int>(m.x), static_cast<int>(m.y) + y)), all.push_back(s.green(static_cast<int>(m.x), static_cast<int>(m.y) + y));
+        b.p.use(nullptr);
+        return all; // the cover and the shadow under it
+    };
+    CHECK(opened(true) == opened(false));
+}
+
 TEST(play_turns, "FB-UI-07: Play turns into Pause and back, and then asks for no more steps") {
     bench b;
     transport t(b.f.tools(), {.play = 58, .play_sign = 24, .sign = 20, .sign_quiet = 17, .button = 36});

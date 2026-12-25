@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace segno {
 
@@ -81,6 +82,15 @@ painter::moved::moved(painter& p, float opacity, float dx, float dy) : m_p(p), m
     p.m_dc->SetTransform(D2D1::Matrix3x2F::Translation(dx, dy) * *D2D1::Matrix3x2F::ReinterpretBaseType(&m_place));
 }
 painter::moved::~moved() {
+    m_p.m_opacity = m_opacity;
+    m_p.m_dc->SetTransform(m_place);
+}
+
+painter::afresh::afresh(painter& p) : m_p(p), m_opacity(std::exchange(p.m_opacity, 1.f)) {
+    p.m_dc->GetTransform(&m_place);
+    p.m_dc->SetTransform(D2D1::Matrix3x2F::Identity());
+}
+painter::afresh::~afresh() {
     m_p.m_opacity = m_opacity;
     m_p.m_dc->SetTransform(m_place);
 }

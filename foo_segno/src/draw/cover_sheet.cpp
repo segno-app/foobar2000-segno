@@ -22,20 +22,17 @@ static ComPtr<ID2D1Bitmap1> painted(painter& p, float side, float dpi, auto&& dr
     dc->CreateBitmap({pixels, pixels}, nullptr, 0,
         D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET, {DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, dpi, dpi), &made);
     if (!made) return made;
+    const painter::afresh whole(p); // the first time can be while the page appears
     ComPtr<ID2D1Image> target;
-    D2D1_MATRIX_3X2_F place{};
     float dpi_x = 0, dpi_y = 0;
     dc->GetDpi(&dpi_x, &dpi_y);
     dc->GetTarget(&target);
-    dc->GetTransform(&place);
     dc->SetTarget(made.Get());
     dc->SetDpi(dpi, dpi);
-    dc->SetTransform(D2D1::Matrix3x2F::Identity());
     dc->Clear();
     draw();
     dc->SetTarget(target.Get());
     dc->SetDpi(dpi_x, dpi_y);
-    dc->SetTransform(place);
     return made;
 }
 

@@ -48,6 +48,20 @@ public:
         D2D1_MATRIX_3X2_F m_place{};
     };
 
+    // Until it goes, everything is drawn in its own place and strength, whatever stands around it: for a picture that is kept.
+    class afresh {
+    public:
+        explicit afresh(painter& p);
+        ~afresh();
+        afresh(const afresh&) = delete;
+        afresh& operator=(const afresh&) = delete;
+
+    private:
+        painter& m_p;
+        float m_opacity;
+        D2D1_MATRIX_3X2_F m_place{};
+    };
+
     // Until it goes, everything is drawn only within a circle. A layer as large as the panel: only while something moves.
     class within_circle {
     public:
