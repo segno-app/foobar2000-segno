@@ -24,6 +24,8 @@ constexpr GUID guid_pages_as_windows = {0xb05a2e91, 0x4d3f, 0x47c8, {0xa6, 0x72,
 constexpr GUID guid_pages_dark = {0x93d7c16e, 0xe82a, 0x4f09, {0xb4, 0x5b, 0x67, 0x20, 0xda, 0x1f, 0x8c, 0x3e}};
 constexpr GUID guid_pages_light = {0x4e8b60f7, 0x359c, 0x42d1, {0x97, 0xe8, 0xb3, 0x4a, 0x76, 0x0d, 0xc5, 0x21}};
 constexpr GUID guid_newest_first = {0x5e3e3b32, 0xa3a9, 0x4ee0, {0x83, 0x0f, 0xf3, 0x4c, 0xd2, 0x78, 0xe7, 0x4e}};
+constexpr GUID guid_by_year = {0x7ad3c085, 0x16f4, 0x4b29, {0x8e, 0x50, 0xc9, 0x1b, 0x62, 0xd7, 0x04, 0xaf}};
+constexpr GUID guid_by_year_entry = {0xe1590b7c, 0xa84e, 0x4d62, {0xb3, 0x17, 0x5f, 0x2c, 0x98, 0x0a, 0xd6, 0x43}};
 
 cfg_var_modern::cfg_bool cfg_queue_open(guid_queue_open, false);
 cfg_var_modern::cfg_int cfg_queue_width(guid_queue_width, 0); // logical pixels, 0: the usual width
@@ -31,6 +33,7 @@ cfg_var_modern::cfg_bool cfg_details_folded(guid_details_folded, false);
 cfg_var_modern::cfg_int cfg_album_order(guid_album_order, 0); // as in segno::album_order
 cfg_var_modern::cfg_int cfg_pages(guid_pages, 0); // light or dark: as in page_modes
 cfg_var_modern::cfg_bool cfg_newest_first(guid_newest_first, false);
+cfg_var_modern::cfg_bool cfg_by_year(guid_by_year, false);
 
 segno::album_order order_of(int64_t n) { return n < 0 || n > static_cast<int64_t>(segno::album_order::title) ? segno::album_order::added : static_cast<segno::album_order>(n); }
 
@@ -46,32 +49,59 @@ bool pages_are_light() { return cfg_pages.get() == as_windows ? segno::windows_i
 
 std::set<segno::panel_window*> panels; // those that are there
 
-// Preferences > Advanced > Display > Segno (FB-UI-02). The SDK's own entries tell nobody that they changed.
-class pages_entry : public advconfig_entry_checkbox_v2 {
+// Preferences > Advanced > Display > Segno (FB-UI-02, FB-UI-12). The SDK's own entries tell nobody that they changed.
+class entry : public advconfig_entry_checkbox_v2 {
 public:
-    pages_entry(const char* name, const GUID& id, page_modes mode) : m_name(name), m_id(id), m_mode(mode) {}
+    entry(const char* name, const GUID& id, double place) : m_name(name), m_id(id), m_place(place) {}
     void get_name(pfc::string_base& out) override { out = m_name; }
     GUID get_guid() override { return m_id; }
     GUID get_parent() override { return guid_segno_branch; }
-    double get_sort_priority() override { return static_cast<double>(m_mode); }
-    bool is_radio() override { return true; }
-    bool get_default_state() override { return m_mode == as_windows; }
+    double get_sort_priority() override { return m_place; }
     void reset() override { set_state(get_default_state()); }
-    bool get_state() override { return cfg_pages.get() == m_mode; }
-    void set_state(bool on) override {
-        if (!on || get_state()) return; // the one that is chosen instead says so itself
-        cfg_pages.set(m_mode);
+
+protected:
+    static void tell() {
         for (auto* const p : panels) p->settings_changed();
     }
 
 private:
     const char* const m_name;
     const GUID m_id;
+    const double m_place;
+};
+
+class pages_entry : public entry {
+public:
+    pages_entry(const char* name, const GUID& id, page_modes mode) : entry(name, id, static_cast<double>(mode)), m_mode(mode) {}
+    bool is_radio() override { return true; }
+    bool get_default_state() override { return m_mode == as_windows; }
+    bool get_state() override { return cfg_pages.get() == m_mode; }
+    void set_state(bool on) override {
+        if (!on || get_state()) return; // the one that is chosen instead says so itself
+        cfg_pages.set(m_mode);
+        tell();
+    }
+
+private:
     const page_modes m_mode;
+};
+
+class by_year_entry : public entry {
+public:
+    by_year_entry() : entry("An artist's albums in one list by year, not by kind", guid_by_year_entry, 10) {}
+    bool is_radio() override { return false; }
+    bool get_default_state() override { return false; }
+    bool get_state() override { return cfg_by_year.get(); }
+    void set_state(bool on) override {
+        if (on == get_state()) return;
+        cfg_by_year.set(on);
+        tell();
+    }
 };
 advconfig_branch_factory g_segno_branch("Segno", guid_segno_branch, advconfig_entry::guid_branch_display, 0);
 service_factory_single_t<pages_entry> g_pages_as_windows("Pages dark or light as Windows", guid_pages_as_windows, as_windows);
 service_factory_single_t<pages_entry> g_pages_dark("Dark pages", guid_pages_dark, dark), g_pages_light("Light pages", guid_pages_light, light);
+service_factory_single_t<by_year_entry> g_by_year;
 
 // Main thread only. Columns UI makes it and holds a reference to it while its window exists.
 class panel : public uie::container_uie_window_v3 {
@@ -119,7 +149,7 @@ private:
                         cfg_album_order.set(static_cast<int64_t>(m.order));
                         cfg_newest_first.set(m.newest_first);
                     };
-                    return std::make_unique<segno::frame>(p, the_service(), std::move(box), wnd, memory, remember, pages_are_light);
+                    return std::make_unique<segno::frame>(p, the_service(), std::move(box), segno::frame_host{.window = wnd, .memory = memory, .remember = remember, .light = pages_are_light, .by_year = [] { return cfg_by_year.get(); }});
                 },
             .shortcut =
                 [this](WPARAM key) {

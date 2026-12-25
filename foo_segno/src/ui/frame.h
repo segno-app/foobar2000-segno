@@ -23,6 +23,15 @@
 
 namespace segno {
 
+// What foobar2000's side gives the frame. light and by_year are asked again after windows_colours_changed().
+struct frame_host {
+    HWND window = nullptr; // where a page puts controls of Windows, and what a menu opens at; null in tests without one
+    frame_memory memory;
+    std::function<void(const frame_memory&)> remember = [](const frame_memory&) {};
+    std::function<bool()> light = [] { return false; };   // whether pages without colours of their own are light
+    std::function<bool()> by_year = [] { return false; }; // whether an artist's albums are one list by year (FB-UI-12)
+};
+
 // The whole panel: the bars, the page, the queue, and Now Playing or the sign-in page over them. It decides what is shown; how a
 // part looks is the part's own matter.
 //
@@ -30,9 +39,7 @@ namespace segno {
 // longer.
 class frame : public root {
 public:
-    // window: where a page puts controls of Windows, and what a menu opens at; null in tests without one.
-    // light: whether pages without colours of their own are light. It is asked again after windows_colours_changed().
-    frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window, frame_memory memory, std::function<void(const frame_memory&)> remember, std::function<bool()> light);
+    frame(painter& p, service& s, std::shared_ptr<post_box> box, frame_host host);
 
     const page_tools& tools() const { return m_tools; }
 
@@ -96,9 +103,7 @@ private:
     void draw_pages();
     void draw_now_playing();
 
-    std::function<void(const frame_memory&)> m_remember;
-    const std::function<bool()> m_light;
-    frame_memory m_memory;
+    frame_host m_host;
     bool m_signed_in;
     bool m_playing = false; // Now Playing is open
     bool m_typing = false;  // the pages change by what is typed: the box keeps it

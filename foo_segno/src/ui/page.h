@@ -51,6 +51,7 @@ struct page_tools {
     std::function<void(bool dislike)> leave_album;    // the one that a DJ plays
     const bool& leaving_album;                       // until the DJ has gone on it cannot be asked again
     service::life alive;                             // the frame's, for what goes on without the page that began it
+    std::function<bool()> by_year;                   // whether an artist's albums are one list by year (FB-UI-12)
 
     // For the functions that the service calls: it does so outside of the window's messages. The box brings them in, so that the
     // time before them has passed for all that moves, and a frame comes after them.

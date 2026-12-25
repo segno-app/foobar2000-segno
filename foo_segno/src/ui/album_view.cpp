@@ -12,79 +12,16 @@ namespace segno {
 
 using namespace measure;
 
-// ---- Details ----------------------------------------------------------------------------------------------------------
-
-void details::show(const album& a) {
-    m_facts.clear();
-    m_genres.clear();
-    const auto add = [&](const wchar_t* label, std::wstring value) {
-        if (!value.empty()) m_facts.emplace_back(label, std::move(value));
-    };
-    const std::wstring heard = a.last_heard ? gone_by(a.last_heard, std::time(nullptr)) : L"";
+static std::vector<details::fact> facts_of(const album& a) {
+    std::wstring stopped;
     if (a.progress == progress::unfinished && a.resume) {
         std::wstring when = a.last_heard ? gone_by(a.last_heard, std::time(nullptr), true) : L"";
         if (when == L"now") when = L"just now";
         if (!when.empty()) when[0] = static_cast<wchar_t>(towupper(when[0]));
-        add(L"Stopped", joined({when, a.resume->device}));
+        stopped = joined({when, a.resume->device});
     }
-    std::wstring genres;
-    for (size_t i = 0; i < a.genres.size(); ++i) {
-        genres += (i ? L", " : L"") + a.genres[i];
-        if (i < 3) m_genres = genres;
-    }
-    add(L"Genres", genres);
-    add(L"Edition", a.year != year_of(a) && a.year ? std::to_wstring(a.year) : L"");
-    add(L"Added", a.created ? month(a.created) : L"");
-    add(L"Label", a.label);
-    add(L"Catalogue", a.catalogue);
-    add(L"Format", a.format);
-    add(L"Plays", a.play_count ? joined({std::to_wstring(a.play_count), heard.empty() ? L"" : L"last " + heard}) : L"");
-}
-
-float details::lay(float left, float top, float wide) {
-    if (m_facts.empty()) {
-        place({left, top, left, top});
-        return 0;
-    }
-    m_buttons[0].at = at(left - 8, top, wide + 16, details_line);
-    const float below = m_tools.memory.details_folded ? (m_genres.empty() ? 0 : details_row) : 8 + static_cast<float>(m_facts.size()) * (details_row + details_row_gap);
-    place(at(left - 8, top, wide + 16, details_line + below));
-    return details_line + below;
-}
-
-void details::draw(painter& p, const paints& c) {
-    if (m_facts.empty()) return;
-    constexpr wchar_t open = 0xE70E, closed = 0xE70D;
-    const bool is_folded = m_tools.memory.details_folded;
-    const rect& r = m_buttons[0].at;
-    draw_plate(p, c, 0, false);
-    const float left = r.left + 8, right = r.right - 8;
-    p.text(type::strong, L"Details", {left, r.top, right, r.bottom}, c.ink);
-    p.icon(is_folded ? closed : open, {right - 9, centre(r).y}, 10, c.ink_secondary);
-    if (is_folded) return p.text(type::minor, m_genres, {left, r.bottom, right, r.bottom + details_row}, c.ink_secondary);
-    float y = r.bottom + 8;
-    for (const auto& [label, value] : m_facts) {
-        p.text(type::facts, label, {left, y, left + details_label, y + details_row}, c.ink_faint);
-        p.text(type::facts, value, {left + details_label, y, right, y + details_row}, c.ink);
-        y += details_row + details_row_gap;
-    }
-}
-
-// Open, it says all the facts: they are no stops of their own.
-spoken details::told(int stop, int row) const {
-    spoken made = buttons::told(stop, row);
-    made.is = spoken::role::fold;
-    made.chosen = !m_tools.memory.details_folded;
-    if (*made.chosen)
-        for (const auto& [label, value] : m_facts) made.name = joined({made.name, label + (L" " + value)});
-    return made;
-}
-
-void details::pressed(int) {
-    auto memory = m_tools.memory;
-    memory.details_folded = !memory.details_folded;
-    m_tools.remember(memory);
-    folded();
+    return {{L"Stopped", stopped}, {L"Genres", genres_in_line(a.genres)}, {L"Edition", a.year != year_of(a) && a.year ? std::to_wstring(a.year) : L""},
+        {L"Added", a.created ? month(a.created) : L""}, {L"Label", a.label}, {L"Catalogue", a.catalogue}, {L"Format", a.format}, {L"Plays", plays_line(a.play_count, a.last_heard)}};
 }
 
 // ---- The page ---------------------------------------------------------------------------------------------------------
@@ -133,7 +70,7 @@ void album_view::changed(change c) {
 void album_view::show_album() {
     m_artists.show(m_album.by.empty() ? credit{{m_album.artist_name, {}}} : m_album.by);
     m_stars.show(m_loaded ? m_album.id : std::string(), m_album.rating);
-    if (m_loaded) m_details.show(m_album);
+    if (m_loaded) m_details.show(facts_of(m_album), m_album.genres);
     if (m_failed) consist_of({&m_cover_place, &m_artists, &m_trouble});
     else consist_of({&m_cover_place, &m_artists, &m_starts, &m_stars, &m_list, &m_details});
     follow();

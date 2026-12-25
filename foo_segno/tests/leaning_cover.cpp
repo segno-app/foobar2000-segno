@@ -68,7 +68,7 @@ TEST(lean_on_pages, "FB-UI-07: covers lean on an album's, an artist's and a play
         CHECK(!shaded || s.red(x, 64 + side + 8) < ground - 1);
     };
     const auto& by = b.segno.all.front().by.front();
-    leans(std::make_unique<artist_view>(b.f.tools(), by.artist_id, b.segno.all.front().artist_name), 120, false);
+    leans(std::make_unique<artist_view>(b.f.tools(), by.artist_id, b.segno.all.front().artist_name), 400, true);
     leans(std::make_unique<playlist_view>(b.f.tools(), b.segno.lists[0]), 400, false);
     leans(std::make_unique<album_view>(b.f.tools(), b.segno.all[4]), 400, true);
     const auto flat = open(std::make_unique<album_view>(b.f.tools(), b.segno.all[3]));
@@ -88,6 +88,7 @@ TEST(lean_on_pages, "FB-UI-07: covers lean on an album's, an artist's and a play
     b.f.resize(1190, 620); // so low that the list scrolls, and so narrow that the shadow reaches it
     b.f.show_now_playing(true), b.settle();
     auto& playing = static_cast<now_playing&>(*b.f.parts()[0]);
+    b.f.pointer(centre(playing.list().area())), b.f.wheel(99), b.f.step(at_once); // to its beginning, so that it goes on below
     b.f.pointer(point{1180, 100}), b.f.step(at_once);
     const rect cover = playing.shaded();
     CHECK(width(cover) > 300);
@@ -96,7 +97,7 @@ TEST(lean_on_pages, "FB-UI-07: covers lean on an album's, an artist's and a play
     picture();
     const rect list = playing.list().area();
     const int edge = static_cast<int>(list.left), below = static_cast<int>(list.bottom) - 3; // where the list goes on below
-    CHECK(s.red(edge - 3, below) < s.red(edge + 60, below) - 3); // the shadow reaches it,
+    CHECK(s.red(edge - 3, below) < s.red(edge + 60, below) - 8); // the shadow reaches it, as dark as beside it: the strip there begins further left,
     const int ground = s.red(edge + 60, below);
     CHECK(ground - s.red(edge + 3, below) > (ground - s.red(edge - 3, below)) / 2); // and goes on over it, getting weaker
     b.f.pointer(point{1180, 100}), b.f.step(at_once);

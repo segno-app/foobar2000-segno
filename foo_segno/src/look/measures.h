@@ -79,10 +79,16 @@ constexpr float word_button_side = 18, word_button_end = 14, word_button_gap = 9
 constexpr float pill_side = 15, pill_end = 18, pill_alone = 46, pill_gap = 8; // Shuffle, also with its sign only, and between it and its neighbours
 constexpr float ways_button = 38;                            // beside Play, with the other ways to play
 constexpr float page_caption_line = 18, comment_line = 20;    // over the title of a playlist, and under its picture
-constexpr float page_stars_line = 24, details_gap = 20, details_line = 28, details_label = 92, details_row = 20, details_row_gap = 6;
+constexpr float page_stars_line = 24, details_gap = 20, details_line = 28, details_label = 92, details_label_narrow = 62, details_narrow = 240, details_sign = 12, details_row = 20, details_row_gap = 6;
 
-// Artists: their circles in the list, and the one on an artist's own page
-constexpr float artists_gap = 24, artists_most = 140, artist_picture = 120;
+// Artists: their circles in the list
+constexpr float artists_gap = 24, artists_most = 140;
+// An artist's own page, with a picture as large as an album's cover, but its facts have room below it
+constexpr float artist_title = 44, artist_title_least = 28, artist_name = 61, artist_facts = 226;
+constexpr float artist_gap_narrow = 32, artist_narrow = 1000; // between picture and words
+constexpr float release_first = 20, release_above = 24, release_below = 6, release_count_gap = 8; // round the heading of a section, and before its count
+constexpr float release_row = 72, release_year = 38, release_cover = 64, release_gap = 14;
+constexpr float order_side = 8, order_sign = 12;
 
 // Home
 constexpr float home_gap = 14, home_most = 104, home_large_gap = 24; // Recently played, and the large cover beside it

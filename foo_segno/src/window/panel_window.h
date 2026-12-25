@@ -36,7 +36,7 @@ public:
     panel_window& operator=(const panel_window&) = delete;
 
     std::optional<LRESULT> message(UINT msg, WPARAM wp, LPARAM lp); // nothing: not used
-    void settings_changed(); // Windows' or the component's own: colours and movement
+    void settings_changed(); // Windows' or the component's own: colours, movement and lists
 
 private:
     std::optional<LRESULT> handle(UINT msg, WPARAM wp, LPARAM lp);

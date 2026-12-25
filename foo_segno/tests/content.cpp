@@ -197,7 +197,7 @@ struct signed_out {
     painter p;
     stand_in segno{27, false};
     std::shared_ptr<post_box> box = std::make_shared<post_box>([] {});
-    std::unique_ptr<frame> f = std::make_unique<frame>(p, segno, box, window, frame_memory{}, [](const frame_memory&) {}, [] { return false; });
+    std::unique_ptr<frame> f = std::make_unique<frame>(p, segno, box, frame_host{.window = window});
     std::vector<HWND> fields; // address, name, password
 
     signed_out() { find(); }

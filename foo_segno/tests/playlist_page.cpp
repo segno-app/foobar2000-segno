@@ -203,11 +203,11 @@ TEST(artist_starts, "Design guide §8: Play on an artist's page pauses while a s
     a.press(0);
     CHECK(a.b.segno.count("play artist") == 0); // the albums have not come
     a.shown();
-    CHECK(a.page->first_stop() == 0 && a.page->stops() == 4); // Play, its menu, Shuffle, the albums
+    CHECK(a.page->first_stop() == 0 && a.page->stops() == 6); // Play, its menu, Shuffle, the order, the albums, the details
     a.press(0);
     CHECK(a.b.segno.count("play artist " + id + " 0") == 1);
     a.press(1);
-    CHECK(words_of(a.opened) == L"Play newest, Play best rated, Play next, Add to queue" && a.where.top > 90 && height(a.where) == measure::button);
+    CHECK(words_of(a.opened) == L"Play newest, Play best rated, Play next, Add to queue" && a.where.top > 70 && height(a.where) == measure::button);
     a.press(2);
     CHECK(a.b.segno.done.back() == "play artist " + id + " 0 mixed");
     a.b.segno.start(static_cast<size_t>(other - all.begin()), 0, 0, true);

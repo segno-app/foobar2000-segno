@@ -557,6 +557,12 @@ void stand_in::artist(std::string id, life to, segno::done<artist_page> f) {
             if (a.by.front().artist_id == id) p.albums.push_back(a), p.artist.name = a.artist_name, p.artist.cover = a.cover;
         std::ranges::stable_sort(p.albums, {}, &album::original_year);
         p.artist.album_count = static_cast<int>(p.albums.size());
+        for (size_t i = 0; i < p.albums.size(); ++i) p.sections.push_back(i == 1 ? release::eps : release::albums);
+        p.artist.genres = {L"Ambient", L"Chamber folk"};
+        int rated = 0;
+        for (const auto& a : p.albums) p.artist.song_count += a.song_count, p.artist.mean_rating += a.rating, rated += a.rating > 0;
+        if (rated) p.artist.mean_rating /= rated;
+        p.artist.play_count = 212, p.artist.last_played = std::time(nullptr) * 1000;
         return p;
     });
 }

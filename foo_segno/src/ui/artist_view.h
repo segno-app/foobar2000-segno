@@ -1,25 +1,29 @@
 #pragma once
 
+#include "draw/headline.h"
+#include "ui/cover_picture.h"
+#include "ui/details.h"
+#include "ui/discography.h"
 #include "ui/music_handle.h"
 #include "ui/start_buttons.h"
-#include "ui/cover_picture.h"
-#include "ui/tiles.h"
 #include "ui/trouble.h"
 
 namespace segno {
 
-// An artist's page: the picture, the name, the buttons, and the albums, the oldest first (REQ-BRW-05).
+// An artist's page: the picture with the facts under it, the name and the buttons, and beside the picture the albums, which scroll alone
+// (REQ-BRW-05). The wheel and the keys that scroll reach them from everywhere on the page.
 class artist_view : public page {
 public:
     artist_view(const page_tools& t, std::string id, std::wstring name);
 
     std::wstring name() const override { return m_artist.name; }
-    cover_id coloured_by() const override;
     void shown() override { load(); }
     void changed(change c) override;
     void place(const rect& area) override;
     void draw_words(painter& p, const paints& c) override;
-    menu menu_at(std::optional<point> at) override; // the artist's, on the picture and the name
+    void wheel(float notches) override;
+    bool key(const key_press& k) override;
+    menu menu_at(std::optional<point> at) override; // the artist's, beside the albums
 
 private:
     void load();
@@ -27,11 +31,13 @@ private:
     void lay();
     const page_tools& m_tools;
     artist m_artist;
-    std::vector<album> m_albums;
-    bool m_loaded = false, m_failed = false;
+    bool m_loaded = false, m_failed = false, m_any = false; // m_any: there are albums
+    rect m_name{};
+    headline m_title;
     music_handle m_picture;
     start_buttons m_starts;
-    tiles m_covers;
+    discography m_releases;
+    details m_details;
     trouble m_trouble;
 };
 

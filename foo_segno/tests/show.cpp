@@ -7,7 +7,7 @@ using namespace segno;
 
 // The panel in a window of its own, with the stand-in for Segno: for pictures and frame times without foobar2000 and without a server
 // (scripts/drive.ps1). FOO_SEGNO_TEST has the words that the component knows too, and these: signed-out; many (3,000 albums); day
-// (Windows' light mode); light (another album plays); dj (a DJ plays); empty (nothing is queued); long (the song has long names); slow, fails (Segno's answers); elsewhere, lost (another device
+// (Windows' light mode); light (another album plays); dj (a DJ plays); empty (nothing is queued); long (the playing song, an artist and the artist's albums have long names); by-year (an artist's albums in one list); slow, fails (Segno's answers); elsewhere, lost (another device
 // plays, or Segno lost it); refused (Segno has signed this computer out).
 namespace {
 
@@ -28,7 +28,7 @@ struct shown {
             content = std::make_shared<panel_window>(w, panel_options{
                 .make = [&](painter& p, std::shared_ptr<post_box> box) {
                     const auto light = [] { return word(L"day") || windows_is_light(); };
-                    return std::make_unique<frame>(p, segno, std::move(box), w, frame_memory{.queue_open = word(L"queue")}, [](const frame_memory&) {}, light);
+                    return std::make_unique<frame>(p, segno, std::move(box), frame_host{.window = w, .memory = {.queue_open = word(L"queue")}, .light = light, .by_year = [] { return word(L"by-year"); }});
                 },
                 .steered = word(L"steered"), .moves = moves});
             return 0;
@@ -80,6 +80,8 @@ int show_window() {
     if (word(L"long")) {
         auto& now = *s.segno.now.now;
         now.title = L"Concerto for Two Kitchens and a Borrowed Piano in D Minor: II. Adagio (Live at the Old Harbour)", now.artist = L"The Harbour Lights Chamber Orchestra and Friends of the Lighthouse", now.album = L"Everything We Played Before the Rain Came Back, Volume Two";
+        for (auto& a : s.segno.all)
+            if (a.artist_name == L"Tessel") a.artist_name = now.artist, a.name += L", " + now.album;
     }
     if (word(L"slow")) s.segno.delay = 1.5;
     if (word(L"fails")) s.segno.library = s.segno.pictures = s.segno.waveforms = stand_in::mood::fails;

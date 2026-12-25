@@ -25,14 +25,13 @@ std::unique_ptr<page> make_page(const page_tools& t, section s) {
 
 } // namespace
 
-frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window, frame_memory memory, std::function<void(const frame_memory&)> remember,
-    std::function<bool()> light)
-    : root(p), m_remember(std::move(remember)), m_light(std::move(light)), m_memory(memory), m_signed_in(s.connection() != connection::signed_out),
-      m_page_colours(neutral_paints(m_light())), m_covers(p, s, box),
-      m_tools{p, m_covers, s, std::move(box), window, m_memory,
-          [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
+frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, frame_host host)
+    : root(p), m_host(std::move(host)), m_signed_in(s.connection() != connection::signed_out),
+      m_page_colours(neutral_paints(m_host.light())), m_covers(p, s, box),
+      m_tools{p, m_covers, s, std::move(box), m_host.window, m_host.memory,
+          [this](const frame_memory& now) { m_host.memory = now, m_host.remember(m_host.memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
           [this](question q) { ask(std::move(q)); }, [this](menu m, rect at) { show_menu(std::move(m), at, opens::by_left); },
-          [this](const std::string& id) { forget_playlist(id); }, [this](bool dislike) { leave_album(dislike); }, m_leaving, m_alive},
+          [this](const std::string& id) { forget_playlist(id); }, [this](bool dislike) { leave_album(dislike); }, m_leaving, m_alive, m_host.by_year},
       m_pages(make_page(m_tools, section::home), section::home),
       m_now_playing(m_tools, {.close = [this] { show_now_playing(false); }, .play_on = [this](const rect& at) { open_play_on(at); }, .use = [this](tool which, const rect& at) { use(which, at); }}), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
           [this](int stop) { set_focus(&m_sign_in, stop); }),
@@ -43,10 +42,10 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
       m_player_bar(m_tools, [this] { show_now_playing(true); }, [this](const rect& at) { open_play_on(at); }),
       m_queue(m_tools, [this](const rect& at) { open_djs(at); }),
       m_edge({.move = [this](float wider_by) { drag_queue(wider_by); }, .begin = [this] { m_drag_width = m_queue_width; },
-          .finish = [this] { m_remember(m_memory); }, .reset = [this] { m_drag_width = 0, drag_queue(0), m_remember(m_memory); },
+          .finish = [this] { m_host.remember(m_host.memory); }, .reset = [this] { m_drag_width = 0, drag_queue(0), m_host.remember(m_host.memory); },
           .width = [this] { return queue_edge::widths{m_queue_width, measure::queue_least, queue_width(measure::queue_most, m_w)}; }}), m_news(m_tools), m_flyout([this] { close_flyout(); }), m_djs(m_tools),
       m_dialog(m_tools, [this] { close_dialog(); }, [this](int stop) { set_focus(&m_dialog, stop); }) {
-    m_queue_way.jump(memory.queue_open ? 1.f : 0.f);
+    m_queue_way.jump(m_host.memory.queue_open ? 1.f : 0.f);
     s.listen(m_alive, m_tools.arrives<change>(m_alive, [this](change c) { changed(c); }));
     m_sign_in.open(!m_signed_in);
     follow_cover();
@@ -89,7 +88,7 @@ void frame::changed(change c) {
 
 void frame::take_colours() {
     const auto &page = m_page_cover.known, &playing = m_playing_cover.known;
-    paints now = page ? page_paints(*page) : neutral_paints(m_light());
+    paints now = page ? page_paints(*page) : neutral_paints(m_host.light());
     put_tile(now, playing);
     m_page_colours.go(now);
     m_now_playing.wear(now_playing_paints(playing.value_or(standard_playing)), m_playing_cover.answered);
@@ -138,7 +137,10 @@ void frame::ask_colours(cover_colours_of frame::*of) {
     }));
 }
 
-void frame::windows_colours_changed() { take_colours(); }
+void frame::windows_colours_changed() {
+    take_colours();
+    m_pages.top().shown(); // the others ask when they are in front again
+}
 
 // Later, in a message of its own: the menu has a loop that shows it, and the press that opens it is not over yet.
 void frame::show_menu(menu m, const rect& at, opens how) {
@@ -170,7 +172,7 @@ std::vector<part*> frame::parts() {
     std::vector<part*> all;
     if (!m_signed_in) all = {&m_sign_in};
     else if (m_playing) all = {&m_now_playing};
-    else if (!m_memory.queue_open) all = {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_player_bar};
+    else if (!m_host.memory.queue_open) all = {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_player_bar};
     else all = {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_edge, &m_queue, &m_player_bar};
     if (m_news.seen()) all.push_back(&m_news);
     return all;
@@ -185,12 +187,12 @@ std::vector<said_words> frame::said() {
 }
 part* frame::find(point at) {
     // The queue's edge lies over what is at both sides of it.
-    return m_signed_in && !m_playing && !keeps_keyboard() && m_memory.queue_open && inside(m_edge.area(), at) ? &m_edge : root::find(at);
+    return m_signed_in && !m_playing && !keeps_keyboard() && m_host.memory.queue_open && inside(m_edge.area(), at) ? &m_edge : root::find(at);
 }
 
 void frame::take_up() {
     m_top_bar.show(m_pages.from(), m_pages.can_go(-1));
-    m_bar_tools.show(m_memory.queue_open);
+    m_bar_tools.show(m_host.memory.queue_open);
     // A window of its own lies over all that is drawn, so it is there only while the pages are. It shows what the results are for.
     if (m_signed_in && !m_playing && !m_dialog.seen()) m_search.open();
     else m_search.close();
@@ -232,7 +234,7 @@ void frame::push(std::unique_ptr<page> p) {
 bool frame::close_over_page() {
     if (close_flyout()) return true;
     if (m_playing) show_now_playing(false);
-    else if (m_queue_over && m_memory.queue_open) show_queue(false);
+    else if (m_queue_over && m_host.memory.queue_open) show_queue(false);
     else return false;
     return true;
 }
@@ -308,7 +310,7 @@ bool frame::search_key(const key_press& k) {
 
 void frame::toggle_queue() {
     if (m_playing) show_now_playing(false), show_queue(true);
-    else show_queue(!m_memory.queue_open);
+    else show_queue(!m_host.memory.queue_open);
 }
 
 // ---- What lies over the page or beside it -----------------------------------------------------------------------------
@@ -381,11 +383,11 @@ void frame::show_now_playing(bool on) {
 
 void frame::show_queue(bool on) {
     close_flyout();
-    if (on == m_memory.queue_open || !m_signed_in) return;
+    if (on == m_host.memory.queue_open || !m_signed_in) return;
     let_go();
-    m_memory.queue_open = on;
+    m_host.memory.queue_open = on;
     m_queue_way.to = on ? 1.f : 0.f;
-    m_remember(m_memory);
+    m_host.remember(m_host.memory);
     take_up();
 }
 
@@ -394,7 +396,7 @@ void frame::drag_queue(float wider_by) {
     // chosen for a wider panel stays.
     const float now = m_drag_width > 0 ? queue_width(m_drag_width + wider_by, m_w) : 0;
     if (now == m_queue_width) return;
-    m_memory.queue_width = now;
+    m_host.memory.queue_width = now;
     arrange();
 }
 
@@ -408,7 +410,7 @@ void frame::carry(dragged what) {
 void frame::carried(point at) {
     m_drag_at = at;
     if (m_playing) m_now_playing.list().carry(inside(m_now_playing.list().area(), at) ? std::optional(at) : std::nullopt, *m_dragged);
-    else if (m_memory.queue_open) m_queue.carry(inside(m_queue.area(), at) ? std::optional(at) : std::nullopt, *m_dragged);
+    else if (m_host.memory.queue_open) m_queue.carry(inside(m_queue.area(), at) ? std::optional(at) : std::nullopt, *m_dragged);
 }
 
 void frame::put_down(std::optional<point> at) {
@@ -428,7 +430,7 @@ void frame::resize(float w, float h) {
 }
 
 void frame::arrange() {
-    m_queue_width = queue_width(m_memory.queue_width, m_w);
+    m_queue_width = queue_width(m_host.memory.queue_width, m_w);
     const frame_layout l = lay_out(m_w, m_h, m_queue_width, m_queue_way.x);
     m_queue_over = l.queue_over;
     m_search.show(m_top_bar.lay(l.top_bar, dj_words(m_tools)), 0);
@@ -531,7 +533,7 @@ void frame::draw_pages() {
         m_pages.top().draw(p, c);
     }
     if (m_queue_way.x > 0) m_queue.draw(p, c);
-    if (m_memory.queue_open) m_edge.draw(p, c);
+    if (m_host.memory.queue_open) m_edge.draw(p, c);
     m_top_bar.draw(p, c);
     m_search.draw(p, c);
     m_bar_tools.draw(p, c);

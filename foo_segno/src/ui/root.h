@@ -24,7 +24,7 @@ public:
     virtual float step(passed t) = 0; // the answer is as in spring.h
     virtual void draw() = 0;          // between BeginDraw and EndDraw
     virtual const paints& colours() const = 0; // where they are on their way to, for what stands outside of the panel: its caption and its menus
-    virtual void windows_colours_changed() = 0; // high contrast, the light mode, or the setting for it
+    virtual void windows_colours_changed() = 0; // high contrast, the light mode, or one of the component's settings
 
     caption_colours caption() const { return caption_of(colours()); }
     bool carries() const { return m_carries; } // see carry()

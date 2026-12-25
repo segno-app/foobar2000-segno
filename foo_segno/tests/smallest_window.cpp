@@ -14,10 +14,18 @@ namespace {
 struct smallest : bench {
     smallest() : bench({.queue_open = true}, true, 900, 608, 100) {}
     part& page() { return *f.parts()[3]; }
+    // An artist's albums belong to their order's button, which stands in the line of their first heading.
     std::vector<rect> places() {
         std::vector<rect> all;
         for (int i = 0; i < page().stops(); ++i)
-            if (const rect r = page().told(i).at; width(r) > 0) all.push_back(r);
+            if (rect r = page().told(i).at; width(r) > 0) {
+                if (i > 0 && page().told(i - 1).name.starts_with(L"Order: ")) {
+                    const rect heading = page().told(i, 0).at, order = page().told(i - 1).at;
+                    CHECK(order.top >= heading.top && order.bottom <= heading.bottom && order.right <= heading.right);
+                    r.top = heading.bottom;
+                }
+                all.push_back(r);
+            }
         return all;
     }
     template <class P, class... A>
