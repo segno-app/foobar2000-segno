@@ -93,9 +93,10 @@ void artist_view::lay() {
 
 void artist_view::draw_words(painter& p, const paints& c) {
     const rect& picture = m_picture.area();
+    const cover_face face = own_face_of(m_artist, m_loaded);
     m_picture.leaned(p, [&] {
-        p.shadow(picture, cover_corner(width(picture)), shade_down, shade_soft, c.shade);
-        draw_picture(p, c, picture, m_tools.covers, own_face_of(m_artist, m_loaded));
+        if (!m_tools.covers.left_out(picture, face)) p.shadow(picture, cover_corner(width(picture)), shade_down, shade_soft, c.shade);
+        draw_picture(p, c, picture, m_tools.covers, face);
     });
     m_title.fit(p, m_artist.name, width(m_name), {artist_title, artist_title_least});
     m_title.draw(p, {m_name.left, m_name.top - m_title.rise()}, c.ink);

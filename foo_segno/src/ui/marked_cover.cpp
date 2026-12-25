@@ -91,8 +91,10 @@ static void draw_playing(painter& p, const paints& c, const live& l, point middl
 
 void cover_hover::draw(painter& p, const paints& c, const rect& r, pictures& covers, const live& l, const marked_cover& of, int index) const {
     if (!draw_picture(p, c, r, covers, of.face)) return;
-    const float play_seen = has_play(l, of) ? coming(index) : 0;
-    if (is_marked(width(r)) && !of.face.round) {
+    const float marks = covers.marks_seen(r, of.face);
+    const float play_seen = has_play(l, of) ? coming(index) * marks : 0;
+    if (marks > 0 && is_marked(width(r)) && !of.face.round) {
+        const painter::moved coming(p, marks, 0, 0);
         const bool large = width(r) >= cover_large;
         const float edge = large ? mark_edge_large : mark_edge, across = large ? mark_large : mark;
         if (of.rating) {

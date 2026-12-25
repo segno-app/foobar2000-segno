@@ -170,6 +170,8 @@ paints now_playing_paints(const cover_palette& c) {
     return p;
 }
 
+colour mix_colour(colour a, colour b, float t) { return mixer::mix(a, b, t); }
+
 void put_tile(paints& on, const std::optional<cover_palette>& playing) {
     if (high_contrast()) return;
     on.tile = playing ? playing->ground : on.cover_tile;

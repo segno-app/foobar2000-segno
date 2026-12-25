@@ -356,3 +356,131 @@ TEST(kept_pictures, "FB-UI-07: a picture that is kept is whole, also when it is 
     };
     CHECK(draw(false).first > 200 && draw(true) == draw(false));
 }
+
+TEST(pieces_past_edge, "FB-UI-07: a piece reaching past the panel edge still reaches full strength before the circle ends") {
+    painter p;
+    sheet s(200, 100);
+    p.use(s.dc.Get());
+    const colour white = neutral_paints(true).over;
+    const auto red = [&](bool with_circle) {
+        s.draw([&] {
+            std::optional<painter::reached> come;
+            if (with_circle) come.emplace(p, point{0, 0}, reach({0, 0}, {0, 0, 200, 100}), reach({0, 0}, {0, 0, 200, 100}));
+            p.box({170, 80, 260, 160}, 0, white);
+        });
+        return s.red(185, 90);
+    };
+    CHECK(red(false) > 200 && red(true) == red(false));
+}
+
+TEST(page_landing_matches, "FB-UI-07: the last moving frame matches the still page on album, playlist, artist and Now Playing, there and back") {
+    way_bench b;
+    b.segno.all[0].cover.generated = true;
+    b.f.open(section::home);
+    b.settle();
+    b.go(0.02f);
+    b.f.open(section::albums);
+    b.settle();
+    b.go(1);
+
+    const auto grab = [&](int x0, int y0, int x1, int y1) {
+        std::vector<int> px;
+        for (int y = y0; y < y1; y += 2)
+            for (int x = x0; x < x1; x += 2) px.push_back(b.s.red(x, y));
+        return px;
+    };
+    const auto worst_diff = [](const std::vector<int>& a, const std::vector<int>& b) {
+        int worst = 0;
+        for (size_t i = 0; i < a.size(); ++i) worst = std::max(worst, std::abs(a[i] - b[i]));
+        return worst;
+    };
+    const auto settle_flight = [&] {
+        b.draw();
+        std::vector<int> last;
+        for (int i = 0; i < 120 && (b.way().moves() || b.f.flight().flies()); ++i) {
+            last = grab(0, 48, 1400, 900);
+            b.go(0.016f, 0.016f);
+        }
+        CHECK(!b.way().moves() && !b.f.flight().flies());
+        return last;
+    };
+
+    // 1. Album (with a generated cover and tile badges): there and back.
+    const rect tile = b.cover();
+    b.press(centre(tile));
+    const auto alb_last = settle_flight();
+    const auto alb_still = grab(0, 48, 1400, 900);
+    CHECK(worst_diff(alb_last, alb_still) <= 12);
+
+    b.f.go(-1);
+    const auto back_last = settle_flight();
+    const auto back_first_still = grab(static_cast<int>(tile.left), static_cast<int>(tile.top), static_cast<int>(tile.right), static_cast<int>(tile.bottom));
+    const auto tile_in_last = [&] {
+        std::vector<int> px;
+        const int stride = 700;
+        for (int y = static_cast<int>(tile.top); y < static_cast<int>(tile.bottom); y += 2)
+            for (int x = static_cast<int>(tile.left); x < static_cast<int>(tile.right); x += 2)
+                px.push_back(back_last[((y - 48) / 2) * stride + (x / 2)]);
+        return px;
+    }();
+    // Badges fade in after landing instead of popping at full strength on the first still frame.
+    CHECK(worst_diff(tile_in_last, back_first_still) <= 40);
+    b.go(0.3f);
+
+    // 2. Now Playing: proportional shadow matches ground, and bar cover lands within a fraction of a pixel.
+    b.f.show_now_playing(true);
+    const auto np_last = settle_flight();
+    const auto np_still = grab(0, 48, 1400, 770); // above the waveform, which rises for 0.8 s
+    const std::vector<int> np_last_top(np_last.begin(), np_last.begin() + static_cast<ptrdiff_t>(np_still.size()));
+    CHECK(worst_diff(np_last_top, np_still) <= 16);
+
+    b.f.show_now_playing(false);
+    const auto np_back_last = settle_flight();
+    const auto np_back_still = grab(0, 48, 1400, 900);
+    CHECK(worst_diff(np_back_last, np_back_still) <= 28);
+
+    // 3. Playlist: no shadow during flight, none at rest (check shadow area below the large cover too).
+    b.f.open(section::home);
+    b.go(1);
+    b.f.wheel(-40);
+    b.go(1);
+    part* const home = b.f.parts()[3];
+    rect pl_tile{};
+    for (int s = 0; s < home->stops(); ++s)
+        if (home->told(s).name == L"Playlists" && home->told(s).rows > 0) pl_tile = home->told(s, 0).at;
+    CHECK(width(pl_tile) > 0);
+    const rect pl_cover{pl_tile.left, pl_tile.top, pl_tile.right, pl_tile.top + width(pl_tile)};
+    b.press(centre(pl_cover));
+    CHECK(b.f.flight().flies());
+    const auto pl_last = settle_flight();
+    const auto pl_still = grab(0, 48, 1400, 900);
+    CHECK(worst_diff(pl_last, pl_still) <= 28);
+    b.f.go(-1);
+    CHECK(b.f.flight().flies());
+    const auto pl_back_last = settle_flight();
+    const auto pl_back_still = grab(0, 48, 1400, 900);
+    // Check below the tile (no spurious shadow) and that ▶ fades in instead of popping (was >200).
+    CHECK(worst_diff(pl_back_last, pl_back_still) <= 75);
+
+    // 4. Artist: square picture with shadow, no double shadow while flying, returns cleanly to circle.
+    b.f.open(section::artists);
+    b.go(1);
+    part* const artists = b.f.parts()[3];
+    rect art_tile{};
+    for (int s = 0; s < artists->stops(); ++s)
+        if (artists->told(s).rows > 0) {
+            art_tile = artists->told(s, 0).at;
+            break;
+        }
+    CHECK(width(art_tile) > 0);
+    b.press(centre(art_tile));
+    CHECK(b.f.flight().flies());
+    const auto art_last = settle_flight();
+    const auto art_still = grab(0, 48, 1400, 900);
+    CHECK(worst_diff(art_last, art_still) <= 12);
+    b.f.go(-1);
+    CHECK(b.f.flight().flies());
+    const auto art_back_last = settle_flight();
+    const auto art_back_still = grab(0, 48, 1400, 900);
+    CHECK(worst_diff(art_back_last, art_back_still) <= 50);
+}

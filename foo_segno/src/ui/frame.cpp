@@ -254,8 +254,10 @@ void frame::lead_to(const opening& to, const std::function<void()>& change) {
     change();
     take_up();
     take_colours();
-    m_way.open(front_look(), cover ? centre(cover->at) : to.from.at, to.in, std::move(left));
-    if (const auto large = front_cover(); cover && large) m_flight.out(*cover, *large);
+    page_look next = front_look();
+    const colour from_shade = left.colours.shade, to_shade = next.colours.shade;
+    m_way.open(std::move(next), cover ? centre(cover->at) : to.from.at, to.in, std::move(left));
+    if (const auto large = front_cover(); cover && large) m_flight.out(*cover, *large, from_shade, to_shade);
     else m_flight.end();
 }
 
@@ -271,8 +273,10 @@ void frame::lead_back(part& to, point there, page_way::pace out, const std::func
     change();
     take_up();
     take_colours();
-    m_way.back(front_look(), home ? centre(home->at) : there, out, std::move(left));
-    if (home) m_flight.home(*home, *large);
+    page_look next = front_look();
+    const colour to_shade = next.colours.shade, large_shade = left.colours.shade;
+    m_way.back(std::move(next), home ? centre(home->at) : there, out, std::move(left));
+    if (home) m_flight.home(*home, *large, to_shade, large_shade);
 }
 
 void frame::lead_at_once(const std::function<void()>& change) {
@@ -648,6 +652,7 @@ void frame::draw_page(part& page, const paints& c, const page_way::circle* to) {
     else p.stand_on(c.ground);
     if (in_pieces) p.ground_circle(to->from, radius);
     else p.ground(all);
+    if (m_flight.flies() && &page == &front_page()) m_flight.draw_shade(p);
     {
         std::optional<painter::reached> pieces;
         if (in_pieces) pieces.emplace(p, to->from, radius, reach(to->from, all));

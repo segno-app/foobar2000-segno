@@ -114,7 +114,12 @@ static rect around(point m, float reach) { return {m.x - reach, m.y - reach, m.x
 float painter::strength_of(const rect& r) const {
     if (!m_edge) return 1;
     if (m_edge->radius <= 0) return 0;
-    const rect there = placed(r);
+    const D2D1_SIZE_F size = m_dc->GetSize();
+    rect there = on_panel(r);
+    there.left = std::clamp(there.left, 0.f, size.width);
+    there.right = std::clamp(there.right, 0.f, size.width);
+    there.top = std::clamp(there.top, 0.f, size.height);
+    there.bottom = std::clamp(there.bottom, 0.f, size.height);
     const point& m = m_edge->middle;
     const float corner = std::hypot(std::max(std::abs(there.left - m.x), std::abs(there.right - m.x)), std::max(std::abs(there.top - m.y), std::abs(there.bottom - m.y)));
     return std::clamp((m_edge->radius - corner * (1 - measure::page_edge)) / (m_edge->all * measure::page_edge), 0.f, 1.f);

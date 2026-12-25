@@ -65,6 +65,7 @@ paints desktop_paints();
 paints neutral_paints(bool light);            // FB-UI-02: only covers have colour
 paints page_paints(const cover_palette&);     // of an album or artist, made as different as its words need
 paints now_playing_paints(const cover_palette&);
+colour mix_colour(colour a, colour b, float t);
 void put_tile(paints& on, const std::optional<cover_palette>& playing); // nothing: not known yet
 paints on_over(const paints&); // the same for what stands in a flyout, a menu or a dialog
 

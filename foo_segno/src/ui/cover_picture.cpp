@@ -58,9 +58,16 @@ void draw_flying(painter& p, const paints& c, const rect& r, float round, pictur
     constexpr wchar_t note = 0xE8D6, person = 0xE77B;
     const bool four = face.four.size() >= 4;
     const auto one = four ? pictures::picture{} : covers.find(face.cover, side);
+    if (one.bits && face.cover.generated && round <= 0.1f) {
+        const painter::moved coming(p, one.seen, 0, 0);
+        p.picture(one.bits, r, 0);
+        return;
+    }
     if (!one.bits || one.seen < 1) {
         p.box(r, round, c.cover_tile);
-        if (!four) p.icon(face.round ? person : note, centre(r), std::max(sign, width(r) * 0.25f), c.cover_sign);
+        const bool on_its_way = !face.cover.id.empty() && !one.failed && face.without != missing::music;
+        const missing without = on_its_way ? missing::unknown : face.without;
+        if (!four && without != missing::unknown) p.icon(face.of_artist() ? person : note, centre(r), std::max(sign, width(r) * 0.25f), c.cover_sign);
     }
     if (one.bits) {
         const painter::moved coming(p, one.seen, 0, 0);

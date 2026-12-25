@@ -1,5 +1,6 @@
 #pragma once
 
+#include "look/measures.h"
 #include "segno/service.h"
 #include "ui/composite.h"
 #include "ui/dragging.h"
@@ -26,10 +27,10 @@ public:
     virtual std::optional<shown_cover> large() const { return {}; }
 
 protected:
-    std::optional<shown_cover> large_at(const rect& r, cover_face face, tilt by) const {
+    std::optional<shown_cover> large_at(const rect& r, cover_face face, tilt by, cover_shadow shade = {measure::shade_down, measure::shade_soft}) const {
         const rect there = on_panel(r);
         if (there.bottom - area().top < height(there) / 2) return {};
-        return shown_cover{std::move(face), there, by};
+        return shown_cover{std::move(face), there, by, shade};
     }
 };
 

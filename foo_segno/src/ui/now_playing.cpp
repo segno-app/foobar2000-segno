@@ -233,7 +233,11 @@ static rect posed(const rect& r, const cover_pose& at, float full) {
     return {x - half, m.y - half, x + half, m.y + half};
 }
 
-std::optional<shown_cover> now_playing::large() const { return shown_cover{{m_song ? m_song->cover : cover_id{}}, posed(m_cover.area(), {}, m_full.x), m_cover.leans()}; }
+std::optional<shown_cover> now_playing::large() const {
+    const rect at = posed(m_cover.area(), {}, m_full.x);
+    const float side = width(at);
+    return shown_cover{{m_song ? m_song->cover : cover_id{}}, at, m_cover.leans(), {playing_shade_down * side, playing_shade_soft * side, true}};
+}
 
 rect now_playing::shaded() const { return cover_stands() && !away() ? m_cover.area() : rect{}; }
 bool now_playing::away() const { return m_tools.covers.left_out(large()->at, large()->face); }

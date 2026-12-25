@@ -61,6 +61,21 @@ bool pictures::stands(const rect& r, const cover_face& face) {
 // By where its middle is: between two frames a list can have scrolled a little.
 bool pictures::left_out(const rect& r, const cover_face& face) const { return m_left_out && m_left_out->face == face && inside(m_left_out->at, centre(m_paint.placed(r))); }
 
+void pictures::leave_out(std::optional<shown_cover> one, bool landed) {
+    if (!one && landed && m_left_out) {
+        m_landed = std::move(m_left_out);
+        m_landed_seen = 0;
+    } else if (one) {
+        m_landed.reset();
+        m_landed_seen = 1;
+    }
+    m_left_out = std::move(one);
+}
+
+float pictures::marks_seen(const rect& r, const cover_face& face) const {
+    return m_landed && m_landed->face == face && inside(m_landed->at, centre(m_paint.placed(r))) ? m_landed_seen : 1.f;
+}
+
 std::optional<shown_cover> pictures::like(const cover_face& face, const rect& in, point near_to) const {
     std::optional<shown_cover> best;
     const auto away = [&](const shown_cover& s) { return std::hypot(centre(s.at).x - near_to.x, centre(s.at).y - near_to.y); };
@@ -72,7 +87,11 @@ std::optional<shown_cover> pictures::like(const cover_face& face, const rect& in
 float pictures::step(passed t) {
     for (auto& [key, seen] : m_coming) seen = t.at_once ? 1.f : std::min(1.f, seen + t.seconds / measure::cover_fade);
     std::erase_if(m_coming, [](const auto& one) { return one.second >= 1; });
-    return next_step(!m_coming.empty());
+    if (m_landed) {
+        m_landed_seen = t.at_once ? 1.f : std::min(1.f, m_landed_seen + t.seconds / measure::cover_fade);
+        if (m_landed_seen >= 1) m_landed.reset();
+    }
+    return next_step(!m_coming.empty() || m_landed.has_value());
 }
 
 void pictures::drawn() {
