@@ -1,0 +1,121 @@
+#include "ui/root.h"
+
+#include "ui/focus_order.h"
+
+#include <algorithm>
+#include <ranges>
+#include <utility>
+
+namespace segno {
+
+void root::let_go() {
+    cancel_press();
+    if (m_hovered) m_hovered->hover({});
+    m_hovered = nullptr;
+}
+
+void root::take_up(part& front) {
+    if (const auto now = parts(); std::ranges::find(now, m_focused) == now.end()) {
+        const bool had = m_stop >= 0;
+        set_focus(nullptr, -1);
+        if (had) {
+            set_focus(&front, -1);
+            if (!tab(false)) tab(false); // no stop from there on: the first of all
+        }
+    }
+    pointer(m_pointer);
+}
+
+float root::step_parts(passed t, std::initializer_list<part*> all) {
+    for (part* p : all) p->step(t);
+    if (!m_pressed) pointer(m_pointer);
+    float next = never;
+    for (part* p : all) next = std::min(next, p->step({0, t.at_once})); // no time, only the answer
+    return next;
+}
+
+// ---- Mouse ------------------------------------------------------------------------------------------------------------
+
+part* root::find(point at) {
+    const auto all = parts();
+    for (part* p : all | std::views::reverse)
+        if (inside(p->area(), at)) return p;
+    return nullptr;
+}
+
+void root::pointer(std::optional<point> at) {
+    m_pointer = at;
+    if (m_pressed) {
+        if (at) m_pressed->drag(*at);
+        return;
+    }
+    part* const over = at ? find(*at) : nullptr;
+    if (m_hovered && m_hovered != over) m_hovered->hover({});
+    m_hovered = over;
+    if (over) over->hover(at);
+}
+
+void root::press(point at, bool twice) {
+    cancel_press();
+    pointer(at);
+    part* const over = m_hovered;
+    set_focus(over, -1);
+    if (!over || !over->press(at, twice)) return;
+    // The press may have opened another page over this one. Then the drag and the release are not for the old one.
+    if (const auto now = parts(); std::ranges::find(now, over) != now.end()) m_pressed = over;
+}
+
+void root::release(point at) {
+    m_pointer = at;
+    if (part* const p = std::exchange(m_pressed, nullptr)) p->release(at);
+    pointer(m_pointer);
+}
+
+void root::cancel_press() {
+    if (part* const p = std::exchange(m_pressed, nullptr)) p->cancel();
+}
+
+void root::wheel(float notches) {
+    if (m_hovered) m_hovered->wheel(notches);
+}
+
+bool root::resizing() const {
+    const part* const p = m_pressed ? m_pressed : m_hovered;
+    return p && p->resizing();
+}
+
+// ---- Keyboard ---------------------------------------------------------------------------------------------------------
+
+void root::set_focus(part* to, int stop) {
+    if (m_focused) m_focused->focus(-1);
+    m_focused = to;
+    m_stop = stop;
+    if (!to) return;
+    to->show_ring(m_keyboard);
+    to->focus(stop);
+}
+
+void root::keyboard(bool here) {
+    m_keyboard = here;
+    if (m_focused) m_focused->show_ring(here);
+}
+
+void root::enter(bool back) {
+    set_focus(nullptr, -1);
+    tab(back);
+}
+
+bool root::tab(bool back) {
+    const auto all = parts();
+    std::vector<int> stops;
+    for (const part* p : all) stops.push_back(p->stops());
+    std::optional<focus_place> from;
+    if (const auto at = std::ranges::find(all, m_focused); at != all.end()) from = focus_place{static_cast<int>(at - all.begin()), m_stop};
+    const auto next = next_focus(stops, from, back);
+    set_focus(next ? all[next->part] : nullptr, next ? next->stop : -1);
+    return next.has_value();
+}
+
+bool root::key(const key_press& k) { return m_stop >= 0 && m_focused->key(k); }
+
+} // namespace segno

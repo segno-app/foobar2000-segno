@@ -29,16 +29,22 @@ other device that is signed in.
 
 ## Building
 
-The bridge needs [rustup](https://rustup.rs), which picks the version in `bridge/rust-toolchain.toml`, and Visual Studio 2022
-or its Build Tools with C++. In `bridge/`:
+It needs Visual Studio 2022 or its Build Tools with C++, and [rustup](https://rustup.rs) for the bridge.
 
 ```powershell
-cargo build --release --locked
+scripts\fetch-deps.ps1   # once: the SDKs, at a fixed version and checksum
+scripts\build.ps1        # the component, into out\Release
+scripts\check.ps1        # builds everything of the component twice and runs its tests
 ```
 
-The results are `target/release/segno_bridge.dll` and its import library `segno_bridge.dll.lib`. The first build fetches the
-crates and Segno Core.
+The bridge is built in `bridge/` with `cargo build --release --locked`, which gives `target/release/segno_bridge.dll` and its
+import library `segno_bridge.dll.lib`. Its first build fetches the crates and Segno Core.
 
+| Project in `foo_segno/` | What it holds |
+|---|---|
+| `foo_segno_ui` | A static library with everything that is drawn. It knows nothing of foobar2000 |
+| `foo_segno` | The component itself: the panel, and the way to foobar2000 |
+| `foo_segno_tests` | The unit tests |
 ## Taking part
 
 Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) says when a change is ready.

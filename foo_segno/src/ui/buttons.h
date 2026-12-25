@@ -1,0 +1,41 @@
+#pragma once
+
+#include "ui/part.h"
+
+#include <vector>
+
+namespace segno {
+
+// A part made of buttons: what mouse and keyboard do to them is the same everywhere. The heirs say where they are, how they look
+// and what they do.
+class buttons : public part {
+public:
+    float step(passed t) override;
+    void hover(std::optional<point> at) override;
+    bool press(point at, bool twice) override;
+    void drag(point at) override { hover(at); }
+    void release(point at) override;
+    void cancel() override { m_down = -1; }
+    int stops() const override { return static_cast<int>(m_buttons.size()); }
+    bool key(const key_press& k) override; // Space and Enter
+
+protected:
+    explicit buttons(size_t count) : m_buttons(count) {}
+
+    struct button {
+        rect at{};
+        bool on = true; // off: it is there, but cannot be used now
+        spring hover{0, 30};
+    };
+    std::vector<button> m_buttons; // in reading order, never more or fewer
+
+    // What is under the button's sign: pointed at, chosen, and the frame while the keyboard is on it.
+    void draw_plate(painter& p, const paints& c, int index, bool chosen) const;
+    virtual void pressed(int index) = 0;
+
+private:
+    int find(point at) const;
+    int m_down = -1;
+};
+
+} // namespace segno

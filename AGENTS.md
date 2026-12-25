@@ -23,7 +23,8 @@ it, so a new clone and a new worktree do not have it yet: put it there before yo
   a lease Segno granted. It keeps no queue of its own and works out no colour or loudness value.
 - **foobar2000's own services first** for playback, settings, menus and shortcuts. Hand-made infrastructure needs a one-line
   reason in the code. The drawn pages are the exception, with their reason in FB-UI-01.
-- **Colour has one place.** Only one file turns Segno's colours into what is painted. No page mixes a colour.
+- **Colour has one place.** Only one file turns Segno's colours into what is painted. No page mixes a colour. The
+  frame's measures have one too, `look/measures.h`.
 - **Test servers.** Test against a Segno of your own that holds nothing you would miss, never against one in daily use.
 - **A foobar2000 of its own.** Try the component in a portable copy of foobar2000, never in the one you listen with.
 - **Silent tests.** Automated tests play to a null output.
@@ -47,8 +48,10 @@ it, so a new clone and a new worktree do not have it yet: put it there before yo
 ## When a change is ready
 
 1. It builds without warnings, and its tests pass. A fixed fault has a test that failed before, where one is possible.
-   In `bridge/`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked`.
-2. You looked at every page you changed, in the running foobar2000.
+   The component: `scripts/check.ps1` ends with "all checks passed", with a screen connected, or it leaves some checks out and
+   says so. In `bridge/`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked`.
+2. You looked at every page you changed, in the running foobar2000. `scripts/drive.ps1` steers a portable copy and takes
+   pictures; `-Test moving` and `-Test still` show it with and without animations.
 3. The documents say what is true now, in the same commit.
 4. Somebody who did not write it has reviewed it, also for history notes, private names and missing document changes.
 5. The commit's first line says what is different for the user or the reader, and its text names the requirement.

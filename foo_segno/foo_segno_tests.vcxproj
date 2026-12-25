@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The unit tests: a program that ends with 0 when all is well. It needs no foobar2000. -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{3B6E0C57-2A8D-4F19-9C43-7D51E8A0F264}</ProjectGuid>
+    <ConfigurationType>Application</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="..\build\segno.props" />
+  <ItemDefinitionGroup>
+    <Link>
+      <SubSystem>Console</SubSystem>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="tests\*.cpp" />
+    <ClInclude Include="tests\*.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="foo_segno_ui.vcxproj">
+      <Project>{D78FC5A2-B42C-45DB-93BB-810A9183B2C2}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

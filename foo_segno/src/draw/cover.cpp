@@ -1,0 +1,30 @@
+#include "draw/cover.h"
+
+#include "look/measures.h"
+
+#include <cmath>
+
+namespace segno {
+
+void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits) {
+    constexpr wchar_t note = 0xE8D6;
+    const float corner = measure::cover_corner(width(r));
+    if (bits) {
+        p.picture(bits, r, corner);
+    } else {
+        p.box(r, corner, c.cover_tile);
+        p.icon(note, centre(r), std::max(measure::sign, width(r) * 0.25f), c.cover_sign);
+    }
+    p.edge(r, corner, p.hairline(), c.cover_edge);
+}
+
+ComPtr<ID2D1Bitmap1> upload_cover(painter& p, std::span<const uint32_t> pixels) {
+    const auto side = static_cast<UINT32>(std::lround(std::sqrt(static_cast<double>(pixels.size()))));
+    ComPtr<ID2D1Bitmap1> bits;
+    if (side && size_t{side} * side == pixels.size())
+        p.dc()->CreateBitmap({side, side}, pixels.data(), side * 4,
+            D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE, {DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}), &bits);
+    return bits;
+}
+
+} // namespace segno

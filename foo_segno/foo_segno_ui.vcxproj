@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything that is drawn. It has no path to foobar2000's SDK, so no page can come to depend on it (FB-UI-09). -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{D78FC5A2-B42C-45DB-93BB-810A9183B2C2}</ProjectGuid>
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="..\build\segno.props" />
+  <ItemGroup>
+    <ClCompile Include="src\draw\*.cpp;src\look\*.cpp;src\ui\*.cpp;src\window\*.cpp" />
+    <ClInclude Include="src\draw\*.h;src\look\*.h;src\ui\*.h;src\window\*.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

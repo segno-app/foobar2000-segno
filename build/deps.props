@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where scripts/fetch-deps.ps1 put the SDKs, and where built files go. scripts/build.ps1 imports it into every project of the
+     build, the SDKs' own ones too, so that nothing is written outside out/. -->
+<Project>
+  <PropertyGroup>
+    <SegnoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..'))</SegnoRoot>
+    <DepsDir Condition="'$(DepsDir)' == ''">$(SegnoRoot)out\deps</DepsDir>
+    <Fb2kSdkDir>$(DepsDir)\SDK-2026-12-03</Fb2kSdkDir>
+    <CuiSdkDir>$(Fb2kSdkDir)\columns_ui-sdk</CuiSdkDir>
+    <OutDir>$(SegnoRoot)out\$(Configuration)\</OutDir>
+    <IntDir>$(SegnoRoot)out\obj\$(Configuration)\$(MSBuildProjectName)\</IntDir>
+  </PropertyGroup>
+</Project>
