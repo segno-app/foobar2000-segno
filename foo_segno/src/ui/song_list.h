@@ -4,6 +4,7 @@
 #include "look/measures.h"
 #include "ui/marked_cover.h"
 #include "ui/page.h"
+#include "ui/row_glide.h"
 
 namespace segno {
 
@@ -41,7 +42,8 @@ public:
     };
     song_list(const page_tools& t, look l, actions a) : m_tools(t), m_look(l), m_do(std::move(a)) {}
 
-    void show(std::vector<song_line> lines); // what was selected still is, also at another place
+    // What was selected still is, also at another place. glides: it is the same list that has changed, and its rows go to their new places.
+    void show(std::vector<song_line> lines, bool glides = false);
     const std::vector<song_line>& lines() const { return m_lines; }
     // The songs that this line stands for: a heading's, all that are selected when it is one of them, or itself.
     std::vector<service::queue_row> rows_of(size_t line) const;
@@ -62,7 +64,7 @@ public:
     float line_from(float y) const; // where the line begins that has this height in it, both from the top of the list
 
     void draw(painter& p, const paints& c) override;
-    float step(passed t) override { return m_hover.step(t); }
+    float step(passed t) override;
     void hover(std::optional<point> at) override { m_hover.hover(at ? target_at(*at) : cover_hover::target{}); }
     hint tip() const override;
     bool press(point at, mouse_press c) override;
@@ -82,9 +84,10 @@ private:
     float height_of(const song_line& l) const;
     rect place_of(size_t line) const;
     int find(point at) const;
-    marked_cover cover_at(size_t line) const; // for a song without a cover of its own it says what ▶ does
-    rect cover_place(size_t line) const;
-    rect number_place(size_t line) const;
+    marked_cover cover_of(const song_line& l) const; // for a song without a cover of its own it says what ▶ does
+    // In a row at this place.
+    rect cover_place(const song_line& l, const rect& row) const;
+    rect number_place(const rect& row) const;
     cover_hover::target target_at(point at) const;
     void choose(int from, int by, bool range); // the next that can be chosen
     std::pair<size_t, size_t> songs_of(size_t line) const; // the lines from and to: more than one for a heading
@@ -93,8 +96,10 @@ private:
     bool forget_selection(); // false: there was none
     void keep_selection(const std::vector<song_line>& next);
     bool is_now(const song_line& l) const { return l.is_song() && m_now == l.index; }
-    void draw_line(painter& p, const paints& c, size_t i) const;
-    void draw_number(painter& p, const paints& c, size_t i) const;
+    void glide(const std::vector<song_line>& next, const std::vector<float>& tops);
+    static constexpr int gone = -2; // in the place of a line's index: it is not in the list any more
+    void draw_line(painter& p, const paints& c, const song_line& l, const rect& r, int i) const;
+    void draw_number(painter& p, const paints& c, const song_line& l, const rect& r, int i) const;
     void press_play(const song_line& l); // what ▶ does
 
     const page_tools& m_tools;
@@ -102,6 +107,8 @@ private:
     const actions m_do;
     std::vector<song_line> m_lines;
     std::vector<float> m_tops; // of each line, from the top; one more for the end
+    row_glide m_glide;
+    std::vector<song_line> m_before; // the lines that the glide's rows of before are of
     std::optional<size_t> m_now;
     wchar_t m_sign = 0;
     int m_chosen = -1;
