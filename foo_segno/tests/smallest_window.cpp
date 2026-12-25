@@ -93,3 +93,24 @@ TEST(news_place, "REQ-SES-07, FB-UI-08: a line stands in the middle of the page 
     n.lay(0, 300, 800);
     CHECK(width(n.area()) == 300 - 2 * measure::news_side && centre(n.area()).x == 150);
 }
+
+TEST(search_all_edge, "Show all ends at the page's edge, where the songs' lengths and the last covers end") {
+    smallest b;
+    search_page page(b.f.tools(), L"e");
+    page.place({0, 48, 640, 544});
+    b.settle();
+    CHECK(page.told(4).name.starts_with(L"Show all") && page.told(4).at.right == 640 - measure::margin + measure::flat_button_side);
+}
+
+TEST(list_whole_lines, "Design guide §6: a list that goes to the playing song begins with a whole line") {
+    smallest b;
+    song_scroll list(b.f.tools(), {measure::song_row, type::row, type::row_strong, type::facts, 32, 56}, {});
+    std::vector<song_line> lines;
+    for (size_t i = 0; i < 30; ++i) lines.push_back({.title = L"Song", .song_id = std::to_string(i), .index = i});
+    list.place({0, 0, 400, 165});
+    list.show(lines, 9, 0, true);
+    list.press({200, 1}, false);
+    CHECK(list.rows().chosen() == 7);
+    list.press({200, measure::song_row - 1}, false);
+    CHECK(list.rows().chosen() == 7);
+}

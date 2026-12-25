@@ -78,6 +78,11 @@ std::optional<rect> song_list::playing_place() const {
     return {};
 }
 
+float song_list::line_from(float y) const {
+    const auto after = std::ranges::upper_bound(m_tops, y);
+    return after == m_tops.begin() ? 0 : *(after - 1);
+}
+
 int song_list::find(point at) const {
     if (!inside(area(), at)) return -1;
     const auto after = std::ranges::upper_bound(m_tops, at.y - area().top);
@@ -347,7 +352,7 @@ void song_scroll::lay() {
     m_scroll.place({r.left, r.top, r.right - scroll_bar_reach / 2, r.bottom}, high);
     if (!m_go_to_playing) return;
     m_go_to_playing = false;
-    if (const auto now = m_rows.playing_place(); now) m_scroll.jump(now->top - r.top - height(r) / 3);
+    if (const auto now = m_rows.playing_place(); now) m_scroll.jump(m_rows.line_from(now->top - r.top - height(r) / 3)); // no part of a line above
 }
 
 } // namespace segno

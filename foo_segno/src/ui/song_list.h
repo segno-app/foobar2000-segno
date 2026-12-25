@@ -56,6 +56,7 @@ public:
     void playing(std::optional<size_t> index, wchar_t sign); // which song has the mark
     float lay(float left, float top, float width);           // gives its height. Plates stand out on both sides
     std::optional<rect> playing_place() const;
+    float line_from(float y) const; // where the line begins that has this height in it, both from the top of the list
 
     void draw(painter& p, const paints& c) override;
     float step(passed t) override { return m_hover.step(t); }

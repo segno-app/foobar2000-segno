@@ -242,7 +242,7 @@ void search_page::lay() {
 std::wstring search_page::kind_heading::name_of(int) const { return show_all + (L" " + lower(kinds[tab])); }
 
 void search_page::kind_heading::lay(float left, float top, float wide) {
-    place({left, top, left + wide, top + heading_line});
+    place({left, top, left + wide + flat_button_side, top + heading_line}); // the word ends at the page's edge, and its plate stands out
     const float link = std::ceil(of.m_tools.paint.text_width(type::strong, show_all)) + 2 * flat_button_side;
     m_buttons[0].on = all_link;
     m_buttons[0].at = {area().right - link, top, area().right, area().bottom};
