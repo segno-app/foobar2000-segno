@@ -5,8 +5,8 @@ A component that makes [foobar2000](https://www.foobar2000.org) for Windows a pl
 server in a window that the component draws itself, foobar2000 plays the music, and the live queue is shared with every
 other device that is signed in.
 
-**It is at the beginning.** It plays and shows the library and the live queue. Search, right click menus, Play On, editing the
-queue and support for screen readers are missing, and there is no release: build it yourself.
+**It is at the beginning.** It plays, shows and searches the library, edits the live queue, moves the music to another device, and
+has Segno's DJs. Support for screen readers is missing, and there is no release: build it yourself.
 
 ## How it fits together
 
