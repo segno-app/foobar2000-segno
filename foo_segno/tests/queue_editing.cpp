@@ -51,6 +51,11 @@ TEST(queue_only_selected, "REQ-QUE-02: Del and Alt with the arrows act on all th
     CHECK(b.f.key(b.del) && b.f.key(b.up)); // and they do not go on to foobar2000
     b.settle();
     CHECK(b.segno.count("remove") == 1 && b.segno.count("move") == 1);
+    b.click(b.row_2(12));
+    toggle(b.heading()), toggle(b.heading()); // the keyboard is on an album that is not highlighted: the song moves by one
+    b.f.key(b.up);
+    b.settle();
+    CHECK(b.segno.count("move") == 2 && b.segno.count("move 12 to 11") == 1);
     b.segno.play(service::album_id{"a-red"}, 0, 0);
     b.segno.append(service::album_id{"a-23"});
     b.settle();

@@ -69,8 +69,9 @@ TEST(dj_skips, "REQ-QUE-07, design guide §11: while a DJ plays, Dislike and Ski
     CHECK(tip_at(b, dislike) == L"Dislike: skip this album and never play it on Liked" && tip_at(b, skip) == L"Skip album (Ctrl+Alt+Right)");
     b.click(skip), b.click(skip), b.click(dislike);
     b.f.command({VK_RIGHT, true, true});
-    CHECK(b.segno.count("skip album") == 1 && b.segno.count("dislike") == 0);
+    CHECK(b.segno.count("skip album") == 1 && b.segno.count("dislike") == 0 && tip_at(b, skip).empty());
     b.settle();
+    CHECK(tip_at(b, skip).starts_with(L"Skip album"));
     b.f.command({VK_RIGHT, true, true});
     CHECK(b.segno.count("skip album") == 2);
     b.settle();
