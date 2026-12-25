@@ -16,6 +16,10 @@ public:
     double delay = 0.02; // seconds until an answer comes
     enum class mood { answers, fails, gone };
     mood library = mood::answers, recent = mood::answers, pictures = mood::answers, waveforms = mood::answers;
+    // A long list comes in two answers: its beginning, then all of it.
+    size_t beginning = 120;
+    mood rest = mood::answers;
+    double rest_later = 0; // seconds between them
     double played_later = 0; // seconds more until the artists played last come
 
     // What the pages did: "play a-red 2 0", "seek 1000", "cover red 320".
@@ -111,6 +115,8 @@ private:
     void later(life to, std::function<void()> give);
     template <class T, class F>
     void give(mood m, life to, segno::done<T> f, F make);
+    template <class T, class F, class C>
+    void give_long(life to, segno::done<T> f, F make, C cut); // cut: leaves only so many
     segno::album* find(std::string_view id);
     void set_song(int row, int64_t ms);
     bool still_there(const std::vector<queue_row>& rows) const;

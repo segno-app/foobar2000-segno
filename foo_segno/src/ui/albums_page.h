@@ -25,7 +25,8 @@ private:
 
     const page_tools& m_tools;
     album_list m_list;
-    bool m_loaded = false, m_failed = false;
+    bool m_loaded = false, m_failed = false; // loaded: all of it, not only the beginning
+    int m_total = 0;                         // not known: 0. Every order has as many
     rect m_count{};
     tab_line m_tabs;
     tiles m_covers;

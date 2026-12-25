@@ -31,7 +31,9 @@ float shelf::lay(float left, float top, float wide) {
     m_arrows.place({left, top, left + wide, top + heading_line});
     m_arrows.show();
     if (parts().empty()) consist_of({&m_arrows, &m_covers});
-    place({left, top, left + wide, top + high});
+    m_in = {left, top, left + wide, top + high};
+    const rect& covers = m_covers.area();
+    place({std::min(left, covers.left), top, std::max(m_in.right, covers.right), std::max(m_in.bottom, covers.bottom)}); // with the plates
     return high;
 }
 
@@ -44,7 +46,7 @@ float shelf::step(passed t) {
 }
 
 void shelf::draw_words(painter& p, const paints& c) {
-    const rect& r = area();
+    const rect& r = m_in;
     p.text(type::shelf_title, m_title, {r.left, r.top, r.right, r.top + heading_line}, c.ink);
     if (!m_with_names || m_name_seen.x <= 0) return;
     const painter::moved faint(p, m_name_seen.x, 0, 0);
@@ -75,7 +77,7 @@ void shelf::arrows::draw(painter& p, const paints& c) {
 
 void shelf::arrows::pressed(int index) {
     of.m_covers.turn(index ? 1 : -1);
-    of.lay(of.area().left, of.area().top, width(of.area()));
+    of.lay(of.m_in.left, of.m_in.top, width(of.m_in));
 }
 
 } // namespace segno

@@ -36,6 +36,7 @@ private:
     bool m_with_names;
     tiles m_covers;
     arrows m_arrows;
+    rect m_in{}; // without the plates of the covers
     // The name of a cover without words, beside the heading. It stays over the gap between two covers.
     std::wstring m_name;
     spring m_name_seen{0, 40};

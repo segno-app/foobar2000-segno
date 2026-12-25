@@ -92,6 +92,19 @@ void stand_in::give(mood m, life to, segno::done<T> f, F make) {
     });
 }
 
+template <class T, class F, class C>
+void stand_in::give_long(life to, segno::done<T> f, F make, C cut) {
+    if (library != mood::answers) return give(library, std::move(to), std::move(f), std::move(make));
+    later(to, [this, f, make, cut] {
+        T first = make();
+        cut(first, beginning);
+        f({std::move(first), false, true});
+    });
+    const double usual = std::exchange(delay, delay + rest_later);
+    give(rest, std::move(to), std::move(f), std::move(make));
+    delay = usual;
+}
+
 segno::album* stand_in::find(std::string_view id) {
     const auto a = std::ranges::find(all, id, &album::id);
     return a == all.end() ? nullptr : &*a;
@@ -400,7 +413,7 @@ std::vector<segno::album> stand_in::sorted(album_order o) const {
 
 void stand_in::albums(album_order o, life to, segno::done<album_list> f) {
     done.push_back("albums " + std::to_string(static_cast<int>(o)));
-    give(library, std::move(to), std::move(f), [this, o] {
+    give_long(std::move(to), std::move(f), [this, o] {
         album_list l{sorted(o), {}};
         for (size_t i = 0; i < l.albums.size(); ++i) {
             const auto& a = l.albums[i];
@@ -410,6 +423,9 @@ void stand_in::albums(album_order o, life to, segno::done<album_list> f) {
             if (l.headings.empty() || l.headings.back().text != text) l.headings.push_back({i, text});
         }
         return l;
+    }, [](album_list& l, size_t most) {
+        if (l.albums.size() > most) l.albums.resize(most);
+        std::erase_if(l.headings, [&](const heading& h) { return h.start >= l.albums.size(); });
     });
 }
 
@@ -490,7 +506,9 @@ std::vector<segno::artist> stand_in::all_artists() const {
 }
 
 void stand_in::artists(life to, segno::done<std::vector<segno::artist>> f) {
-    give(library, std::move(to), std::move(f), [this] { return all_artists(); });
+    give_long(std::move(to), std::move(f), [this] { return all_artists(); }, [](std::vector<segno::artist>& l, size_t most) {
+        if (l.size() > most) l.resize(most);
+    });
 }
 
 void stand_in::recent_artists(int most, life to, segno::done<std::vector<segno::artist>> f) {

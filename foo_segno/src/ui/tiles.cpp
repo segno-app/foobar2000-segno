@@ -29,17 +29,23 @@ void tiles::show(std::vector<tile> all, std::vector<heading> headings) {
     m_pressed = {};
 }
 
-// A row's plate stands out of its picture and its arrow; between two columns it stays clear of the other's.
-static rect grown_across(const rect& r) {
-    constexpr float out = artist_row_gap / 2 - row_plate_in;
-    return {r.left - out, r.top, r.right + out, r.bottom};
-}
-
 // ---- Places -----------------------------------------------------------------------------------------------------------
 
 float tiles::cell() const { return is_list() ? artist_row : m_side + (m_look.words ? tile_words - (m_look.words == 1 ? tile_line : 0) : 0); }
 float tiles::row_gap() const { return is_list() ? 0 : m_look.words ? tile_row_gap : m_gap; }
 tiles::head tiles::heads() const { return is_list() ? head{letter_above, letter_line, letter_below} : head{shelf_gap, heading_line, heading_gap}; }
+// A row's plate stands out of its picture and its arrow; between two columns it stays clear of the other's. A circle's is round its name.
+rect tiles::with_plate(const rect& r) const {
+    if (m_look.of == look::kind::covers) return r;
+    const float across = is_list() ? artist_row_gap / 2 - row_plate_in : artist_name_out, down = is_list() ? 0 : artist_circle_out;
+    return {r.left - across, r.top - down, r.right + across, r.bottom + down};
+}
+
+rect tiles::plate_of(size_t index) const {
+    const rect r = place_of(index);
+    return with_plate({r.left, r.top, r.right, r.top + cell()});
+}
+
 float tiles::rows_top(const group& g) const { return g.top + (g.text.empty() ? 0 : heads().line + heads().below); }
 
 float tiles::lay(float left, float top, float wide) {
@@ -70,7 +76,8 @@ float tiles::lay(float left, float top, float wide) {
     if (m_headings.empty()) add(m_first, end, L"");
     for (size_t i = 0; i < m_headings.size(); ++i)
         add(m_headings[i].start, i + 1 < m_headings.size() ? m_headings[i + 1].start : end, m_headings[i].text);
-    place({left, top, left + wide, y});
+    m_in = {left, top, left + wide, y};
+    place(with_plate(m_in));
     return y - top;
 }
 
@@ -83,7 +90,7 @@ rect tiles::place_of(size_t index) const {
     if (m_groups.empty()) return area();
     const group& g = m_groups[group_of(index)];
     const size_t in_group = index - std::min(index, g.start);
-    return at(area().left + static_cast<float>(in_group % m_columns) * (m_wide + m_gap),
+    return at(m_in.left + static_cast<float>(in_group % m_columns) * (m_wide + m_gap),
         rows_top(g) + static_cast<float>(in_group / m_columns) * (cell() + row_gap()), m_wide, is_list() ? artist_row : m_side);
 }
 
@@ -101,16 +108,16 @@ marked_cover tiles::cover_at(size_t index) const {
 
 cover_hover::target tiles::find(point at) const {
     if (m_groups.empty() || !inside(area(), at)) return {};
-    auto g = std::ranges::upper_bound(m_groups, at.y, {}, &group::top);
+    const point in{at.x + m_in.left - area().left, at.y + m_in.top - area().top}; // from the edge of the first plate, not of what is on it
+    auto g = std::ranges::upper_bound(m_groups, in.y, {}, &group::top);
     if (g == m_groups.begin()) return {};
     --g;
-    const float y = at.y - rows_top(*g), x = at.x - area().left;
+    const float y = in.y - rows_top(*g), x = in.x - m_in.left;
     if (y < 0) return {};
     const float across = m_wide + m_gap, down = cell() + row_gap();
     const auto column = static_cast<size_t>(x / across), row = static_cast<size_t>(y / down);
-    if (column >= m_columns || x - static_cast<float>(column) * across >= m_wide || y - static_cast<float>(row) * down >= cell()) return {};
     const size_t index = g->start + row * m_columns + column;
-    if (index >= g->end) return {};
+    if (column >= m_columns || index >= g->end || !inside(plate_of(index), at)) return {};
     return m_hover.find(m_tools.segno.live(), cover_at(index), static_cast<int>(index), picture_of(index), at);
 }
 
@@ -136,7 +143,7 @@ void tiles::hover(std::optional<point> at) {
     const cover_hover::target now = at ? find(*at) : cover_hover::target{};
     if (m_do.pointed && now.index < 0 && m_hover.pointed().index >= 0) m_do.pointed(-1);
     m_hover.hover(now);
-    if (is_list()) m_light.go(now.index < 0 ? std::nullopt : std::optional(grown_across(place_of(static_cast<size_t>(now.index)))), area());
+    if (m_look.of != look::kind::covers) m_light.go(now.index < 0 ? std::nullopt : std::optional(plate_of(static_cast<size_t>(now.index))), area());
 }
 
 hint tiles::tip() const {
@@ -240,7 +247,7 @@ void tiles::draw(painter& p, const paints& c) {
 }
 
 void tiles::draw_heading(painter& p, const paints& c, const group& g) const {
-    const rect r{area().left, g.top, area().right, g.top + heads().line};
+    const rect r{m_in.left, g.top, m_in.right, g.top + heads().line};
     p.text(type::shelf_title, g.text, r, c.accent_text);
     if (const float y = std::floor(centre(r).y); is_list()) p.box({r.left + std::ceil(p.text_width(type::shelf_title, g.text)) + letter_gap, y, r.right, y + 1}, 0, c.bar_line);
 }
@@ -256,7 +263,7 @@ void tiles::draw_row(painter& p, const paints& c, size_t index) {
     draw_name(p, c, l, type::body, t.name, {left, middle - 18, right, middle + 1}, cover.now, c.ink);
     p.text(type::minor, t.line, {left, middle + 1, right, middle + 17}, c.ink_secondary);
     p.icon(arrow, {end - artist_arrow / 2, middle}, artist_arrow, c.ink_faint);
-    if (stop() == 0 && m_chosen == index) p.edge(row_plate(grown_across(r)), row_corner, focus_line, c.ink);
+    if (stop() == 0 && m_chosen == index) p.edge(row_plate(plate_of(index)), row_corner, focus_line, c.ink);
 }
 
 void tiles::draw_tile(painter& p, const paints& c, size_t index) {

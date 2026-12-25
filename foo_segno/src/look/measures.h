@@ -82,7 +82,7 @@ constexpr float page_caption_line = 18, comment_line = 20;    // over the title 
 constexpr float page_stars_line = 24, details_gap = 20, details_line = 28, details_label = 92, details_label_narrow = 62, details_label_gap = 12, details_narrow = 240, details_sign = 14, details_row = 20, details_row_gap = 6;
 
 // Artists
-constexpr float artist_circle = 92, artist_apart = 20, artist_name_out = 6; // in Recently played: at least so far apart, and the name may be so much wider
+constexpr float artist_circle = 92, artist_apart = 20, artist_name_out = 6, artist_circle_out = 5; // in Recently played: at least so far apart, and the name and the plate may be so much wider and higher
 constexpr float artists_head = 32;                                         // the heading of all of them
 constexpr float artist_row = 52, artist_row_least = 250, artist_row_gap = 16, artist_row_picture = 40, artist_row_words = 12, artist_arrow = 11, artist_arrow_end = 12;
 constexpr float letter_above = 14, letter_line = 24, letter_below = 6, letter_gap = 12; // over the artists with that letter; the gap is before its line

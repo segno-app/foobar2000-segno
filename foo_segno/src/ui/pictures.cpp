@@ -9,7 +9,7 @@
 namespace segno {
 namespace {
 
-constexpr std::array sizes{96, 192, 320, 472, 960, 1440};
+constexpr std::array sizes{192, 320, 472, 960, 1440};
 std::string key_of(const cover_id& id, int size) { return id.id + '@' + std::to_string(size); }
 
 } // namespace
@@ -20,9 +20,9 @@ int pictures::size_for(float pixels) {
     return sizes.back();
 }
 
-pictures::picture pictures::find(const cover_id& id, float side) {
+pictures::picture pictures::find(const cover_id& id, float side, int least) {
     if (id.id.empty()) return {};
-    const int size = size_for(side * m_paint.scale());
+    const int size = std::max(least, size_for(side * m_paint.scale()));
     const std::string key = key_of(id, size);
     if (auto* const bits = m_cache.find(m_paint, key)) {
         const auto coming = m_coming.find(key);

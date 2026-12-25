@@ -416,7 +416,7 @@ void bridge_service::page(const json& request, T (*read)(std::string_view), life
 template <class T>
 void bridge_service::list(const json& whole, const json& beginning, T (*read)(std::string_view), life l, done<T> then) {
     struct so_far {
-        bool given = false, whole = false;
+        bool given = false, whole = false; // a whole list was given, and this answer to it has come
         size_t mark = 0;
     };
     const auto state = std::make_shared<so_far>();
@@ -430,8 +430,10 @@ void bridge_service::list(const json& whole, const json& beginning, T (*read)(st
     if (const auto found = known.find(key); found != known.end()) {
         later([give, k = found->second] { give({*k.value}, k.mark); });
     } else if (!beginning.is_null()) {
-        ask<T>(beginning, read, [state, give](answer<T> a, size_t mark) {
-            if (a.value && !state->whole) give(std::move(a), mark);
+        ask<T>(beginning, read, [state, l, then](answer<T> a, size_t) {
+            if (!a.value || state->whole) return;
+            a.beginning = true;
+            if (const auto held = l.lock()) then(std::move(a));
         });
     }
     ask<T>(whole, read, [this, state, give, key](answer<T> a, size_t mark) {

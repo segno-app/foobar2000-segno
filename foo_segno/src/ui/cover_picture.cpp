@@ -25,7 +25,7 @@ static void draw_one(painter& p, const paints& c, const rect& r, pictures& cover
 
 // As a picture with corners that make it a circle.
 static void draw_round(painter& p, const paints& c, const rect& r, pictures& covers, const cover_id& id) {
-    const auto found = covers.find(id, width(r));
+    const auto found = covers.find(id, width(r), width(r) >= cover_marked ? pictures::opens_page : 0); // a list has thousands of small ones
     if (!found.bits || found.seen < 1) draw_no_artist(p, c, r);
     if (found.bits) {
         const painter::moved coming(p, found.seen, 0, 0);

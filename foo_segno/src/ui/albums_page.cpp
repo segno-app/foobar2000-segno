@@ -33,9 +33,10 @@ void albums_page::load() {
         if (order != m_tools.memory.order) return; // another one was chosen meanwhile
         if (a.value) {
             m_list = std::move(*a.value);
-            m_loaded = true;
+            m_loaded = !a.beginning;
+            if (m_loaded) m_total = static_cast<int>(m_list.albums.size());
         } else if (!m_loaded) {
-            m_list = {}; // it may be that of another order
+            m_list = {}; // it may be that of another order, or only the beginning
             m_failed = true;
             m_trouble.failed(false, L"your albums");
         }
@@ -77,8 +78,8 @@ void albums_page::lay() {
 }
 
 void albums_page::draw_words(painter& p, const paints& c) {
-    if (m_list.albums.empty()) return;
-    const auto words = count_of(static_cast<int>(m_list.albums.size()), L"album");
+    if (m_list.albums.empty() || !m_total) return;
+    const auto words = count_of(m_total, L"album");
     if (p.text_width(type::body, words) <= width(m_count)) p.text(type::body, words, m_count, c.ink_secondary, side::right);
 }
 

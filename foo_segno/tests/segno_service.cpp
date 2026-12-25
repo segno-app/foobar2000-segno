@@ -486,10 +486,11 @@ TEST(long_lists, "a long list comes in two steps, then from memory, and once mor
     const auto album = [](const char* name) { return json{{"id", name}, {"name", name}}; };
     const auto list = [&](std::vector<json> albums) { return json{{"albums", albums}, {"headings", json::array()}}; };
     std::vector<size_t> came;
+    size_t beginnings = 0;
     const auto ask = [&] {
-        came.clear();
+        came.clear(), beginnings = 0;
         s.bridge.requests.clear();
-        s.segno->albums(album_order::title, s.alive, [&](answer<album_list> a) { came.push_back(a.value ? a.value->albums.size() : 99); });
+        s.segno->albums(album_order::title, s.alive, [&](answer<album_list> a) { came.push_back(a.value ? a.value->albums.size() : 99), beginnings += a.beginning; });
     };
     ask();
     CHECK(s.bridge.requests.size() == 2 && s.bridge.requests[0].what["ask"] == "albumsStart");
@@ -497,11 +498,11 @@ TEST(long_lists, "a long list comes in two steps, then from memory, and once mor
     s.bridge.answer(s.bridge.requests[0].number, segno_ok, list({album("a")}));
     s.bridge.answer(s.bridge.requests[1].number, segno_ok, list({album("a"), album("b")}));
     s.out.turn();
-    CHECK((came == std::vector<size_t>{1, 2}));
+    CHECK((came == std::vector<size_t>{1, 2}) && beginnings == 1);
     ask();
     CHECK(s.bridge.requests.size() == 1 && came.empty());
     s.out.turn();
-    CHECK(came == std::vector<size_t>{2});
+    CHECK(came == std::vector<size_t>{2} && beginnings == 0);
     s.answer(segno_ok, list({album("a"), album("b")}));
     CHECK(came.size() == 1);
     ask();
@@ -522,6 +523,21 @@ TEST(long_lists, "a long list comes in two steps, then from memory, and once mor
     s.bridge.answer(s.bridge.requests[0].number, segno_ok, list({album("a")}));
     s.out.turn();
     CHECK(came == std::vector<size_t>{2});
+    // A short list: the page still hears that this is all of it. And one that breaks off says so.
+    s.segno->sign_out();
+    s.answer(segno_ok, {{"revoked", true}});
+    s.segno->sign_in(L"a", L"b", L"c", s.alive, [](sign_in_fault) {});
+    s.answer(segno_ok, signed_in);
+    ask();
+    s.bridge.answer(s.bridge.requests[0].number, segno_ok, list({album("a")}));
+    s.bridge.answer(s.bridge.requests[1].number, segno_no_answer, {});
+    s.out.turn();
+    CHECK((came == std::vector<size_t>{1, 99}) && beginnings == 1);
+    ask();
+    s.bridge.answer(s.bridge.requests[0].number, segno_ok, list({album("a")}));
+    s.bridge.answer(s.bridge.requests[1].number, segno_ok, list({album("a")}));
+    s.out.turn();
+    CHECK((came == std::vector<size_t>{1, 1}) && beginnings == 1);
 }
 
 TEST(edits_name_their_songs, "edits say which songs were meant, and Segno Core looks up an album's") {

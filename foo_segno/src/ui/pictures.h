@@ -38,13 +38,16 @@ class pictures {
 public:
     pictures(painter& p, service& s, std::shared_ptr<post_box> box) : m_paint(p), m_segno(s), m_box(std::move(box)) {}
 
-    // Between BeginDraw and EndDraw. side: how wide it is drawn. Until the right size is there, another one that is.
+    static constexpr int opens_page = 472; // the least for a picture that a page opens with, so that it is not blurred there (design guide §4)
+
+    // Between BeginDraw and EndDraw. side: how wide it is drawn; least: the smallest size to ask for. Until the right one is there,
+    // another one that is.
     struct picture {
         ID2D1Bitmap1* bits = nullptr; // for this drawing only
         float seen = 1;               // on its way in: 0 to 1
         bool failed = false;          // it could not be had
     };
-    picture find(const cover_id& id, float side);
+    picture find(const cover_id& id, float side, int least = 0);
 
     float step(passed t); // as in spring.h
     void drawn();         // after every frame

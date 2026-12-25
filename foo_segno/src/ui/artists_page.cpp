@@ -34,9 +34,9 @@ tiles::actions artists_page::actions_of(const std::vector<artist>& these) {
 void artists_page::load() {
     const auto into = [this](answered& got) {
         return m_tools.answers<std::vector<artist>>(alive(), [this, &got](answer<std::vector<artist>> a) {
-            got.here |= a.value.has_value();
-            got.failed = !a.value;
-            if (a.value) got.artists = std::move(*a.value);
+            if (a.value) got = {.artists = std::move(*a.value), .here = true, .whole = !a.beginning};
+            else if (got.whole) got.failed = true;
+            else got = {.failed = true}; // the beginning alone would look like all of them
             show();
         });
     };
@@ -57,7 +57,7 @@ void artists_page::show() {
     m_recent.covers().show(std::move(played));
     m_covers.show(std::move(named), std::move(letters));
     if (!m_named.here) m_trouble.failed(false, L"your artists");
-    else m_trouble.say(L"No artists yet.");
+    else if (m_named.whole) m_trouble.say(L"No artists yet.");
     if (m_named.artists.empty()) consist_of({&m_trouble});
     else consist_of({&m_recent, &m_covers});
     lay();
@@ -87,6 +87,7 @@ void artists_page::lay() {
 void artists_page::draw_words(painter& p, const paints& c) {
     if (m_named.artists.empty()) return;
     p.text(type::shelf_title, all_artists, m_head, c.ink);
+    if (!m_named.whole) return; // how many there are is not known yet
     const float wide = std::ceil(p.text_width(type::shelf_title, all_artists));
     p.text(type::body, number_of(static_cast<int>(m_named.artists.size())), {m_head.left + wide + release_count_gap, m_head.top, m_head.right, m_head.bottom}, c.ink_secondary);
 }

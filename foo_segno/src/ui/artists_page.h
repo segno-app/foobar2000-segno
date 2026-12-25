@@ -24,7 +24,7 @@ private:
     const page_tools& m_tools;
     struct answered {
         std::vector<artist> artists;
-        bool here = false, failed = false;
+        bool here = false, whole = false, failed = false; // here and not whole: only the beginning
     } m_played, m_named;
     shelf m_recent;
     tiles m_covers;

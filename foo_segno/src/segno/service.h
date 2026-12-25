@@ -33,6 +33,7 @@ template <class T>
 struct answer {
     std::optional<T> value;
     bool gone = false;
+    bool beginning = false; // of a long list: all of it, or that it could not be had, comes with a second answer
 };
 template <class T>
 using done = std::function<void(answer<T>)>;

@@ -25,8 +25,8 @@ struct tile {
 std::vector<tile> tiles_of(std::span<const album> all, bool with_rating);
 
 // Covers in rows that fill the width: at every width the last one of a row ends at the right edge, and the covers change size
-// (REQ-BRW-02), or, where they have one, the gaps. In a list each has a small picture with its words beside it. Thousands of them are no more work than those in sight (FB-Q-02). For the keyboard it is one stop, and the arrow
-// keys go from cover to cover.
+// (REQ-BRW-02), or, where they have one, the gaps. In a list each has a small picture with its words beside it. Thousands of them are
+// no more work than those in sight (FB-Q-02). For the keyboard it is one stop, and the arrow keys go from cover to cover.
 //
 // UI thread only; belongs to a page, which owns what the tiles stand for.
 class tiles : public part {
@@ -35,7 +35,7 @@ public:
         enum class kind { covers, circles, list } of = kind::covers; // covers change their size, circles their gaps
         float gap = 0, most = 0; // between the covers, at least, and their largest side. A list has its own (look/measures.h)
         int words = 0;           // lines under each cover: the name, and the line
-        int rows = 0;        // of covers; 0: as many as it takes
+        int rows = 0;            // of covers; 0: as many as it takes
         std::wstring name = L"Albums"; // of all of them, for a screen reader
     };
     struct actions {
@@ -91,6 +91,8 @@ private:
     float rows_top(const group& g) const;
     rect place_of(size_t index) const; // of the cover, or in a list of the row
     rect picture_of(size_t index) const;
+    rect plate_of(size_t index) const; // all of it answers the mouse: the cover and its words
+    rect with_plate(const rect& r) const; // where the plates reach out of what stands there
     void draw_heading(painter& p, const paints& c, const group& g) const;
     void draw_row(painter& p, const paints& c, size_t index);
     size_t group_of(size_t index) const;
@@ -105,10 +107,11 @@ private:
     std::vector<heading> m_headings;
     std::vector<group> m_groups;
     size_t m_columns = 1, m_first = 0, m_chosen = 0;
+    rect m_in{}; // of the covers and headings, without the plates
     float m_side = 0, m_wide = 0, m_gap = 0; // of a cover; of what one of them has; between them
 
     cover_hover m_hover;
-    highlight m_light; // in a list
+    highlight m_light; // the plate, in a list and of circles
     cover_hover::target m_pressed;
     drag_start m_drag;
     spring m_way{1, 24};
