@@ -421,6 +421,7 @@ void bridge_service::cover(const cover_id& id, int side, life l, done<std::vecto
 void bridge_service::waveform(std::string song_id, life l, done<std::vector<float>> then) {
     page<std::vector<float>>({{"ask", "waveform"}, {"songId", song_id}}, read_waveform, std::move(l), std::move(then));
 }
+
 // ---- What the user does
 
 void bridge_service::press(button b) {
