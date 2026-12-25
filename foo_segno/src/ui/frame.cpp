@@ -440,27 +440,30 @@ bool frame::key(const key_press& k) {
     return (m_dialog.seen() ? static_cast<part&>(m_dialog) : m_flyout.seen() ? m_flyout : front_page()).key(k); // scrolling keys, wherever the keyboard is
 }
 
+// Without a DJ there is no album to skip, and without songs no queue to leave: then these two keys are foobar2000's.
 bool frame::command(const key_press& k) {
     const bool alt = k.alt && !k.ctrl && !k.shift, ctrl_alt = k.ctrl && k.alt && !k.shift, ctrl = k.ctrl && !k.alt && !k.shift;
-    if (m_dialog.seen() || !m_signed_in) return false;
-    // Held, these would go through album after album and queue after queue.
-    if (k.again && ((ctrl_alt && k.code == VK_RIGHT) || (ctrl && (k.code == VK_BACK || k.code == 'S')))) return true;
-    if (alt && k.code == VK_LEFT) go(-1);
-    else if (alt && k.code == VK_RIGHT) go(1);
-    else if (ctrl_alt && k.code == 'Q') toggle_queue();
-    else if (ctrl_alt && k.code == VK_RIGHT) leave_album(false);
-    else if (ctrl && k.code == VK_BACK && !m_tools.segno.live().entries.empty()) m_tools.segno.new_queue();
-    else if (ctrl && k.code == 'S') save();
-    else if (ctrl && k.code == 'F') {
+    const live& l = m_tools.segno.live();
+    const bool back = alt && k.code == VK_LEFT, forward = alt && k.code == VK_RIGHT, queue_key = ctrl_alt && k.code == 'Q', playing_key = ctrl_alt && k.code == 'N';
+    const bool skip = ctrl_alt && k.code == VK_RIGHT && l.dj, fresh = ctrl && k.code == VK_BACK && (k.again || !l.entries.empty());
+    const bool name = ctrl && k.code == 'S', find = ctrl && k.code == 'F';
+    if (!m_signed_in || !(back || forward || queue_key || playing_key || skip || fresh || name || find)) return false;
+    if (m_dialog.seen()) return true; // it waits for its answer, and foobar2000 does nothing behind it
+    if (k.again && (skip || fresh || name)) return true; // held, these would go through album after album and queue after queue
+    if (back) go(-1);
+    else if (forward) go(1);
+    else if (queue_key) toggle_queue();
+    else if (playing_key) show_now_playing(!m_playing);
+    else if (skip) leave_album(false);
+    else if (fresh) m_tools.segno.new_queue();
+    else if (name) save();
+    else {
         show_now_playing(false);
         if (m_search.stops()) set_focus(&m_search, 0);
         m_search.select_all();
     }
-    else if (ctrl_alt && k.code == 'N') show_now_playing(!m_playing);
-    else return false;
     return true;
 }
-
 // ---- Drawing ----------------------------------------------------------------------------------------------------------
 
 void frame::draw() {

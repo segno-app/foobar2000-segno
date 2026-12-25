@@ -63,7 +63,7 @@ TEST(dj_fails, "Design guide §7: the DJ menu says why it is empty, and keeps wh
 
 TEST(dj_skips, "REQ-QUE-07, design guide §11: while a DJ plays, Dislike and Skip Album stand in the places of Shuffle and Repeat, and wait until it has gone on") {
     bench b;
-    CHECK(tip_at(b, dislike) == L"Shuffle" && b.f.command({VK_RIGHT, true, true}) && b.segno.count("skip") == 0);
+    CHECK(tip_at(b, dislike) == L"Shuffle" && !b.f.command({VK_RIGHT, true, true}) && !b.f.command({VK_RIGHT, true, true, false, true}) && b.segno.count("skip") == 0);
     b.segno.play_dj("liked");
     b.settle();
     CHECK(tip_at(b, dislike) == L"Dislike: skip this album and never play it on Liked" && tip_at(b, skip) == L"Skip album (Ctrl+Alt+Right)");
@@ -241,7 +241,8 @@ TEST(command_held, "REQ-QUE-05, REQ-QUE-07: a key that is held skips one album, 
     b.settle();
     CHECK(held({VK_RIGHT, true, true}) && held({VK_BACK, true}) && held({'S', true}));
     b.settle();
-    CHECK(b.segno.count("skip album") == 0 && b.segno.count("new queue") == 0 && b.f.command({VK_BACK, true})); // no dialog is open
+    CHECK(b.segno.count("skip album") == 0 && b.segno.count("new queue") == 0);
+    CHECK(b.f.command({VK_BACK, true}) && b.segno.count("new queue") == 1); // no dialog is open
 }
 
 TEST(button_held, "REQ-QUE-07: Enter or Space held on Dislike or Skip Album is one press") {

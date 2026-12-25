@@ -219,3 +219,29 @@ TEST(panel_keys_first, "FB-UI-06: foobar2000 has a shortcut for Ctrl+F too: the 
     w.key('F', {VK_CONTROL});
     CHECK(w.shortcuts == 1 && GetFocus() == w.box());
 }
+
+TEST(panel_keys_without_use, "FB-UI-06, REQ-QUE-07: Ctrl+Alt+Right is foobar2000's until a DJ plays") {
+    frame_window w;
+    const std::initializer_list<int> held = {VK_CONTROL, VK_MENU};
+    w.key(VK_RIGHT, held);
+    CHECK(w.shortcuts == 1 && w.segno.count("skip album") == 0);
+    w.segno.play_dj("liked"), w.settle();
+    w.key(VK_RIGHT, held);
+    CHECK(w.shortcuts == 1 && w.segno.count("skip album") == 1);
+}
+
+TEST(panel_keys_behind_dialog, "FB-UI-06: while a dialog asks, the panel's own keys do nothing, neither in the panel nor in foobar2000") {
+    frame_window w;
+    w.segno.play_dj("liked"), w.settle();
+    w.f->tools().ask({.title = L"Delete playlist", .button = L"Delete", .run = [](std::wstring, service::life, told) {}}), w.settle();
+    const part* const dialog = w.f->with_keyboard();
+    const int before = w.remembered;
+    for (const int code : std::initializer_list<int>{'F', 'S', VK_BACK}) w.key(static_cast<WPARAM>(code), {VK_CONTROL});
+    for (const int code : std::initializer_list<int>{'Q', 'N', VK_RIGHT}) w.key(static_cast<WPARAM>(code), {VK_CONTROL, VK_MENU});
+    for (const int code : {VK_LEFT, VK_RIGHT}) w.key(static_cast<WPARAM>(code), {VK_MENU});
+    CHECK(w.shortcuts == 0 && w.remembered == before && w.segno.count("skip album") == 0 && w.segno.count("new queue") == 0);
+    CHECK(dialog && w.f->with_keyboard() == dialog && w.f->parts().size() == 1);
+    w.key(VK_ESCAPE);
+    w.key('F', {VK_CONTROL});
+    CHECK(w.shortcuts == 0 && GetFocus() == w.box());
+}
