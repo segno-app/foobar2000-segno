@@ -1,0 +1,77 @@
+# Segno for foobar2000: requirements
+
+What the component must do, as testable requirements. It is a client of Segno like the
+[Segno desktop apps](https://github.com/segno-app/segno-desktop), built on the same core.
+
+Assumed everywhere: one user, a few devices, up to about 3,000 albums and 30,000 songs, a home network, foobar2000 2.x for
+Windows (x64) with Columns UI.
+
+**Check** says how a requirement is proven: **T** an automated test, **S** a run against a test server with a second device,
+**V** a look at the running component or its pictures, **H** somebody tries it by hand or by ear.
+
+## 1. What applies from the desktop apps
+
+The [desktop requirements](https://github.com/segno-app/segno-desktop/blob/main/docs/requirements.md) apply here too, and are not
+repeated. "The app" there is this component. Rows for **C** are met by Segno Core, but where they speak of sound,
+the component's player has to do its part.
+
+| Desktop requirements | Here |
+|---|---|
+| REQ-P (principles) | All but REQ-P-01: see FB-UI-01 |
+| REQ-SES, REQ-SEC (sign-in, connection, secrets) | All, with section 2 |
+| REQ-CON, REQ-PLY (live queue, playing here) | All |
+| REQ-SND (sound) | All but REQ-SND-05, -06 and -09: output and volume are foobar2000's. Segno's ReplayGain takes the place of foobar2000's own for Segno's songs |
+| REQ-COL (album colour) | All, with FB-UI-03 for Now Playing |
+| REQ-BRW, REQ-QUE (pages, queue, player bar, Now Playing) | All. What stands in a title bar there stands in a bar at the top of the panel |
+| REQ-SPD, REQ-QLT for **A** | All |
+| REQ-DSK, REQ-MOV | None: section 3 has what takes their place |
+
+The [design guide](https://github.com/segno-app/segno-desktop/blob/main/docs/design-guide.md) decides look and words. Where it differs by
+system, Windows applies. Its rule "native first" and what it says about the window itself do not: FB-UI-01.
+
+## 2. Sign-in
+
+| Id | Requirement | Check |
+|---|---|---|
+| FB-SES-01 | Without a sign-in the panel shows the sign-in page. Nothing has to be found in a menu or in the preferences first. | V |
+| FB-SES-02 | What goes wrong is said on that page, at the field it belongs to. What was typed stays, except the password. | T, V |
+| FB-SES-03 | The text fields are Windows' own, so input methods, password managers and screen readers work with them. | V, H |
+| FB-SES-04 | The token is kept in Windows' protected storage. It is never in foobar2000's settings, so a copied profile holds no sign-in. | T |
+
+## 3. The panel
+
+| Id | Requirement | Check |
+|---|---|---|
+| FB-UI-01 | The component draws its pages itself with Direct2D and DirectWrite, in one Columns UI panel. foobar2000 and Columns UI have no controls for covers, pages and movement in the look of the Segno apps. | V |
+| FB-UI-02 | Pages are quiet: nearly black, with one album colour in its fixed jobs. | V |
+| FB-UI-03 | Now Playing is the exception: the whole panel takes the colours of the playing cover, and the song's waveform is the seek bar. A song without a waveform has a plain bar. | V |
+| FB-UI-04 | The queue's width changes by dragging its edge. Width and visibility are remembered. | V |
+| FB-UI-05 | A right click opens a Windows menu for the music under the pointer. | V |
+| FB-UI-06 | Every action can be reached by keyboard, foobar2000's own shortcuts keep working outside text fields, and a screen reader is told names and states. | V, H |
+| FB-UI-07 | Movement leads the eye and holds nobody up. It can be interrupted, and with Windows' animations off everything changes at once. | V |
+| FB-UI-08 | It works at 100 to 200 % scaling, on several screens with different scaling, and from 900 logical pixels wide. | V |
+| FB-UI-09 | A page or part knows nothing of the panel that hosts it, so that a part can also become a panel of its own. | T |
+
+## 4. foobar2000
+
+| Id | Requirement | Check |
+|---|---|---|
+| FB-PLY-01 | foobar2000 plays Segno's songs with its own output, volume and signal processing. | S, H |
+| FB-PLY-02 | foobar2000's Play, Pause, Stop, Next, Previous and seek commands and the media keys control the live queue while music from Segno plays here. | S, H |
+| FB-PLY-03 | When the user starts a file of their own, it plays, and the live queue is paused at its place. It is never changed by that. | T, S |
+| FB-PLY-04 | A file of the user's own gives way to a start on this computer and to Play On from another device. It does not give way when Play is pressed on another device: that start fails there. | T, S |
+| FB-PLY-05 | The user's own playlists are never changed. | T |
+
+## 5. Speed and quality
+
+| Id | Requirement | Check |
+|---|---|---|
+| FB-Q-01 | While nothing moves nothing is drawn, and a hidden panel draws and loads nothing. | T |
+| FB-Q-02 | While 3,000 albums scroll, a frame takes less than 16 ms on integrated graphics at 1920 × 1080. | S |
+| FB-Q-03 | foobar2000 closes within 2 s, also when Segno does not answer. | T, S |
+
+## 6. What Segno Core lacks
+
+- It has bindings for C# and Swift only. The component brings a small one of its own for C++.
+- It passes on no waveforms, which FB-UI-03 needs.
+- It does not tell the player why a song is to start, which FB-PLY-04 needs.
