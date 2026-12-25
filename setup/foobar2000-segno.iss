@@ -144,6 +144,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Code: Integer;
+  Done: Boolean;
   Folder: String;
 begin
   if CurStep <> ssPostInstall then Exit;
@@ -152,8 +153,9 @@ begin
   begin
     // As the user, whatever rights it would like: a portable copy needs none. /D has to be the last and takes no quotes.
     SetEnvironmentVariable('__COMPAT_LAYER', 'RunAsInvoker');
-    if not Exec(Folder + '\foobar2000-setup.exe', '/S /PORTABLE /D=' + ExpandConstant('{app}'), '', SW_HIDE, ewWaitUntilTerminated, Code)
-      or (Code <> 0) or not FileExists(Foobar) then
+    Done := Exec(Folder + '\foobar2000-setup.exe', '/S /PORTABLE /D=' + ExpandConstant('{app}'), '', SW_HIDE, ewWaitUntilTerminated, Code);
+    SetEnvironmentVariable('__COMPAT_LAYER', ''); // or the foobar2000 that setup starts at its end would have it too
+    if not Done or (Code <> 0) or not FileExists(Foobar) then
       RaiseException('foobar2000 could not be installed (' + IntToStr(Code) + ')');
   end;
   if FileExists(Folder + '\columns-ui.zip') then
