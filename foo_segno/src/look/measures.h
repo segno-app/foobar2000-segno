@@ -45,6 +45,7 @@ constexpr float queue_single = 48;
 constexpr float plate_out = 12; // a row's plate stands out of the words' edges
 constexpr float row_sign = 13, row_sign_gap = 6; // the playing sign in the place of the number, or before a name
 constexpr float row_play = 11; // the height of ▶ there
+constexpr float row_mark = 3, row_mark_high = 16, row_mark_in = 1; // the bar at the left edge of a selected row
 
 // The player bar
 constexpr float player = 64;
@@ -72,8 +73,9 @@ constexpr float page_cover(float wide) {
 constexpr float album_title_line = 52, album_title_up = 8; // its letters begin at the cover's edge
 constexpr float page_artist_line = 28, page_facts_gap = 4, page_buttons_gap = 18, page_songs_gap = 22;
 constexpr float song_row = 40, disc_row = 40;
-constexpr float word_button_side = 16, word_button_end = 18, word_button_gap = 9, flat_button_side = 14, flat_button_gap = 6;
-constexpr float ways_button = 36;                            // beside Play, with the other ways to play
+constexpr float word_button_side = 18, word_button_end = 14, word_button_gap = 9, flat_button_side = 14, flat_button_gap = 6;
+constexpr float pill_side = 15, pill_end = 18, pill_alone = 46, pill_gap = 8; // Shuffle, also with its sign only, and between it and its neighbours
+constexpr float ways_button = 38;                            // beside Play, with the other ways to play
 constexpr float page_caption_line = 18, comment_line = 20;    // over the title of a playlist, and under its picture
 constexpr float page_stars_line = 24, details_gap = 20, details_line = 28, details_label = 92, details_row = 20, details_row_gap = 6;
 
@@ -171,9 +173,9 @@ constexpr float cover_fade = 0.12f;      // seconds that a cover takes to come i
 // The corners of a cover this wide (design guide §4).
 constexpr float cover_corner(float side) { return side < 48 ? 4.f : side < 120 ? 6.f : 8.f; }
 
-// The light behind the page, as parts of the panel's size, and where the ground is flat again at the top and the foot.
-constexpr float glow_x = 0.34f, glow_y = 0.44f, glow_wide = 0.62f, glow_high = 0.74f;
-constexpr float ground_top = 228, ground_foot = 420;
-constexpr float shadow_down = 0.035f, shadow_soft = 1 / 16.f; // under Now Playing's cover, as parts of its side
+// Shadows: how far down they fall, and how wide their edge fades (painter::shadow)
+constexpr float shade_down = 14, shade_soft = 40;           // under a large cover
+constexpr float playing_shade_down = 0.035f, playing_shade_soft = 0.125f; // under Now Playing's, as parts of its side
+constexpr float over_shade_down = 10, over_shade_soft = 28; // under what lies over the page
 
 } // namespace segno::measure

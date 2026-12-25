@@ -304,12 +304,19 @@ void song_list::draw(painter& p, const paints& c) {
     for (auto i = static_cast<size_t>(std::max<ptrdiff_t>(0, first)); i < m_lines.size() && place_of(i).top < sight.bottom; ++i) draw_line(p, c, i);
 }
 
-void song_list::draw_line(painter& p, const paints& c, size_t i) const {
+void song_list::draw_line(painter& p, const paints& usual, size_t i) const {
     const song_line& l = m_lines[i];
     const rect r = place_of(i);
-    if (l.of != song_line::kind::disc && is_selected(i)) p.box(r, corner, c.row_on);
-    else if (l.best) draw_best(p, c, r, m_hover.pointed().index == static_cast<int>(i));
-    else if (m_hover.pointed().index == static_cast<int>(i)) p.box(r, corner, c.row);
+    const bool selected = l.of != song_line::kind::disc && is_selected(i);
+    paints c = usual;
+    if (selected) c.ink_secondary = c.ink_faint = c.ink;
+    const bool pointed = m_hover.pointed().index == static_cast<int>(i);
+    if (l.best) draw_best(p, c, r, pointed);
+    else if (pointed) p.box(r, corner, c.row);
+    if (selected) {
+        p.box(r, corner, c.row_chosen);
+        p.box(at(r.left + row_mark_in, centre(r).y - row_mark_high / 2, row_mark, row_mark_high), row_mark / 2, c.accent);
+    }
     if (m_chosen == static_cast<int>(i) && (m_keys || !is_selected(i)) && stop() == 0) p.edge(r, corner, focus_line, c.ink);
 
     const painter::moved strength(p, m_now && l.index < *m_now ? m_look.played : 1, 0, 0);

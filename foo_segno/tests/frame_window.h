@@ -19,7 +19,7 @@ struct frame_window {
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
         content = std::make_unique<segno::panel_window>(window, segno::panel_options{
             .make = [this](segno::painter& p, std::shared_ptr<segno::post_box> box) {
-                auto made = std::make_unique<segno::frame>(p, segno, std::move(box), window, segno::frame_memory{}, [this](const segno::frame_memory&) { ++remembered; });
+                auto made = std::make_unique<segno::frame>(p, segno, std::move(box), window, segno::frame_memory{}, [this](const segno::frame_memory&) { ++remembered; }, [] { return false; });
                 f = made.get();
                 f->resize(1400, 900);
                 return made;

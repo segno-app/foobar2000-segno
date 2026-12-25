@@ -22,7 +22,7 @@ struct stage {
     std::string chosen;
     int entered = 0, left = 0, presses = 0;
     WPARAM quit = 0;
-    paints colours = page_paints(standard_album);
+    paints colours = neutral_paints(false);
     painter measure;
     menu m{does(L"Play"), does(L"Shuffle"), {}, {.words = L"Rating", .more = {does(L"★"), does(L"★★"), does(L"★★★")}}, {.words = L"Off"}, does(L"Show album")};
 
@@ -77,19 +77,26 @@ struct stage {
         const RECT r = rect_of(in);
         return {r.left + 40, r.top + std::lround(centre(v.place_of(stop)).y * px)};
     }
-    static RECT rect_of(const wchar_t* name) {
+    // The menus' windows, of this program only: its tests can run twice at the same time.
+    static std::vector<std::pair<std::wstring, HWND>> windows() {
+        std::vector<std::pair<std::wstring, HWND>> all;
+        EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM lp) {
+            wchar_t kind[40]{}, name[40]{};
+            GetClassNameW(w, kind, 40), GetWindowTextW(w, name, 40);
+            if (std::wstring_view(kind) == L"foo_segno_menu" && IsWindowVisible(w)) reinterpret_cast<decltype(all)*>(lp)->push_back({name, w});
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&all));
+        return all;
+    }
+    static RECT rect_of(const std::wstring& name) {
         RECT r{};
-        GetWindowRect(FindWindowW(L"foo_segno_menu", name), &r);
+        for (const auto& [is, w] : windows())
+            if (is == name) GetWindowRect(w, &r);
         return r;
     }
     static std::vector<std::wstring> open() { // in the order of their names
         std::vector<std::wstring> names;
-        EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM lp) {
-            wchar_t kind[40]{}, name[40]{};
-            GetClassNameW(w, kind, 40), GetWindowTextW(w, name, 40);
-            if (std::wstring_view(kind) == L"foo_segno_menu" && IsWindowVisible(w)) reinterpret_cast<std::vector<std::wstring>*>(lp)->push_back(name);
-            return TRUE;
-        }, reinterpret_cast<LPARAM>(&names));
+        for (const auto& [name, w] : windows()) names.push_back(name);
         std::ranges::sort(names);
         return names;
     }

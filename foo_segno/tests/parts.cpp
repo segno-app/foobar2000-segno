@@ -1,5 +1,4 @@
 #include "bench.h"
-#include "draw/ground.h"
 #include "look/measures.h"
 #include "sheet.h"
 #include "ui/facts.h"
@@ -140,11 +139,10 @@ TEST(tiles_in_sight, "FB-Q-02: of 3,000 covers only those in sight are asked for
     scroller list;
     list.place({0, 0, 1180, 600}, height(s.t.area()));
     auto& covers = s.b.f.tools().covers;
-    ground under;
-    const paints c = page_paints(standard_album);
+    const paints c = neutral_paints(false);
     const auto picture = [&] {
         paper.draw([&] {
-            under.lay(s.b.p, c, 1180, 600, page_light(1180, 600));
+            s.b.p.stand_on(c.ground);
             list.begin(s.b.p);
             {
                 const painter::moved up(s.b.p, 1, 0, -list.y());
@@ -335,7 +333,7 @@ TEST(row_ring, "Design guide §10: a row has the focus ring when the keyboard ch
     bench b;
     sheet s(300, 80);
     b.p.use(s.dc.Get());
-    const paints c = page_paints(standard_album);
+    const paints c = neutral_paints(false);
     song_list l(b.f.tools(), {40, type::row, type::row_strong, type::facts, 32, 56}, {});
     l.show({{.title = L"One"}, {.title = L"Two"}});
     l.lay(0, 0, 300);

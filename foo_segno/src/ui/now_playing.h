@@ -20,7 +20,7 @@ public:
     now_playing(const page_tools& t, std::function<void()> close);
 
     queue_list& list() { return m_list; } // for what is dropped there
-    light_place light() const; // behind the cover, for the ground
+    rect shaded() const; // the cover, which throws a shadow on the ground
     std::wstring name() const override { return L"Now Playing"; }
     void shown() override;     // it opens: the list shows the playing song
     void changed(change c) override;

@@ -1,5 +1,6 @@
 #include "ui/news.h"
 
+#include "draw/ground.h"
 #include "look/measures.h"
 
 #include <cmath>
@@ -67,9 +68,7 @@ float news::step(passed t) {
 void news::draw(painter& p, const paints& c) {
     if (m_words.empty()) return;
     const rect& r = area();
-    p.box(r, corner, c.ground);
-    p.box(r, corner, c.plate_on);
-    p.edge(r, corner, p.hairline(), c.cover_edge);
+    draw_over(p, c, r, flyout_corner);
     p.text(type::body, m_words, {r.left + news_side, r.top, m_button ? m_buttons[0].at.left - 8 : r.right - news_side, r.bottom}, c.ink);
     if (!m_button) return;
     draw_plate(p, c, 0, false);

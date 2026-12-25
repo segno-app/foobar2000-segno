@@ -20,12 +20,11 @@ it, so a new clone and a new worktree do not have it yet: put it there before yo
 - **Segno Core is the only way to Segno.** The component sends no request of its own and never works around a gap: what
   the core lacks is asked for there.
 - **Segno owns the state and the derived data.** The component shows Segno's live state, sends commands, and plays only with
-  a lease Segno granted. It keeps no queue of its own and works out no colour or loudness value.
+  a lease Segno granted. It keeps no queue of its own and works out no loudness value.
 - **foobar2000's own services first** for playback, settings, menus and shortcuts. Hand-made infrastructure needs a one-line
   reason in the code. The drawn pages are the exception, with their reason in FB-UI-01.
-- **Colour has one place.** Only one file turns Segno's colours into what is painted. No page mixes a colour. The
-  frame's measures have one too, `look/measures.h`. Now Playing's colours are worked out from the cover, in `look/cover_colours`,
-  as long as Segno gives none for it.
+- **Colour has one place.** `look/colours` has every paint, for neutral pages and for a cover's colours, and `look/cover_colours` works
+  those out from the cover. No page mixes a colour. The frame's measures have one place too, `look/measures.h`.
 - **Test servers.** Test against a Segno of your own that holds nothing you would miss, never against one in daily use.
 - **A foobar2000 of its own.** Try the component in a portable copy of foobar2000, never in the one you listen with.
 - **Silent tests.** Automated tests play to a null output.

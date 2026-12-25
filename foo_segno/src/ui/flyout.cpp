@@ -1,5 +1,6 @@
 #include "ui/flyout.h"
 
+#include "draw/ground.h"
 #include "look/measures.h"
 #include "ui/facts.h"
 
@@ -79,13 +80,13 @@ void flyout_rows::draw(painter& p, const paints& c) {
             const float second = left + (one.below_sign ? sign_back + 6 : 0);
             if (one.below_sign) p.icon(one.below_sign, {left + sign_back / 2, y + 9}, sign_back, c.ink_secondary);
             p.text(type::minor, one.below, {second, y + 1, right, y + 17}, c.ink_secondary);
-            if (one.sign) p.icon(one.sign, {left + row_sign / 2, y - 9}, row_sign, one.sign_away ? c.ink_secondary : c.accent_text), left += row_sign + row_sign_gap;
-            p.text(type::body, one.words, {left, y - 19, right, y + 1}, ink);
+            if (one.sign) p.icon(one.sign, {left + row_sign / 2, y - 9}, row_sign, one.sign_away ? c.ink_secondary : c.accent), left += row_sign + row_sign_gap;
+            p.text(one.lit ? type::strong : type::body, one.words, {left, y - 19, right, y + 1}, ink);
             continue;
         }
         const float aside = one.aside.empty() ? 0 : std::ceil(p.text_width(type::minor, one.aside));
-        const float words = std::min(std::ceil(p.text_width(type::body, one.words)), right - left - (aside > 0 ? aside + device_gap : 0));
-        p.text(type::body, one.words, {left, r.top, left + words, r.bottom}, ink);
+        const float words = std::min(std::ceil(p.text_width(one.lit ? type::strong : type::body, one.words)), right - left - (aside > 0 ? aside + device_gap : 0));
+        p.text(one.lit ? type::strong : type::body, one.words, {left, r.top, left + words, r.bottom}, ink);
         if (aside > 0) p.text(type::minor, one.aside, {left + words + device_gap, r.top, right, r.bottom}, one.run ? c.ink_secondary : c.ink_off, m_aside_at_end ? side::right : side::left);
     }
 }
@@ -167,8 +168,7 @@ void flyout::lay() {
 }
 
 void flyout::draw_words(painter& p, const paints& c) {
-    p.box(m_box, flyout_corner, c.over);
-    p.edge(m_box, flyout_corner, 1, c.over_edge);
+    draw_over(p, c, m_box, flyout_corner);
     const float left = m_box.left + flyout_side + flyout_words, right = m_box.right - flyout_side - flyout_words;
     float y = m_box.top + flyout_top;
     p.text(type::strong, m_look.head, {left, y, right, y + flyout_head}, c.ink);

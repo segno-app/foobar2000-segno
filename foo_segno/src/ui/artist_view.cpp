@@ -22,12 +22,7 @@ artist_view::artist_view(const page_tools& t, std::string id, std::wstring name)
     load();
 }
 
-// The artist's picture has no colour of its own at Segno: the first album's stands for it.
-page_colour artist_view::colour() const {
-    if (!m_loaded && !m_failed) return {.kind = page_colour::loading};
-    if (m_albums.empty()) return {};
-    return {page_colour::own, m_albums.front().cover, m_albums.front().accent};
-}
+cover_id artist_view::coloured_by() const { return m_artist.cover; }
 
 void artist_view::load() {
     m_failed = false;

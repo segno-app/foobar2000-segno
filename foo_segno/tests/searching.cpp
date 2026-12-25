@@ -103,7 +103,7 @@ TEST(search_nothing, "Design guide §8: a search without results says so and has
     CHECK(s.page.stops() == 4);
     sheet paper(400, 300);
     s.b.p.use(paper.dc.Get());
-    paper.draw([&] { s.page.draw(s.b.p, page_paints(standard_album)); });
+    paper.draw([&] { s.page.draw(s.b.p, neutral_paints(false)); });
     int lit = 0;
     for (int x = 0; x < 300; ++x)
         for (int y = 100; y < 300; ++y) lit += paper.green(x, y) > 100;

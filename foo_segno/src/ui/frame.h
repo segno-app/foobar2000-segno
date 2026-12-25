@@ -31,7 +31,8 @@ namespace segno {
 class frame : public root {
 public:
     // window: where a page puts controls of Windows, and what a menu opens at; null in tests without one.
-    frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window, frame_memory memory, std::function<void(const frame_memory&)> remember);
+    // light: whether pages without colours of their own are light. It is asked again after windows_colours_changed().
+    frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window, frame_memory memory, std::function<void(const frame_memory&)> remember, std::function<bool()> light);
 
     const page_tools& tools() const { return m_tools; }
 
@@ -70,9 +71,9 @@ private:
     void toggle_queue();
     void come_from(float side); // the page's way in: -1 left, 1 right
     void changed(change c);
-    void tell_colour();         // which page is in front, for the colour of the window
     void take_colours();
-    void take_cover();          // the playing one, for the colours of Now Playing
+    void follow_page();         // whose colours it has
+    void follow_cover();        // the playing one's, for Now Playing and its tile in the player bar
     void open_menu(const rect& button);
     void open_flyout(const rect& button, bool above, flyout_look look, flyout::maker make);
     bool close_flyout();        // true: there was one
@@ -94,6 +95,7 @@ private:
     void draw_now_playing();
 
     std::function<void(const frame_memory&)> m_remember;
+    const std::function<bool()> m_light;
     frame_memory m_memory;
     bool m_signed_in;
     bool m_playing = false; // Now Playing is open
@@ -103,12 +105,14 @@ private:
     bool m_queue_over = false;
     bool m_leaving = false; // the DJ is on its way to another album, for whichever button or key
 
-    album_colours m_album = standard_album; // the window's
-    now_playing_colours m_cover_colours = standard_now_playing;
-    cover_id m_cover;                 // whose these are, or will be
-    std::optional<page_colour> m_told;
+    struct cover_colours_of {
+        cover_id cover; // whose they are, or will be
+        std::optional<cover_palette> known;
+    };
+    cover_colours_of m_page_cover, m_playing_cover;
+    void ask_colours(cover_colours_of frame::*of);
     colour_fade m_page_colours, m_playing_colours;
-    ground m_page_ground, m_playing_ground;
+    ground m_playing_ground;
     spring m_queue_way{0, 22}, m_playing_way{0, 9}, m_page_way{1, 24};
     float m_page_side = 0;
     std::optional<dragged> m_dragged; // while the mouse carries it

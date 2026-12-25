@@ -99,7 +99,7 @@ menu now_playing::menu_at(std::optional<point> at) {
     return !at || inside(m_cover.area(), *at) || on_words ? playing_menu(m_tools) : menu{};
 }
 
-light_place now_playing::light() const { return {.shaded = m_cover.area()}; }
+rect now_playing::shaded() const { return m_cover.area(); }
 
 float now_playing::step(passed t) { return std::min(composite::step(t), until_next_second(m_tools.segno.live(), m_tools.segno.place())); }
 

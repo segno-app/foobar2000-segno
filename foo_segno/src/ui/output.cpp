@@ -75,7 +75,7 @@ void output::device_button::draw(painter& p, const paints& c) {
     p.box(r, corner, device->plays ? c.device : device->offline ? c.pane : c.plate);
     p.edge(r, corner, 1, device->plays ? c.device_edge : device->offline ? c.bar_line : c.plate_on);
     draw_plate(p, c, 0, false);
-    const colour& ink = device->offline ? c.ink_quiet : c.ink_button;
+    const colour& ink = device->offline ? c.ink_quiet : c.ink;
     const std::wstring name = of.name_to_show();
     const float before = dot + device_gap + sign; // the dot and the sign
     const float words = name.empty() ? 0 : std::min(std::ceil(p.text_width(type::facts, name)), width(r) - 2 * device_side - before - device_gap);

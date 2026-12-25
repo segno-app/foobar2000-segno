@@ -2,11 +2,11 @@
 
 #include "draw/d2d.h"
 #include "draw/spring.h"
-#include "segno/model.h"
 
 #include <cstdint>
+#include <optional>
 
-// The one place for colour (AGENTS.md): it turns Segno's colours into what is painted. Everything else only passes a paint on;
+// The one place for colour (AGENTS.md): it says what is painted. Everything else only passes a paint on;
 // scripts/check.ps1 refuses a colour written anywhere else but in cover_colours.cpp, which reads them from a cover.
 namespace segno {
 
@@ -26,56 +26,51 @@ private:
     float r = 0, g = 0, b = 0, a = 0;
 };
 
-// An album's colours as Segno gives them (§6.7).
-struct album_colours {
-    colour raw, text, on_accent, backdrop;
-    bool operator==(const album_colours&) const = default;
-};
-album_colours colours_of(const accent&);
-
-// Now Playing's colours, taken from the playing cover (FB-UI-03, cover_colours.h).
-struct now_playing_colours {
+// A cover's colours, taken from its pixels (cover_colours.h).
+struct cover_palette {
     colour ground, ink, accent;
-    bool operator==(const now_playing_colours&) const = default;
+    bool operator==(const cover_palette&) const = default;
 };
-// Before Segno has given any.
-extern const album_colours standard_album;
-extern const now_playing_colours standard_now_playing;
+extern const cover_palette standard_playing; // Now Playing's before there is a cover
 
 // All that is painted, one value for each job. Only colours may be in here: the fade goes over all of them.
 struct paints {
-    colour ground, glow, foot; // the ground's colour, the light in it, and what it turns to at the foot
-    colour shade;              // under the large cover
+    colour ground;
     colour ink, ink_secondary, ink_faint, ink_button, ink_sign, ink_quiet, ink_off; // sign: Previous and Next; quiet: Shuffle and Repeat, off
-    colour accent, accent_text, on_accent, on_accent_line; // line: between the halves of Play
+    colour accent, accent_text, on_accent; // the accent is for signs and for what is filled; words have the ink
     colour chosen;                 // the sign of Shuffle and Repeat, on
-    colour round, on_round;        // the round Play button and its sign
+    colour round, round_pointed, on_round, on_round_line; // the main button and what is on it; line: between the halves of Play
+    colour pill, pill_pointed;     // the button beside it; also a main button that cannot be used
     colour volume, volume_rest;
-    colour plate, plate_on, row, row_on; // under a button: pointed at, on; under a row: pointed at, selected
-    colour track, star;        // what has not played yet, and a star not given
-    colour strip_track;        // the same under the cover of an earlier queue
-    colour dj_sign;            // of a DJ that is not on
-    colour pane, pane_over;    // laid over the queue beside the page, and over it
-    colour bar, bar_line;      // the player bar
+    colour plate, plate_on, row, row_chosen; // under a button: pointed at, on; under a row: pointed at, selected
+    colour track, star;            // what has not played yet, and a star not given
+    colour pane;                   // laid over the queue
+    colour bar, bar_line;          // the player bar
+    colour tile, tile_ink, tile_second, tile_edge; // the playing song in it
     colour grip, scroll_bar;
     colour cover_tile, cover_sign, cover_edge;
-    colour mark, mark_ink, mark_track;           // on covers: the plate, its sign, the rest of a ring
-    colour play, play_pointed, play_track;       // the same for the Play button on a cover
-    colour play_row;                             // over a whole cover in a row, where a click plays
-    colour over, over_edge, behind;              // what lies over the page for a while: a flyout, a dialog; and over all behind a dialog
-    colour device, device_edge;                  // another device that plays
-    colour field, field_here, field_edge, field_line, fault; // of a text field
+    colour shade;                  // under a large cover
+    colour mark, mark_ink, mark_track;     // on covers: the plate, its sign, the rest of a ring
+    colour play, play_pointed, play_track; // the same for the Play button on a cover
+    colour cover_dim;                      // over a whole cover in a row, where a click plays
+    colour over, over_row, over_edge, over_shade, behind; // what lies over the page for a while: a flyout, a dialog; and over all behind a dialog
+    colour device, device_edge;            // another device that plays
+    colour field, field_edge, field_line, fault; // of a text field
     colour wave_top, wave_foot;
     bool operator==(const paints&) const = default;
 };
 bool high_contrast();
-// With it on, both give the desktop's own colours (REQ-COL-08).
-paints page_paints(const album_colours&);
-paints now_playing_paints(const now_playing_colours&);
+bool windows_is_light(); // the mode Windows has for apps
+// With high contrast on, all give the desktop's own colours (REQ-COL-08).
+paints neutral_paints(bool light);            // FB-UI-02: only covers have colour
+paints page_paints(const cover_palette&);     // of an album or artist, made as different as its words need
+paints now_playing_paints(const cover_palette&);
+void put_tile(paints& on, const std::optional<cover_palette>& playing); // nothing: not known yet
+paints on_over(const paints&); // the same for what stands in a flyout, a menu or a dialog
 
 // A text field of Windows' own, which knows no transparency.
 struct field_colours {
-    COLORREF ground, here, ink, hint; // here: while it has the keyboard
+    COLORREF ground, ink, hint;
     bool operator==(const field_colours&) const = default;
 };
 field_colours field_of(const paints&);

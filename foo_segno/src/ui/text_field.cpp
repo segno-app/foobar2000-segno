@@ -121,10 +121,10 @@ void text_field::draw(painter& p, const paints& c) {
     const rect& r = area();
     const bool here = this->here();
     p.text(type::body, m_name, {r.left, r.top - field_name_gap - 20, r.right, r.top - field_name_gap}, c.ink);
-    p.box(r, corner, here ? c.field_here : c.field);
+    p.box(r, corner, c.field);
     p.edge(r, corner, 1, c.field_edge);
     const float line = here ? 2.f : 1.f;
-    p.box({r.left + 1, r.bottom - line, r.right - 1, r.bottom}, 0, here ? c.accent : c.field_line);
+    p.box({r.left + 1, r.bottom - line, r.right - 1, r.bottom}, 0, here ? c.ink : c.field_line);
     take_colours(c);
 }
 
@@ -166,7 +166,7 @@ LRESULT text_field::message(UINT m, WPARAM wp, LPARAM lp) {
         break;
     case WM_SETFOCUS:
     case WM_KILLFOCUS:
-        InvalidateRect(w, nullptr, TRUE); // its ground is another one now, and so is the frame, which comes with the next picture
+        // Its frame is another one now, which comes with the next picture.
         if (m == WM_SETFOCUS && focused() < 0) later(m_do.clicked);
         else later([] {});
         break;
@@ -183,7 +183,7 @@ LRESULT text_field::message(UINT m, WPARAM wp, LPARAM lp) {
 }
 
 LRESULT text_field::coloured(HDC dc) {
-    const COLORREF ground = here() ? m_colours.here : m_colours.ground;
+    const COLORREF ground = m_colours.ground;
     SetTextColor(dc, m_colours.ink);
     SetBkColor(dc, ground);
     if (!m_brush || ground != m_brush_colour) {

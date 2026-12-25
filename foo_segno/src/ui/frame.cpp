@@ -25,10 +25,10 @@ std::unique_ptr<page> make_page(const page_tools& t, section s) {
 
 } // namespace
 
-frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window, frame_memory memory, std::function<void(const frame_memory&)> remember)
-    : root(p), m_remember(std::move(remember)), m_memory(memory), m_signed_in(s.connection() != connection::signed_out),
-      m_album(s.colour() ? colours_of(*s.colour()) : standard_album), m_page_colours(page_paints(m_album)),
-      m_playing_colours(now_playing_paints(standard_now_playing)), m_covers(p, s, box),
+frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window, frame_memory memory, std::function<void(const frame_memory&)> remember,
+    std::function<bool()> light)
+    : root(p), m_remember(std::move(remember)), m_light(std::move(light)), m_memory(memory), m_signed_in(s.connection() != connection::signed_out),
+      m_page_colours(neutral_paints(m_light())), m_playing_colours(now_playing_paints(standard_playing)), m_covers(p, s, box),
       m_tools{p, m_covers, s, std::move(box), window, m_memory,
           [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
           [this](question q) { ask(std::move(q)); }, [this](menu m, rect at) { show_menu(std::move(m), at, opens::by_left); },
@@ -50,7 +50,7 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
     m_queue_way.jump(memory.queue_open ? 1.f : 0.f);
     s.listen(m_alive, m_tools.arrives<change>(m_alive, [this](change c) { changed(c); }));
     m_sign_in.open(!m_signed_in);
-    take_cover();
+    follow_cover();
     take_up();
     if (!m_signed_in) m_sign_in.begin();
 }
@@ -58,7 +58,8 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
 void frame::changed(change c) {
     if (c == change::connection) {
         m_covers.try_again();
-        take_cover();
+        for (const auto of : {&frame::m_page_cover, &frame::m_playing_cover})
+            if (!(this->*of).known) ask_colours(of);
         if (const bool in = m_tools.segno.connection() != connection::signed_out; in != m_signed_in) {
             close_flyout();
             close_dialog();
@@ -67,16 +68,14 @@ void frame::changed(change c) {
             m_playing = false;
             m_playing_way.jump(0);
             const auto before = std::exchange(m_pages, page_stack(make_page(m_tools, section::home), section::home)); // of whoever has signed in now
-            m_told = {};
             take_up(); // while what had the keyboard is still there
             m_sign_in.open(!in);
             if (!in) m_sign_in.begin();
         }
     }
     if (c == change::library) m_covers.try_again();
-    if (c == change::colour) take_colours();
     if (c == change::live) {
-        take_cover();
+        follow_cover();
         if (std::exchange(m_dj_words, dj_words(m_tools)) != m_dj_words) arrange();
     }
     m_news.changed(c);
@@ -88,38 +87,47 @@ void frame::changed(change c) {
     m_flyout.changed();
 }
 
-void frame::tell_colour() {
-    if (!m_signed_in) return;
-    const page_colour now = m_playing ? page_colour{} : m_pages.top().colour();
-    if (now == m_told) return;
-    m_told = now;
-    if (now.kind == page_colour::own) m_tools.segno.showing(now.cover, now.accent);
-    else if (now.kind == page_colour::loading) m_tools.segno.showing_loading();
-    else m_tools.segno.showing_playing();
-}
+// ---- Colours ----------------------------------------------------------------------------------------------------------
 
 void frame::take_colours() {
-    const auto now = m_tools.segno.colour();
-    m_album = now ? colours_of(*now) : standard_album;
-    m_page_colours.go(page_paints(m_album));
+    const auto &page = m_page_cover.known, &playing = m_playing_cover.known;
+    paints now = page ? page_paints(*page) : neutral_paints(m_light());
+    put_tile(now, playing);
+    m_page_colours.go(now);
+    m_playing_colours.go(now_playing_paints(playing.value_or(standard_playing)));
 }
 
-void frame::take_cover() {
+void frame::follow_page() {
+    const cover_id now = m_signed_in ? m_pages.top().coloured_by() : cover_id{};
+    if (now == m_page_cover.cover) return;
+    m_page_cover = {now, {}};
+    take_colours();
+    ask_colours(&frame::m_page_cover);
+}
+
+// The last colours stay until there are others, also while nothing plays.
+void frame::follow_cover() {
     const auto& now = m_tools.segno.live().now;
-    if (!now || now->cover == m_cover) return; // the last ones stay while nothing plays
-    m_cover = now->cover;
-    m_tools.segno.cover(m_cover, cover_colours_side, m_alive, m_tools.answers<std::vector<uint32_t>>(m_alive, [this, of = m_cover](answer<std::vector<uint32_t>> a) {
-        if (of != m_cover) return;
-        if (!a.value && !a.gone) m_cover = {}; // no answer: asked again with the connection or the next change
-        m_cover_colours = a.value ? cover_colours(*a.value) : standard_now_playing;
-        m_playing_colours.go(now_playing_paints(m_cover_colours));
+    if (!now || now->cover == m_playing_cover.cover) return;
+    m_playing_cover.cover = now->cover;
+    ask_colours(&frame::m_playing_cover);
+}
+
+// Without an answer they are asked for again when the connection changes.
+void frame::ask_colours(cover_colours_of frame::*of) {
+    const cover_id cover = (this->*of).cover;
+    if (cover.id.empty()) {
+        (this->*of).known = {};
+        return take_colours();
+    }
+    m_tools.segno.cover(cover, cover_colours_side, m_alive, m_tools.answers<std::vector<uint32_t>>(m_alive, [this, of, cover](answer<std::vector<uint32_t>> a) {
+        if (cover != (this->*of).cover) return;
+        (this->*of).known = a.value ? std::optional(cover_colours(*a.value)) : std::nullopt;
+        take_colours();
     }));
 }
 
-void frame::windows_colours_changed() {
-    m_page_colours.go(page_paints(m_album));
-    m_playing_colours.go(now_playing_paints(m_cover_colours));
-}
+void frame::windows_colours_changed() { take_colours(); }
 
 // Later, in a message of its own: the menu has a loop that shows it, and the press that opens it is not over yet.
 void frame::show_menu(menu m, const rect& at, opens how) {
@@ -423,7 +431,7 @@ void frame::arrange() {
 }
 
 float frame::step(passed t) {
-    tell_colour();
+    follow_page();
     bool moving = m_page_colours.step(t);
     moving |= m_playing_colours.step(t);
     moving |= m_page_way.step(t);
@@ -481,7 +489,8 @@ void frame::draw() {
     if (m_playing_way.x < 1) draw_pages();
     if (m_playing_way.x > 0) draw_now_playing();
     else m_playing_ground = {}; // a picture of the whole panel is not kept for nothing
-    const paints& c = (m_playing_way.x > 0.5f ? m_playing_colours : m_page_colours).now();
+    const paints c = on_over((m_playing_way.x > 0.5f ? m_playing_colours : m_page_colours).now());
+    m_painter.stand_on(c.ground);
     m_news.draw(m_painter, c);
     if (m_flyout.seen()) m_flyout.draw(m_painter, c);
     if (m_dialog.seen()) m_dialog.draw(m_painter, c);
@@ -492,7 +501,7 @@ void frame::draw() {
 void frame::draw_pages() {
     auto& p = m_painter;
     const paints& c = m_page_colours.now();
-    m_page_ground.lay(p, c, m_w, m_h, m_signed_in ? page_light(m_w, m_h) : m_sign_in.light());
+    p.stand_on(c.ground);
     p.ground({0, 0, m_w, m_h});
     if (!m_signed_in) return m_sign_in.draw(p, c);
     {
@@ -511,7 +520,7 @@ void frame::draw_pages() {
 void frame::draw_now_playing() {
     auto& p = m_painter;
     const paints& c = m_playing_colours.now();
-    m_playing_ground.lay(p, c, m_w, m_h, m_now_playing.light());
+    m_playing_ground.lay(p, c, m_w, m_h, m_now_playing.shaded());
     const float t = m_playing_way.x;
     if (t < 1) {
         const point from = m_player_bar.cover();

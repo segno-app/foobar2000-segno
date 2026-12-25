@@ -6,8 +6,8 @@
 using namespace segno;
 
 // The panel in a window of its own, with the stand-in for Segno: for pictures and frame times without foobar2000 and without a server
-// (scripts/drive.ps1). FOO_SEGNO_TEST has the words that the component knows too, and these: signed-out; many (3,000 albums); light
-// (another album plays); dj (a DJ plays); empty (nothing is queued); slow, fails (Segno's answers); elsewhere, lost (another device
+// (scripts/drive.ps1). FOO_SEGNO_TEST has the words that the component knows too, and these: signed-out; many (3,000 albums); day
+// (Windows' light mode); light (another album plays); dj (a DJ plays); empty (nothing is queued); slow, fails (Segno's answers); elsewhere, lost (another device
 // plays, or Segno lost it); refused (Segno has signed this computer out).
 namespace {
 
@@ -27,7 +27,7 @@ struct shown {
             const auto moves = word(L"moving") ? std::optional(true) : word(L"still") ? std::optional(false) : std::nullopt;
             content = std::make_unique<panel_window>(w, panel_options{
                 .make = [&](painter& p, std::shared_ptr<post_box> box) {
-                    return std::make_unique<frame>(p, segno, std::move(box), w, frame_memory{.queue_open = word(L"queue")}, [](const frame_memory&) {});
+                    return std::make_unique<frame>(p, segno, std::move(box), w, frame_memory{.queue_open = word(L"queue")}, [](const frame_memory&) {}, [] { return word(L"day") || windows_is_light(); });
                 },
                 .steered = word(L"steered"), .moves = moves});
             return 0;

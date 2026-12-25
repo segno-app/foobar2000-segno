@@ -17,7 +17,6 @@ public:
 
     void open(bool on); // the text fields exist only while it is shown
     void begin();       // the first empty field gets the keyboard, when the panel has it
-    light_place light() const;
 
     std::wstring name() const override { return L"Sign in to Segno"; }
     void said(std::vector<said_words>& all) const override { if (m_wrong >= 0) all.push_back({m_fault}); }

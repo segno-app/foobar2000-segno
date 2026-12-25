@@ -103,7 +103,7 @@ TEST(number_drawn, "Design guide §6: ▶ takes the place of the number and of t
     numbered n;
     sheet s(static_cast<int>(wide), static_cast<int>(high) * 3);
     n.b.p.use(s.dc.Get());
-    const paints c = page_paints(standard_album);
+    const paints c = neutral_paints(false);
     const auto shown = [&](int row) {
         s.draw([&] { n.list->draw(n.b.p, c); });
         std::vector<int> all;

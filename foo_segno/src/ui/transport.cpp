@@ -42,13 +42,13 @@ void transport::draw(painter& p, const paints& c) {
     else draw_one(repeat, l.repeat == live::repeat::one ? sign_repeat_one : sign_repeat, m_look.sign_quiet, true, l.repeat != live::repeat::off);
 
     const auto& b = m_buttons[play];
-    const painter::moved faint(p, b.on ? 1 : 0.4f, 0, 0);
-    p.disc(centre(b.at), m_look.play / 2 * (m_look.own_look ? 1 + 0.06f * b.hover.x : 1), c.round);
-    if (b.hover.x > 0 && !m_look.own_look) {
+    const float radius = m_look.play / 2 * (m_look.own_look ? 1 + 0.06f * b.hover.x : 1);
+    p.disc(centre(b.at), radius, b.on ? c.round : c.pill);
+    if (b.hover.x > 0) {
         const painter::moved coming(p, b.hover.x, 0, 0);
-        p.disc(centre(b.at), m_look.play / 2, c.plate_on);
+        p.disc(centre(b.at), radius, c.round_pointed);
     }
-    p.icon(plays ? sign_pause : sign_play, {centre(b.at).x + (plays ? 0 : m_look.play_sign * 0.07f), centre(b.at).y}, m_look.play_sign, c.on_round);
+    p.icon(plays ? sign_pause : sign_play, {centre(b.at).x + (plays ? 0 : m_look.play_sign * 0.07f), centre(b.at).y}, m_look.play_sign, b.on ? c.on_round : c.ink_off);
     if (stop() == play) p.ring(centre(b.at), m_look.play / 2 + 3, measure::focus_line, 1, c.ink);
 }
 

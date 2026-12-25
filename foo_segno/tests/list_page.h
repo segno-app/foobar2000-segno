@@ -10,14 +10,14 @@ struct list_page : segno::page {
     static constexpr float row = 40;
     static constexpr int rows = 30;
     segno::scroller scroll;
-    segno::page_colour own;
+    segno::cover_id own; // whose colours it has
     segno::colour painted; // the accent of the last drawing
     int pointed = -1;
     std::function<void()> on_press; // a page that uses its presses
     int after_press = 0;            // drags and releases that came
     using part::stop;
 
-    segno::page_colour colour() const override { return own; }
+    segno::cover_id coloured_by() const override { return own; }
     void place(const segno::rect& r) override {
         part::place(r);
         scroll.place(r, row * rows);

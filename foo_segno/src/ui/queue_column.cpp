@@ -88,7 +88,7 @@ void queue_column::draw(painter& p, const paints& c) {
     }
     if (!m_adds) composite::draw(p, c);
     // Over all of it, so that the list's ends, which fade into the ground, have the same colour.
-    p.box(plate, queue_corner, m_over ? c.pane_over : c.pane);
+    p.box(plate, queue_corner, c.pane);
     p.uncut();
 }
 float queue_edge::step(passed t) {

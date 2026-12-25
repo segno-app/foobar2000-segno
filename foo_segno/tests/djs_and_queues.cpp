@@ -107,7 +107,7 @@ TEST(queues_strip, "REQ-QUE-05, design guide §6: played albums are faint, and t
     bench b;
     sheet s(200, 52);
     b.p.use(s.dc.Get());
-    const paints c = page_paints(standard_album);
+    const paints c = neutral_paints(false);
     b.segno.queues[1].shown_from = 0;
     const auto row = queues_of(b.f.tools(), [] {}).rows[1];
     s.draw([&] { row.end(b.p, c, {0, 0, 194, 52}); });

@@ -1,5 +1,6 @@
 #include "ui/dialog.h"
 
+#include "draw/ground.h"
 #include "look/measures.h"
 #include "ui/facts.h"
 
@@ -94,8 +95,7 @@ void dialog::place(const rect& r) {
 
 void dialog::draw_words(painter& p, const paints& c) {
     p.box(area(), 0, c.behind);
-    p.box(m_box, dialog_corner, c.over);
-    p.edge(m_box, dialog_corner, 1, c.over_edge);
+    draw_over(p, c, m_box, dialog_corner);
     const float left = m_box.left + dialog_side, right = m_box.right - dialog_side;
     float y = m_box.top + dialog_side - 4;
     p.text(type::title, m_asked.title, {left, y, right, y + dialog_title}, c.ink);
@@ -115,12 +115,13 @@ void dialog::answers::lay(const rect& foot) {
 void dialog::answers::draw(painter& p, const paints& c) {
     const rect& r = m_buttons[0].at;
     const bool on = m_buttons[0].on = of.can();
-    p.box(r, corner, on ? c.accent : c.plate_on);
-    draw_pointed(p, 0, r, corner, c.plate_on);
+    p.box(r, corner, on ? c.round : c.pill);
+    draw_pointed(p, 0, r, corner, c.round_pointed);
     if (stop() == 0) p.edge(grown(r, 3), corner + 3, focus_line, c.ink);
-    p.text(type::strong, of.m_asked.button, r, on ? c.on_accent : c.ink_faint, side::middle);
-    p.box(m_buttons[1].at, corner, c.plate);
-    draw_plate(p, c, 1, false);
+    p.text(type::strong, of.m_asked.button, r, on ? c.on_round : c.ink_off, side::middle);
+    p.box(m_buttons[1].at, corner, c.pill);
+    draw_pointed(p, 1, m_buttons[1].at, corner, c.pill_pointed);
+    if (stop() == 1) p.edge(m_buttons[1].at, corner, focus_line, c.ink);
     p.text(type::body, L"Cancel", m_buttons[1].at, c.ink, side::middle);
 }
 

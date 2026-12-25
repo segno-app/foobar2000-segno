@@ -13,9 +13,9 @@ void search_box::draw(painter& p, const paints& c) {
     if (width(r) <= 0) return;
     constexpr wchar_t glass = 0xE721;
     const bool on = here();
-    p.box(r, corner, on ? c.field_here : c.field);
+    p.box(r, corner, c.field);
     p.edge(r, corner, 1, c.field_edge);
-    if (on) p.box({r.left + 1, r.bottom - 2, r.right - 1, r.bottom}, 0, c.accent);
+    if (on) p.box({r.left + 1, r.bottom - 2, r.right - 1, r.bottom}, 0, c.ink);
     p.icon(glass, {r.left + search_letters / 2, centre(r).y}, sign_back, c.ink_secondary);
     take_colours(c);
 }

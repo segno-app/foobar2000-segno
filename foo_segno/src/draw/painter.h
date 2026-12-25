@@ -57,6 +57,8 @@ public:
     // A line that runs clockwise along a circle, part of the way round (0 to 1), from the top or from another part of the way.
     void ring(point middle, float radius, float thick, float part, const colour& c, float from = 0);
     void disc(point middle, float radius, const colour& c);
+    // What a box throws on what is behind it. soft: how wide its edge fades, as in CSS.
+    void shadow(const rect& r, float corner, float down, float soft, const colour& c);
     // A sign made of curves: a point, and three for each curve (cubic), moved to `to`. thick: its line; 0: filled.
     void sign(std::span<const point> curve, point to, float thick, const colour& c);
     // Boxes in one colour that changes from top to foot.
@@ -81,8 +83,9 @@ public:
     rect in_sight() const;
     rect on_panel(const rect& r) const; // where this is on the panel, without what is cut off
 
-    // The picture of the ground (ground.h) that everything after this stands on.
-    void stand_on(ID2D1Bitmap1* ground);
+    // What everything after this stands on: one colour, or a picture (ground.h).
+    void stand_on(const colour& flat) { m_flat = flat; }
+    void stand_on(ID2D1Bitmap1* ground) { m_flat.reset(), m_ground->SetBitmap(ground); }
     void ground(const rect& r, float corner = 0);
     void ground_circle(point middle, float radius);
     // Paints the ground over the content, full at `full` and clear at `clear`: so a list fades at its end. An opacity layer over
@@ -91,6 +94,7 @@ public:
 
 private:
     ID2D1SolidColorBrush* ink(const colour& c);
+    ID2D1Brush* ground_brush();
     IDWriteTextFormat* sign_format(float size);
     ComPtr<IDWriteTextLayout> layout_of(type t, std::wstring_view s, float w, float h) const;
 
@@ -104,6 +108,7 @@ private:
     ComPtr<ID2D1DeviceContext> m_dc;
     ComPtr<ID2D1SolidColorBrush> m_ink;
     ComPtr<ID2D1BitmapBrush1> m_picture, m_ground;
+    std::optional<colour> m_flat; // in the place of m_ground
     std::vector<rect> m_cuts;
     std::optional<point> m_look_at;
     std::wstring m_cut_text;

@@ -11,11 +11,6 @@ using real = D2D1_COLOR_F;
 
 float channel(float c) { return c <= 0.03928f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); }
 float luminance(const real& c) { return 0.2126f * channel(c.r) + 0.7152f * channel(c.g) + 0.0722f * channel(c.b); }
-// How far two colours are apart, from 1 to 21 (WCAG 2).
-float contrast(const real& a, const real& b) {
-    const float x = luminance(a), y = luminance(b);
-    return (std::max(x, y) + 0.05f) / (std::min(x, y) + 0.05f);
-}
 float chroma(const real& c) { return std::max({c.r, c.g, c.b}) - std::min({c.r, c.g, c.b}); }
 real mix(const real& a, const real& b, float t) { return {lerp(a.r, b.r, t), lerp(a.g, b.g, t), lerp(a.b, b.b, t), 1}; }
 
@@ -30,8 +25,13 @@ struct bin {
 
 } // namespace
 
-now_playing_colours cover_colours(std::span<const uint32_t> pixels) {
-    if (pixels.empty()) return standard_now_playing;
+float contrast(const real& a, const real& b) {
+    const float x = luminance(a), y = luminance(b);
+    return (std::max(x, y) + 0.05f) / (std::min(x, y) + 0.05f);
+}
+
+cover_palette cover_colours(std::span<const uint32_t> pixels) {
+    if (pixels.empty()) return standard_playing;
     std::vector<bin> bins(4096);
     for (const uint32_t p : pixels) {
         const uint32_t r = p >> 16 & 255, g = p >> 8 & 255, b = p & 255;

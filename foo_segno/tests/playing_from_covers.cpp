@@ -125,8 +125,8 @@ TEST(result_playing, "Design guide §5: a found album or artist that plays has t
     found.show({{"a", cover_of(l, playing), L"This", L""}, {"b", cover_of(l, artist{.id = l.now->artist_id}), L"Theirs", L""}, {"c", {}, L"Other", L""}}, false);
     found.lay(0, 0, 400);
     CHECK(found.told(0, 0).name.ends_with(L"Playing") && found.told(0, 1).name.ends_with(L"Playing") && !found.told(0, 2).name.ends_with(L"Playing"));
-    const paints c = page_paints(standard_album);
-    CHECK(&playing_ink(l, c) == &c.accent_text);
+    const paints c = neutral_paints(false);
+    CHECK(&playing_ink(l, c) == &c.accent);
     b.segno.now.elsewhere = L"Pixel 9";
     CHECK(&playing_ink(l, c) == &c.ink_secondary);
 }
@@ -135,7 +135,7 @@ TEST(artist_playing, "Design guide §5: the artist who plays has the sign before
     bench b;
     sheet s(200, 260);
     b.p.use(s.dc.Get());
-    const paints c = page_paints(standard_album);
+    const paints c = neutral_paints(false);
     tiles t(b.f.tools(), {.gap = 20, .most = 160, .words = true}, {.open = [](size_t) {}});
     const auto show = [&](std::string id) {
         t.show({{.name = L"A", .other_id = std::move(id), .round = true}});
@@ -162,7 +162,7 @@ TEST(row_cover_dark, "Design guide §4: under the mouse a cover in a row gets da
     sheet s(400, 64);
     b.p.use(s.dc.Get());
     b.settle();
-    const paints c = page_paints(standard_album);
+    const paints c = neutral_paints(false);
     result_tiles one(b.f.tools(), L"Albums", {.open = [](size_t) {}, .play = [](size_t) {}});
     const rect cover = at(measure::result_side, 6, 52, 52);
     const point m = centre(cover);
@@ -213,7 +213,7 @@ TEST(cover_generated, "Design guide §4: a transparent picture made by Segno has
     p.use(s.dc.Get());
     const std::vector<uint32_t> pixels(size_t{64} * 64, 0xFF808080);
     const auto bits = upload_cover(p, pixels);
-    s.draw([&] { draw_cover(p, page_paints(standard_album), {0, 0, 100, 100}, bits.Get(), true); });
+    s.draw([&] { draw_cover(p, neutral_paints(false), {0, 0, 100, 100}, bits.Get(), true); });
     CHECK(s.green(0, 0) == 0x80 && s.green(50, 0) == 0x80);
 }
 
@@ -222,7 +222,7 @@ TEST(cover_of_four, "Design guide §4: four covers in the place of one have its 
     sheet s(200, 200);
     b.p.use(s.dc.Get());
     b.settle();
-    const paints c = page_paints(standard_album);
+    const paints c = neutral_paints(false);
     const cover_face four = face_of(b.segno.lists[1]);
     CHECK(four.four.size() == 4);
     const auto draw = [&] { s.draw([&] { draw_picture(b.p, c, {0, 0, 200, 200}, b.f.tools().covers, four); }); };

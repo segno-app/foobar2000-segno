@@ -96,14 +96,14 @@ void cover_hover::draw(painter& p, const paints& c, const rect& r, pictures& cov
             const rect box = at(r.right - edge - across, r.top + edge, across, across);
             const float round = large ? 5.6f : 4.5f;
             p.box(box, round, c.mark);
-            p.edge(box, round, p.hairline(), c.cover_edge);
+            p.edge(box, round, p.hairline(), c.mark_track);
             p.text(large ? type::mark_large : type::mark, std::to_wstring(of.rating), box, c.mark_ink, side::middle);
         }
         // One at a time: ▶ before playing, playing before unfinished.
         if (play_seen < 1 && (of.now || of.heard >= heard_least)) {
             const point m{r.left + edge + across / 2, r.bottom - edge - across / 2};
             p.disc(m, across / 2, c.mark);
-            p.ring(m, across / 2 - p.hairline() / 2, p.hairline(), 1, c.cover_edge);
+            p.ring(m, across / 2 - p.hairline() / 2, p.hairline(), 1, c.mark_track);
             if (of.now) draw_playing(p, c, l, m, large);
             else draw_ring(p, m, large ? 14.f : 12.f, 2.5f, of.heard, c.mark_ink, c.mark_track);
         }
@@ -126,10 +126,10 @@ void cover_hover::draw_play(painter& p, const paints& c, const rect& r, const li
     const rect box = play_place(r);
     const point m = centre(box);
     if (in_row) {
-        p.box(box, cover_corner(side), c.play_row);
+        p.box(box, cover_corner(side), c.cover_dim);
     } else {
         p.disc(m, width(box) / 2, m_pointed.on_play ? c.play_pointed : c.play);
-        p.ring(m, width(box) / 2 - p.hairline() / 2, p.hairline(), 1, c.cover_edge);
+        p.ring(m, width(box) / 2 - p.hairline() / 2, p.hairline(), 1, c.mark_track);
     }
     // Exactly when it resumes, and never empty nor closed.
     if (of.left_in && !of.now) draw_ring(p, m, large ? 30.f : 24.f, large ? 2.5f : 2.f, std::clamp(of.heard, 0.05f, 0.95f), c.mark_ink, c.play_track);

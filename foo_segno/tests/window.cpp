@@ -16,18 +16,17 @@ using namespace segno;
 // A single part as a panel of its own (FB-UI-09).
 struct lone_part : root {
     list_page& list;
-    ground under;
-    paints c = page_paints(standard_album);
+    paints c = neutral_paints(false);
     lone_part(painter& p, list_page& l) : root(p), list(l) {}
     void resize(float w, float h) override { list.place({0, 0, w, h}); }
     float step(passed t) override { return step_parts(t, parts()); }
     void draw() override {
-        under.lay(m_painter, c, list.area().right, list.area().bottom, page_light(list.area().right, list.area().bottom));
+        m_painter.stand_on(c.ground);
         m_painter.ground(list.area());
         list.draw(m_painter, c);
     }
     const paints& colours() const override { return c; }
-    void windows_colours_changed() override { c = page_paints(standard_album); }
+    void windows_colours_changed() override { c = neutral_paints(false); }
     std::vector<part*> parts() override { return {&list}; }
 };
 

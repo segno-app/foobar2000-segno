@@ -15,9 +15,9 @@ struct flyout_row {
     std::wstring words, below, aside;  // a second line; in secondary ink behind the words, for a command at its end
     std::function<void()> run;         // empty: it cannot be chosen now
     std::function<void(painter&, const paints&, const rect&)> picture; // its place is as wide as in flyout_look
-    bool lit = false;                  // it plays: the words have the album's colour
+    bool lit = false;                  // it plays: the words are stronger
     bool checked = false, waits = false;
-    wchar_t sign = 0, below_sign = 0;  // before the words, in the album's colour; before the second line
+    wchar_t sign = 0, below_sign = 0;  // before the words, in the accent; before the second line
     std::function<void(painter&, const paints&, const rect&)> end; // a second picture, as wide as in flyout_look
     std::wstring tip;
     bool sign_away = false;            // it is another device's, so it is quieter (design guide §5)

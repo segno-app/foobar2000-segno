@@ -74,7 +74,7 @@ private:
                         cfg_details_folded.set(m.details_folded);
                         cfg_album_order.set(static_cast<int64_t>(m.order));
                     };
-                    return std::make_unique<segno::frame>(p, the_service(), std::move(box), wnd, memory, remember);
+                    return std::make_unique<segno::frame>(p, the_service(), std::move(box), wnd, memory, remember, segno::windows_is_light);
                 },
             .shortcut =
                 [this](WPARAM key) {

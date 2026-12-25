@@ -32,7 +32,7 @@ static void draw_strip(painter& p, const paints& c, pictures& covers, const earl
         if (!alone) p.edge(grown(cover, 2), 6, 1.5f, c.ink_button);
         if (one.song_count < 2) continue;
         const rect track = at(cover.left, cover.bottom + 4, strip_cover, 2);
-        p.box(track, 1, c.strip_track);
+        p.box(track, 1, c.track);
         if (q.done > 0) p.box({track.left, track.top, track.left + strip_cover * std::min(1.f, static_cast<float>(q.done) / static_cast<float>(one.song_count)), track.bottom}, 1, c.ink_button);
     }
     // The menu's own ground comes over it step by step where it goes on.

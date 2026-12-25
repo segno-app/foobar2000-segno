@@ -1,5 +1,7 @@
 #include "look/colours.h"
 
+#include "look/cover_colours.h"
+
 #include <array>
 #include <bit>
 #include <cmath>
@@ -33,133 +35,147 @@ namespace {
 
 constexpr colour white = mixer::of(0xFFFFFF);
 constexpr colour black = mixer::of(0x000000);
-constexpr colour quiet_ground = mixer::of(0x090B0D);
-constexpr colour quiet_foot = mixer::of(0x08090B);
+constexpr cover_palette neutral_dark{mixer::of(0x16171A), mixer::of(0xF2F2F5), mixer::of(0xF2F2F5)}, neutral_light{mixer::of(0xE9EAED), mixer::of(0x17181B), mixer::of(0x17181B)};
+constexpr float least_contrast = 4.5f; // of words (WCAG 2, AA)
 constexpr float fade_seconds = 0.35f;
 
 constexpr colour clear(colour c, float a) { return mixer::clear(c, a); }
 
-// What both looks take from their ink.
-paints inked(colour ink) {
+bool is_dark(const cover_palette& c) { return mixer::brightness(c.ground) < mixer::brightness(c.ink); }
+float contrast_of(colour a, colour b) { return contrast(a.d2d(), b.d2d()); }
+
+// The ink for what is second: as faint as it can be read, also on the plate of a row.
+colour second_ink(const cover_palette& c) {
+    const colour row = mixer::mix(c.ground, c.ink, 0.10f);
+    int percent = 75;
+    while (percent < 100 && contrast_of(mixer::mix(row, c.ink, static_cast<float>(percent) / 100), row) < least_contrast) ++percent;
+    return clear(c.ink, static_cast<float>(percent) / 100);
+}
+
+// The rules that are the same for every page.
+paints made_of(const cover_palette& c) {
+    const bool dark = is_dark(c);
+    const colour ink = c.ink;
     paints p;
-    p.ink = clear(ink, 0.95f);
-    p.ink_secondary = clear(ink, 0.62f);
-    p.ink_faint = clear(ink, 0.44f);
-    p.ink_button = clear(ink, 0.82f);
-    p.ink_sign = p.chosen = p.ink;
-    p.ink_quiet = clear(ink, 0.48f);
-    p.ink_off = clear(ink, 0.28f);
-    p.plate = p.row = clear(ink, 0.06f);
-    p.plate_on = clear(ink, 0.10f);
-    p.row_on = clear(ink, 0.09f);
-    p.track = p.volume_rest = clear(ink, 0.22f);
+    p.ground = p.bar = p.on_accent = p.on_round = c.ground;
+    p.ink = p.accent_text = p.round = ink;
+    p.ink_secondary = p.ink_faint = second_ink(c);
+    p.ink_button = p.ink_sign = p.volume = clear(ink, 0.90f);
+    p.ink_quiet = clear(ink, 0.75f);
+    p.ink_off = clear(ink, 0.36f);
+    p.accent = p.chosen = c.accent;
+    p.round_pointed = mixer::mix(c.ground, ink, 0.86f);
+    p.on_round_line = clear(c.ground, 0.30f);
+    p.pill = p.row = clear(ink, 0.10f);
+    p.pill_pointed = clear(ink, 0.18f);
+    p.plate = clear(ink, 0.08f);
+    p.plate_on = clear(ink, 0.12f);
+    p.row_chosen = clear(ink, 0.06f);
+    p.track = clear(ink, 0.24f);
+    p.volume_rest = clear(ink, 0.25f);
     p.star = clear(ink, 0.38f);
-    p.strip_track = clear(ink, 0.16f);
-    p.dj_sign = clear(ink, 0.75f);
-    p.pane = clear(ink, 0.03f);
-    p.pane_over = clear(ink, 0.06f);
-    p.bar_line = clear(ink, 0.06f);
+    p.pane = clear(ink, 0.05f);
+    p.bar_line = clear(ink, 0.14f);
     p.grip = clear(ink, 0.25f);
     p.scroll_bar = clear(ink, 0.45f);
-    p.cover_tile = clear(ink, 0.07f);
-    p.cover_sign = clear(ink, 0.42f);
-    p.cover_edge = clear(white, 0.14f);
+    p.cover_tile = clear(ink, 0.09f);
+    p.cover_sign = clear(ink, 0.45f);
+    p.cover_edge = dark ? clear(white, 0.14f) : clear(black, 0.16f);
+    p.shade = p.over_shade = clear(black, 0.34f);
     p.mark = clear(black, 0.78f);
     p.mark_ink = clear(white, 0.94f);
     p.mark_track = clear(white, 0.20f);
     p.play = clear(black, 0.58f);
     p.play_pointed = clear(black, 0.72f);
     p.play_track = clear(white, 0.30f);
-    p.play_row = clear(black, 0.45f);
-    p.over = mixer::of(0x26292C);
+    p.cover_dim = p.behind = clear(black, 0.45f);
+    p.over = mixer::mix(c.ground, white, dark ? 0.10f : 0.50f); // always lighter than the ground
+    p.over_row = clear(ink, 0.06f);
     p.over_edge = clear(ink, 0.12f);
-    p.behind = clear(black, 0.45f);
-    p.field = mixer::of(0x15181B);
-    p.field_here = mixer::of(0x0D0F11);
-    p.field_edge = clear(white, 0.08f);
-    p.field_line = clear(white, 0.50f);
-    p.fault = mixer::of(0xFF99A4);
+    p.device = clear(c.accent, 0.14f);
+    p.device_edge = clear(c.accent, 0.28f);
+    p.field = clear(ink, 0.09f);
+    p.field_edge = clear(ink, 0.08f);
+    p.field_line = clear(ink, 0.50f);
+    p.fault = ink;
+    p.wave_top = clear(ink, 0.12f);
+    p.wave_foot = clear(ink, 0.04f);
+    put_tile(p, std::nullopt);
     return p;
 }
 
-paints desktop_paints() {
+paints desktop_paints
+() {
     auto of = [](int index) {
         const COLORREF c = GetSysColor(index);
         return colour::from_rgb(GetRValue(c), GetGValue(c), GetBValue(c));
     };
     const colour ground = of(COLOR_WINDOW), ink = of(COLOR_WINDOWTEXT), chosen = of(COLOR_HIGHLIGHT);
     paints p;
-    p.ground = p.glow = p.foot = p.bar = p.cover_tile = ground;
-    p.ink_sign = p.chosen = ink;
-    p.over = p.device = ground;
-    p.over_edge = p.device_edge = ink;
+    p.ground = p.bar = p.cover_tile = p.over = p.device = p.field = p.mark = p.play = p.play_pointed = p.cover_dim = p.tile = ground;
     p.behind = clear(ground, 0.5f);
-    p.mark = p.play = p.play_pointed = p.play_row = p.field = p.field_here = ground;
-    p.ink = p.ink_secondary = p.ink_faint = p.ink_button = p.ink_quiet = p.bar_line = p.grip = p.scroll_bar = p.cover_sign = p.cover_edge = ink;
-    p.star = p.dj_sign = p.mark_ink = p.field_edge = p.field_line = p.fault = ink;
-    p.ink_off = p.track = p.strip_track = p.volume_rest = p.mark_track = p.play_track = p.wave_top = p.wave_foot = of(COLOR_GRAYTEXT);
-    p.accent = p.accent_text = p.round = p.volume = chosen;
+    p.ink = p.ink_secondary = p.ink_faint = p.ink_button = p.ink_sign = p.ink_quiet = p.chosen = p.star = p.mark_ink = p.fault = p.tile_ink = p.tile_second = ink;
+    p.over_edge = p.device_edge = p.bar_line = p.grip = p.scroll_bar = p.cover_sign = p.cover_edge = p.field_edge = p.field_line = p.tile_edge = ink;
+    p.ink_off = p.track = p.volume_rest = p.mark_track = p.play_track = p.wave_top = p.wave_foot = of(COLOR_GRAYTEXT);
+    p.accent = p.accent_text = p.round = p.round_pointed = p.volume = chosen;
     p.on_accent = p.on_round = of(COLOR_HIGHLIGHTTEXT);
-    p.plate = p.plate_on = p.row = p.row_on = clear(chosen, 0.35f);
-    p.on_accent_line = clear(ground, 0.4f);
+    p.plate = p.plate_on = p.row = p.row_chosen = p.over_row = p.pill = p.pill_pointed = clear(chosen, 0.35f);
+    p.on_round_line = clear(ground, 0.4f);
     return p;
 }
 
 } // namespace
 
-const album_colours standard_album{mixer::of(0x47949C), mixer::of(0x68BEC7), white, mixer::of(0x3A7B82)};
-const now_playing_colours standard_now_playing{
+const cover_palette standard_playing{
     colour::exactly({0.086f, 0.09f, 0.102f}), colour::exactly({0.95f, 0.95f, 0.96f}), colour::exactly({0.62f, 0.76f, 1})};
-
-album_colours colours_of(const accent& a) { return {mixer::of(a.raw), mixer::of(a.text), mixer::of(a.on_accent), mixer::of(a.backdrop)}; }
 
 bool high_contrast() {
     HIGHCONTRASTW h{.cbSize = sizeof h};
     return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof h, &h, 0) && (h.dwFlags & HCF_HIGHCONTRASTON);
 }
 
-paints page_paints(const album_colours& c) {
+bool windows_is_light() {
+    DWORD light = 0, size = sizeof light;
+    return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme", RRF_RT_REG_DWORD, nullptr, &light, &size) == ERROR_SUCCESS && light;
+}
+
+paints neutral_paints(bool light) {
     if (high_contrast()) return desktop_paints();
-    paints p = inked(white);
-    p.ground = quiet_ground;
-    p.on_accent_line = clear(quiet_ground, 0.4f);
-    p.glow = clear(c.backdrop, 0.30f);
-    p.foot = p.bar = quiet_foot;
-    p.accent = p.round = p.volume = c.raw;
-    p.accent_text = c.text;
-    p.device = clear(c.raw, 0.14f);
-    p.device_edge = clear(c.raw, 0.28f);
-    p.on_accent = p.on_round = c.on_accent;
-    p.wave_top = clear(c.text, 0.48f);
-    p.wave_foot = clear(c.backdrop, 0.12f);
+    paints p = made_of(light ? neutral_light : neutral_dark);
+    if (light) p.field = white;
+    p.fault = mixer::of(light ? 0xB3261E : 0xFF99A4);
     return p;
 }
 
-paints now_playing_paints(const now_playing_colours& c) {
+paints page_paints(const cover_palette& of) {
     if (high_contrast()) return desktop_paints();
-    paints p = inked(c.ink);
-    p.ink = c.ink;
-    p.ink_secondary = p.ink_faint = p.ink_quiet = p.star = clear(c.ink, 0.75f);
-    p.ink_button = p.ink_sign = p.dj_sign = p.volume = clear(c.ink, 0.9f);
-    p.plate = clear(c.ink, 0.12f);
-    p.row = p.row_on = p.plate_on = clear(c.ink, 0.1f);
-    p.track = p.strip_track = clear(c.ink, 0.24f);
-    p.volume_rest = clear(c.ink, 0.25f);
-    p.cover_tile = clear(c.ink, 0.09f);
-    p.cover_sign = clear(c.ink, 0.35f);
-    p.ground = p.bar = p.on_round = p.on_accent = c.ground; // flat: no light and no foot
-    p.on_accent_line = clear(c.ground, 0.4f);
+    cover_palette c = of;
+    // On a middle grey neither black nor white can be read well.
+    const colour away = is_dark(c) ? black : white;
+    for (int percent = 1; percent <= 100 && contrast_of(c.ground, c.ink) < least_contrast; ++percent) c.ground = mixer::mix(of.ground, away, static_cast<float>(percent) / 100);
+    return made_of(c);
+}
+
+paints now_playing_paints(const cover_palette& c) {
+    if (high_contrast()) return desktop_paints();
+    paints p = made_of(c);
     p.shade = clear(black, 0.42f);
-    p.accent = p.accent_text = p.chosen = c.accent;
-    p.round = c.ink;
-    p.over = mixer::mix(c.ground, white, mixer::brightness(c.ground) < mixer::brightness(c.ink) ? 0.1f : 0.5f); // always lighter than the ground
-    p.field = p.field_here = c.ground; // in a dialog, which is lighter or darker
-    p.field_edge = clear(c.ink, 0.12f);
-    p.field_line = clear(c.ink, 0.5f);
-    p.fault = c.ink;
-    p.device = clear(c.accent, 0.14f);
-    p.device_edge = clear(c.accent, 0.28f);
     return p;
+}
+
+void put_tile(paints& on, const std::optional<cover_palette>& playing) {
+    if (high_contrast()) return;
+    on.tile = playing ? playing->ground : on.cover_tile;
+    on.tile_ink = playing ? playing->ink : on.ink;
+    on.tile_second = playing ? second_ink(*playing) : on.ink_secondary;
+    on.tile_edge = clear(on.tile_ink, 0.12f);
+}
+
+paints on_over(const paints& p) {
+    paints made = p;
+    made.ground = p.over;
+    made.plate = made.row = p.over_row;
+    return made;
 }
 
 caption_colours caption_of(const paints& p) {
@@ -170,7 +186,8 @@ COLORREF line_of(const paints& p) { return mixer::win32(mixer::over(p.over, p.ov
 
 field_colours field_of(const paints& p) {
     const auto on = [](colour ground, colour ink) { return mixer::win32(mixer::over(ground, ink)); };
-    return {mixer::win32(p.field), mixer::win32(p.field_here), on(p.field_here, p.ink), on(p.field_here, p.ink_faint)};
+    const colour ground = mixer::over(p.ground, p.field);
+    return {mixer::win32(ground), on(ground, p.ink), on(ground, p.ink_secondary)};
 }
 
 void colour_fade::go(const paints& to) {

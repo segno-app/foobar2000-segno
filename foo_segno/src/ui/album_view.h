@@ -37,7 +37,7 @@ public:
     album_view(const page_tools& t, album known);
 
     std::wstring name() const override { return m_album.name; }
-    page_colour colour() const override;
+    cover_id coloured_by() const override;
     void shown() override { load(); }
     void changed(change c) override;
     void place(const rect& area) override;

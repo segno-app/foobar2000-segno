@@ -142,11 +142,6 @@ float sign_in_page::step(passed t) {
     return t.at_once ? next : 0; // without animations the ring stands still
 }
 
-light_place sign_in_page::light() const {
-    const float w = width(area()), high = height(area()) + caption;
-    return {.middle = {w / 2, 1.08f * high - caption}, .reach = {0.6f * w, 0.6f * high}, .foot = false};
-}
-
 // ---- Drawing ----------------------------------------------------------------------------------------------------------
 
 void sign_in_page::draw(painter& p, const paints& c) {
@@ -207,10 +202,10 @@ void sign_in_page::doing::draw(painter& p, const paints& c) {
     const bool lit = of.m_can || of.m_running;
     m_buttons[0].on = of.m_can;
     m_buttons[1].on = of.m_running;
-    p.box(r, corner, lit ? c.accent : c.plate_on);
-    if (of.m_can) draw_pointed(p, 0, r, corner, c.plate_on);
-    if (of.m_running) p.ring(centre(r), 9, 2.5f, 0.28f, c.on_accent, of.m_turn);
-    else p.text(type::strong, L"Sign in", r, lit ? c.on_accent : c.ink_faint, side::middle);
+    p.box(r, corner, lit ? c.round : c.pill);
+    if (of.m_can) draw_pointed(p, 0, r, corner, c.round_pointed);
+    if (of.m_running) p.ring(centre(r), 9, 2.5f, 0.28f, c.on_round, of.m_turn);
+    else p.text(type::strong, L"Sign in", r, lit ? c.on_round : c.ink_off, side::middle);
     if (stop() == 0) p.edge(grown(r, 3), corner + 3, focus_line, c.ink);
     if (!of.m_running) return;
     draw_plate(p, c, 1, false);

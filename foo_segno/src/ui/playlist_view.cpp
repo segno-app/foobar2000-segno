@@ -24,11 +24,6 @@ playlist_view::playlist_view(const page_tools& t, playlist known)
     load();
 }
 
-page_colour playlist_view::colour() const {
-    if (!m_playlist.accent && !m_loaded && !m_failed) return {.kind = page_colour::loading};
-    return {page_colour::own, m_playlist.cover, m_playlist.accent};
-}
-
 void playlist_view::load() {
     m_failed = false;
     m_tools.segno.read_playlist(m_playlist.id, alive(), m_tools.answers<playlist_page>(alive(), [this](answer<playlist_page> a) {

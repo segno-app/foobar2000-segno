@@ -115,6 +115,25 @@ void painter::ring(point middle, float radius, float thick, float part, const co
     m_dc->DrawGeometry(path.Get(), ink(c), thick);
 }
 
+void painter::shadow(const rect& r, float corner, float down, float soft, const colour& c) {
+    ComPtr<ID2D1CommandList> shape;
+    ComPtr<ID2D1Effect> blur;
+    ComPtr<ID2D1Image> target;
+    D2D1_MATRIX_3X2_F place{};
+    if (FAILED(m_dc->CreateEffect(CLSID_D2D1GaussianBlur, &blur)) || FAILED(m_dc->CreateCommandList(&shape))) return;
+    m_dc->GetTarget(&target);
+    m_dc->GetTransform(&place);
+    m_dc->SetTarget(shape.Get());
+    m_dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    box(r, corner, c);
+    shape->Close();
+    m_dc->SetTarget(target.Get());
+    m_dc->SetTransform(place);
+    blur->SetInput(0, shape.Get());
+    blur->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, soft / 2);
+    m_dc->DrawImage(blur.Get(), point{0, down});
+}
+
 void painter::sign(std::span<const point> curve, point to, float thick, const colour& c) {
     ComPtr<ID2D1PathGeometry> path;
     ComPtr<ID2D1GeometrySink> sink;
@@ -255,24 +274,32 @@ rect painter::in_sight() const {
     return {on_panel.left - now.dx, on_panel.top - now.dy, on_panel.right - now.dx, on_panel.bottom - now.dy};
 }
 
-void painter::stand_on(ID2D1Bitmap1* ground) { m_ground->SetBitmap(ground); }
+// It is as strong as ever while things on it come and go.
+ID2D1Brush* painter::ground_brush() {
+    if (!m_flat) return m_ground.Get();
+    m_ink->SetColor(m_flat->d2d());
+    return m_ink.Get();
+}
 
 void painter::ground(const rect& r, float corner) {
     if (m_look_at && inside(on_panel(r), *m_look_at)) m_cut_text.clear(); // it is covered
-    m_dc->FillRoundedRectangle({r, corner, corner}, m_ground.Get());
+    m_dc->FillRoundedRectangle({r, corner, corner}, ground_brush());
 }
 
-void painter::ground_circle(point middle, float radius) { m_dc->FillEllipse({middle, radius, radius}, m_ground.Get()); }
+void painter::ground_circle(point middle, float radius) { m_dc->FillEllipse({middle, radius, radius}, ground_brush()); }
 
 void painter::ground_strip(float left, float right, float full, float clear, float strength) {
-    const D2D1_GRADIENT_STOP stops[] = {{0, {0, 0, 0, strength}}, {1, {}}}; // only the opacity counts
+    // Over a picture only the opacity counts.
+    const auto from = m_flat ? m_flat->d2d(strength) : D2D1_COLOR_F{0, 0, 0, strength};
+    const D2D1_GRADIENT_STOP stops[] = {{0, from}, {1, {from.r, from.g, from.b, 0}}};
     ComPtr<ID2D1GradientStopCollection> collection;
     ComPtr<ID2D1LinearGradientBrush> mask;
     ComPtr<ID2D1RectangleGeometry> where;
     m_factory->CreateRectangleGeometry({left, std::min(full, clear), right, std::max(full, clear)}, &where);
     m_dc->CreateGradientStopCollection(stops, 2, &collection);
     m_dc->CreateLinearGradientBrush({{0, full}, {0, clear}}, collection.Get(), &mask);
-    m_dc->FillGeometry(where.Get(), m_ground.Get(), mask.Get());
+    if (m_flat) m_dc->FillGeometry(where.Get(), mask.Get());
+    else m_dc->FillGeometry(where.Get(), m_ground.Get(), mask.Get());
 }
 
 } // namespace segno

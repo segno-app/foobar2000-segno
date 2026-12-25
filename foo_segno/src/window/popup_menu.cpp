@@ -202,6 +202,7 @@ void open_menu::level::paint() {
 void open_menu::level::draw() {
     const paints& c = colours();
     m_painter.box(view.area(), 0, c.over);
+    m_painter.stand_on(c.over);
     view.draw(m_painter, c);
     if (!round) m_painter.edge(view.area(), 0, 1, c.over_edge);
 }
@@ -244,7 +245,7 @@ LRESULT CALLBACK open_menu::procedure(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 // ---- Opening and closing ----------------------------------------------------------------------------------------------
 
 open_menu::open_menu(HWND owner, const RECT& at, opens how, const menu& m, const paints& colours, bool by_keys)
-    : m_owner(owner), m_colours(colours), m_px(static_cast<float>(GetDpiForWindow(owner)) / 96) {
+    : m_owner(owner), m_colours(on_over(colours)), m_px(static_cast<float>(GetDpiForWindow(owner)) / 96) {
     there = this;
     RECT panel{};
     GetClientRect(owner, &panel);

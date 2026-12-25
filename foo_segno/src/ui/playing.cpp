@@ -28,7 +28,7 @@ wchar_t playing_sign(const live& l) {
     return l.state == live::state::playing ? speaker_waves : speaker;
 }
 
-const colour& playing_ink(const live& l, const paints& c) { return device_of(l) ? c.ink_secondary : c.accent_text; }
+const colour& playing_ink(const live& l, const paints& c) { return device_of(l) ? c.ink_secondary : c.accent; }
 
 std::wstring playing_words(const live& l) {
     const auto device = device_of(l);

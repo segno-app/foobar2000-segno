@@ -1,5 +1,6 @@
 #include "ui/dragging.h"
 
+#include "draw/ground.h"
 #include "look/measures.h"
 #include "ui/facts.h"
 #include "ui/page.h"
@@ -34,8 +35,7 @@ void draw_dragged(painter& p, const paints& c, pictures& covers, const dragged& 
     const float words = std::min(drag_words, std::ceil(p.text_width(type::strong, what.title)));
     const float wide = 3 * drag_side + drag_cover + words, high = drag_cover + 2 * drag_side;
     const rect r = segno::at(std::min(at.x + drag_right, panel.right - wide), std::min(at.y + drag_down, panel.bottom - high), wide, high);
-    p.box(r, corner, c.over);
-    p.edge(r, corner, p.hairline(), c.over_edge);
+    draw_over(p, c, r, corner);
     const rect cover = segno::at(r.left + drag_side, r.top + drag_side, drag_cover, drag_cover);
     draw_picture(p, c, cover, covers, what.face);
     p.text(type::strong, what.title, {cover.right + drag_side, r.top, r.right, r.bottom}, c.ink);

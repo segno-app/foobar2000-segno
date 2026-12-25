@@ -50,7 +50,7 @@ flyout_content dj_list::content() const {
         flyout_row row{.id = one.id, .words = one.name, .below = one.about, .run = [&s, id = one.id] { s.play_dj(id); }};
         row.picture = [sign = one.sign, plays](painter& p, const paints& c, const rect& r) {
             p.box(at(r.left, centre(r).y - dj_picture / 2, dj_picture, dj_picture), corner, c.plate);
-            draw_dj(p, sign, centre(r), plays ? c.accent : c.dj_sign);
+            draw_dj(p, sign, centre(r), plays ? c.accent : c.ink_button);
         };
         row.lit = row.checked = plays;
         all.rows.push_back(std::move(row));

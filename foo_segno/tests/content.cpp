@@ -134,8 +134,8 @@ TEST(album_details, "REQ-BRW-04: Details fold, and that is remembered for all al
 
 TEST(album_colour, "REQ-COL-01: an album's page has its album's colour at once, and waits for it when it is not known") {
     bench b;
-    CHECK(album_view(b.f.tools(), named("a-green")).colour().kind == page_colour::own);
-    CHECK(album_view(b.f.tools(), {.id = "a-green"}).colour().kind == page_colour::loading);
+    CHECK(album_view(b.f.tools(), named("a-green")).coloured_by() == cover_id{"green"});
+    CHECK(album_view(b.f.tools(), {.id = "a-green"}).coloured_by().id.empty());
 }
 
 TEST(albums_orders, "REQ-BRW-03: another order is asked for and remembered, and what comes late for the one before is not shown") {
@@ -197,7 +197,7 @@ struct signed_out {
     painter p;
     stand_in segno{27, false};
     std::shared_ptr<post_box> box = std::make_shared<post_box>([] {});
-    std::unique_ptr<frame> f = std::make_unique<frame>(p, segno, box, window, frame_memory{}, [](const frame_memory&) {});
+    std::unique_ptr<frame> f = std::make_unique<frame>(p, segno, box, window, frame_memory{}, [](const frame_memory&) {}, [] { return false; });
     std::vector<HWND> fields; // address, name, password
 
     signed_out() { find(); }

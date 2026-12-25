@@ -21,7 +21,7 @@ the component's player has to do its part.
 | REQ-SES, REQ-SEC (sign-in, connection, secrets) | All, with section 2 |
 | REQ-CON, REQ-PLY (live queue, playing here) | All |
 | REQ-SND (sound) | All but REQ-SND-05, -06 and -09: output and volume are foobar2000's. Segno's ReplayGain takes the place of foobar2000's own for Segno's songs |
-| REQ-COL (album colour) | All, with FB-UI-03 for Now Playing |
+| REQ-COL (album colour) | All but REQ-COL-01, -02 and -09, and a page does not keep the old colour of REQ-COL-05: see FB-UI-02 and FB-UI-03 |
 | REQ-BRW, REQ-QUE (pages, queue, player bar, Now Playing) | All, with FB-UI-10 for the rating in Now Playing. What stands in a title bar there stands in a bar at the top of the panel |
 | REQ-SPD, REQ-QLT for **A** | All |
 | REQ-DSK, REQ-MOV | None: section 3 has what takes their place |
@@ -44,8 +44,8 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | Id | Requirement | Check |
 |---|---|---|
 | FB-UI-01 | The component draws its pages itself with Direct2D and DirectWrite, in one Columns UI panel. foobar2000 and Columns UI have no controls for covers, pages and movement in the look of the Segno apps. | V |
-| FB-UI-02 | Pages are quiet: nearly black, with one album colour in its fixed jobs. | V |
-| FB-UI-03 | Now Playing is the exception: the whole panel takes the colours of the playing cover, one flat ground with ink and one accent, and the song's waveform is the seek bar. A song without a waveform has a plain bar. | V |
+| FB-UI-02 | Pages are neutral, dark or light as Windows is for apps, so that only the covers have colour. With high contrast on, Windows' own colours apply. | T, V |
+| FB-UI-03 | The page of an album or artist and Now Playing take the colours of their cover: one flat ground, an ink and one accent. Until they are known, and without a cover, they are neutral. Words on a page have a contrast of at least 4.5 : 1. In Now Playing the song's waveform is the seek bar. A song without a waveform has a plain bar. | T, V |
 | FB-UI-04 | The queue's width changes by dragging its edge. Width and visibility are remembered, and so are the order of the albums and whether Details is folded. | V |
 | FB-UI-05 | A right click opens the menu of the music under the pointer, and the button with three lines Segno's own entries and all of foobar2000's menus. These menus are drawn like the panel, with signs, in the colours of what is behind them. Mouse, keyboard and screen reader find in them what they find in Windows' menus, and they can leave the panel. | T, V |
 | FB-UI-06 | Every action can be reached by keyboard, outside text fields foobar2000's own shortcuts keep working, except the few keys that the panel's tooltips and menus name, and a screen reader is told names and states. | V, H |

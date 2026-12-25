@@ -102,10 +102,7 @@ album_view::album_view(const page_tools& t, album known)
     load();
 }
 
-page_colour album_view::colour() const {
-    if (!m_album.accent && !m_loaded && !m_failed) return {.kind = page_colour::loading};
-    return {page_colour::own, m_album.cover, m_album.accent};
-}
+cover_id album_view::coloured_by() const { return m_album.cover; }
 
 void album_view::load() {
     m_failed = false;
@@ -212,6 +209,7 @@ void album_view::lay() {
 }
 
 void album_view::draw_words(painter& p, const paints& c) {
+    p.shadow(m_cover_place.area(), cover_corner(width(m_cover_place.area())), shade_down, shade_soft, c.shade);
     m_cover.draw(p, c, m_cover_place.area(), m_tools.covers, {m_album.cover});
     p.text(type::album_title, m_album.name, m_title, c.ink);
     p.text(type::body, album_line(m_album), m_line, c.ink_secondary);

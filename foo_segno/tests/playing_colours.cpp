@@ -21,7 +21,7 @@ bool same(const colour& c, uint32_t rgb, float by = 1) {
     const auto part = [&](float has, int shift) { return near_to(255 * has, static_cast<float>(rgb >> shift & 255), by + 0.5f); };
     return part(v.r, 16) && part(v.g, 8) && part(v.b, 0);
 }
-now_playing_colours of_one(uint32_t rgb) { return cover_colours(std::vector<uint32_t>(1000, 0xFF000000 | rgb)); }
+cover_palette of_one(uint32_t rgb) { return cover_colours(std::vector<uint32_t>(1000, 0xFF000000 | rgb)); }
 
 } // namespace
 
@@ -39,8 +39,54 @@ TEST(cover_of_one_colour, "FB-UI-03: a grey, a black and a white cover, which ha
     }
 }
 
-TEST(cover_no_picture, "Without a picture Now Playing has its standard colours") { CHECK(cover_colours({}) == standard_now_playing); }
+TEST(cover_no_picture, "Without a picture Now Playing has its standard colours") { CHECK(cover_colours({}) == standard_playing); }
 
 TEST(over_the_cover, "FB-UI-05: a menu or a flyout over Now Playing is lighter than its ground, over a light cover too") {
     CHECK(same(now_playing_paints(of_one(0)).over, 0x222222) && same(now_playing_paints(of_one(0xFFFFFF)).over, 0xFAFAFA));
+}
+
+TEST(paint_table, "FB-UI-02, FB-UI-03: every paint is a share of the ink, by the same rules on a neutral and on a coloured page") {
+    const paints dark = neutral_paints(false), light = neutral_paints(true), blue = page_paints(cover_colours(invented_cover("23", cover_colours_side)));
+    CHECK(same(dark.ground, 0x16171A, 0) && same(dark.ink, 0xF2F2F5, 0) && same(light.ground, 0xE9EAED, 0) && same(light.ink, 0x17181B, 0));
+    CHECK(same(blue.ground, 0x15223A) && same(blue.ink, 0xF3F4F5) && same(blue.accent, 0x597AB3));
+    const auto strength = [](const colour& of) { return std::lround(of.d2d().a * 100); };
+    const auto of_ink = [](const colour& c, const paints& p) { return colour::exactly(c.d2d()) == p.ink; };
+    for (const paints* const p : {&dark, &light, &blue}) {
+        const std::pair<const colour*, int> shares[] = {{&p->ink_button, 90}, {&p->ink_sign, 90}, {&p->volume, 90}, {&p->ink_quiet, 75}, {&p->ink_off, 36}, {&p->pill, 10}, {&p->pill_pointed, 18},
+            {&p->plate, 8}, {&p->plate_on, 12}, {&p->row, 10}, {&p->row_chosen, 6}, {&p->track, 24}, {&p->volume_rest, 25}, {&p->star, 38}, {&p->pane, 5}, {&p->bar_line, 14}, {&p->grip, 25},
+            {&p->scroll_bar, 45}, {&p->cover_tile, 9}, {&p->cover_sign, 45}, {&p->over_row, 6}, {&p->over_edge, 12}, {&p->field_edge, 8}, {&p->field_line, 50}, {&p->wave_top, 12}, {&p->wave_foot, 4}};
+        for (const auto& [paint, percent] : shares) CHECK(of_ink(*paint, *p) && strength(*paint) == percent);
+        CHECK(p->accent_text == p->ink && p->round == p->ink && p->chosen == p->accent);
+        CHECK(p->bar == p->ground && p->on_accent == p->ground && p->on_round == p->ground);
+        CHECK(strength(p->mark) == 78 && strength(p->play) == 58 && strength(p->play_pointed) == 72 && strength(p->cover_dim) == 45 && strength(p->behind) == 45);
+        CHECK(strength(p->shade) == 34 && strength(p->over_shade) == 34 && strength(p->device) == 14 && strength(p->device_edge) == 28);
+    }
+    CHECK(dark.accent == dark.ink && light.accent == light.ink); // only covers have colour
+    CHECK(strength(dark.cover_edge) == 14 && same(dark.cover_edge, 0xFFFFFF) && strength(light.cover_edge) == 16 && same(light.cover_edge, 0));
+    CHECK(strength(dark.field) == 9 && strength(blue.field) == 9 && same(light.field, 0xFFFFFF));
+    CHECK(same(dark.fault, 0xFF99A4) && same(light.fault, 0xB3261E) && blue.fault == blue.ink);
+    CHECK(strength(now_playing_paints(standard_playing).shade) == 42);
+}
+
+TEST(words_readable, "FB-UI-03: words have 4.5 : 1 on every cover's page, the second ink also on the plate of a row, and only a page's ground gives way for it") {
+    const auto over = [](const colour& ground, const colour& ink) {
+        const auto g = ground.d2d(), i = ink.d2d();
+        return D2D1_COLOR_F{lerp(g.r, i.r, i.a), lerp(g.g, i.g, i.a), lerp(g.b, i.b, i.a), 1};
+    };
+    CHECK(std::lround(page_paints({cover_palette{.ground = colour::from_rgb(0xAB, 0x2F, 0x20), .ink = colour::from_rgb(0xFB, 0xF4, 0xF4)}}).ink_secondary.d2d().a * 100) == 91);
+    CHECK(std::lround(neutral_paints(false).ink_secondary.d2d().a * 100) == 75);
+    int moved = 0;
+    for (uint32_t grey = 0; grey < 256; grey += 3) {
+        const cover_palette of = of_one(grey << 16 | grey << 8 | grey);
+        const paints page = page_paints(of), playing = now_playing_paints(of);
+        CHECK(playing.ground == of.ground && playing.ink == of.ink);
+        CHECK(contrast(page.ground.d2d(), page.ink.d2d()) >= 4.5f);
+        const auto row = over(page.ground, page.row);
+        const auto second = over(colour::exactly(row), page.ink_secondary);
+        CHECK(contrast(second, row) >= 4.5f || page.ink_secondary.d2d().a == 1);
+        const bool readable = contrast(of.ground.d2d(), of.ink.d2d()) >= 4.5f;
+        CHECK((page.ground == of.ground) == readable);
+        moved += !readable;
+    }
+    CHECK(moved > 0);
 }
