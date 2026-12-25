@@ -33,7 +33,8 @@ LARGE_INTEGER ticks() {
 panel_window::panel_window(HWND window, panel_options options)
     : m_window(window), m_options(std::move(options)),
       m_box(std::make_shared<post_box>([window] { PostMessageW(window, msg_post, 0, 0); })), m_surface(window),
-      m_root(m_options.make(m_painter, m_box)), m_automation(window, *m_root, [this](const std::function<void()>& what) { act(what); }), m_caption(window), m_tooltip(window), m_last(ticks()), m_clock(window, msg_refresh) {
+      m_root(m_options.make(m_painter, m_box)), m_automation(window, *m_root, [this](const std::function<void()>& what) { act(what); }),
+      m_caption(window), m_tooltip(window), m_last(ticks()), m_clock(window, msg_refresh) {
     read_settings();
 }
 

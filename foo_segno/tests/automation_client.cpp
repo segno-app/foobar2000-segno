@@ -258,7 +258,9 @@ TEST(client_hears, "FB-UI-06: what has the keyboard is told when it changes, its
     h.w.segno.said = L"Added to the queue", h.w.segno.tell(change::notice);
     h.hears(L"said Added to the queue");
     h.w.key('S', {VK_CONTROL});
-    h.ask([&] { h.find(L"Save queue as playlist, "); }); // the field says what is asked
+    h.ask([&] { // the field says what is asked
+        CHECK(std::ranges::any_of(h.all(h.panel().Get()), [&](const auto& e) { return h.kind(e.Get()) == UIA_EditControlTypeId && h.name(e.Get()).starts_with(L"Save queue as playlist, "); }));
+    });
 }
 
 TEST(client_outlives, "FB-UI-06: what a screen reader still holds of a panel that has gone says so") {
@@ -268,7 +270,7 @@ TEST(client_outlives, "FB-UI-06: what a screen reader still holds of a panel tha
     h.w.content.reset();
     h.ask([&] {
         BSTR name = nullptr;
-        CHECK(FAILED(kept->get_CurrentName(&name)));
+        CHECK(kept->get_CurrentName(&name) == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE)); // and not a fault that COM has caught
         SysFreeString(name);
         kept.Reset();
     });

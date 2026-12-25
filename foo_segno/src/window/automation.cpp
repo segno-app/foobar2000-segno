@@ -49,6 +49,9 @@ BSTR text(const std::wstring& words) {
     return SysAllocStringLen(made.data(), static_cast<UINT>(made.size()));
 }
 
+ToggleState toggled(const spoken& s) { return s.chosen.value_or(false) ? ToggleState_On : ToggleState_Off; }
+ExpandCollapseState folded(const spoken& s) { return s.chosen.value_or(false) ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed; }
+
 using Microsoft::WRL::ClassicCom;
 using Microsoft::WRL::RuntimeClass;
 using Microsoft::WRL::RuntimeClassFlags;
@@ -139,11 +142,12 @@ public:
         *out = nullptr;
         return look([&](part* of, const spoken&) {
             std::optional<place> next;
-            if (to == NavigateDirection_FirstChild || to == NavigateDirection_LastChild) next = child(m_place, of, to == NavigateDirection_FirstChild ? 0 : count(m_place, of) - 1, to == NavigateDirection_FirstChild ? 1 : -1);
+            if (to == NavigateDirection_FirstChild) next = child(m_place, of, 0, 1);
+            else if (to == NavigateDirection_LastChild) next = child(m_place, of, count(m_place, of) - 1, -1);
             else if (!is_panel()) {
                 const place up = m_place.row >= 0 ? place{m_place.part, m_place.stop} : m_place.stop >= 0 ? place{m_place.part} : place{};
-                if (to == NavigateDirection_Parent) next = up;
-                else next = child(up, up.part ? of : nullptr, index() + (to == NavigateDirection_NextSibling ? 1 : -1), to == NavigateDirection_NextSibling ? 1 : -1);
+                const int by = to == NavigateDirection_NextSibling ? 1 : -1;
+                next = to == NavigateDirection_Parent ? up : child(up, up.part ? of : nullptr, index() + by, by);
             }
             if (next) *out = made(*next);
             return S_OK;
@@ -179,12 +183,12 @@ public:
     STDMETHODIMP Invoke() override { return use(); }
     STDMETHODIMP Toggle() override { return use(); }
     STDMETHODIMP get_ToggleState(ToggleState* out) override {
-        return look([&](part*, const spoken& s) { return *out = s.chosen.value_or(false) ? ToggleState_On : ToggleState_Off, S_OK; });
+        return look([&](part*, const spoken& s) { return *out = toggled(s), S_OK; });
     }
     STDMETHODIMP Expand() override { return fold(true); }
     STDMETHODIMP Collapse() override { return fold(false); }
     STDMETHODIMP get_ExpandCollapseState(ExpandCollapseState* out) override {
-        return look([&](part*, const spoken& s) { return *out = s.chosen.value_or(false) ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed, S_OK; });
+        return look([&](part*, const spoken& s) { return *out = folded(s), S_OK; });
     }
     STDMETHODIMP Select() override { return m_place.row < 0 ? use() : SetFocus(); }
     STDMETHODIMP AddToSelection() override { return UIA_E_INVALIDOPERATION; }
@@ -344,9 +348,8 @@ void automation::follow(bool key) {
     const auto changed = [&](PROPERTYID id, const variant& a, const variant& b) { UiaRaiseAutomationPropertyChangedEvent(one.Get(), id, a, b); };
     if (says.name != was.name) changed(UIA_NamePropertyId, variant(was.name), variant(says.name));
     if (says.chosen != was.chosen && says.chosen && was.chosen) {
-        if (says.is == role::toggle) changed(UIA_ToggleToggleStatePropertyId, variant(*was.chosen ? ToggleState_On : ToggleState_Off), variant(*says.chosen ? ToggleState_On : ToggleState_Off));
-        else if (says.is == role::fold)
-            changed(UIA_ExpandCollapseExpandCollapseStatePropertyId, variant(*was.chosen ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed), variant(*says.chosen ? ExpandCollapseState_Expanded : ExpandCollapseState_Collapsed));
+        if (says.is == role::toggle) changed(UIA_ToggleToggleStatePropertyId, variant(toggled(was)), variant(toggled(says)));
+        else if (says.is == role::fold) changed(UIA_ExpandCollapseExpandCollapseStatePropertyId, variant(folded(was)), variant(folded(says)));
         else changed(UIA_SelectionItemIsSelectedPropertyId, variant(*was.chosen), variant(*says.chosen));
     }
     if (says.value != was.value && std::exchange(m_key, false)) changed(UIA_ValueValuePropertyId, variant(was.value), variant(says.value));
