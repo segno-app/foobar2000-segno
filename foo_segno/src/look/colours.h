@@ -46,14 +46,14 @@ struct paints {
     colour track, star;            // what has not played yet, and a star not given
     colour pane;                   // laid over the queue
     colour bar, bar_line;          // the player bar
-    colour tile, tile_ink, tile_second, tile_edge; // the playing song in it
+    colour tile, tile_ink, tile_second, tile_edge, tile_dim; // the playing song in it; dim: over its cover, pointed at
     colour grip, scroll_bar;
     colour cover_tile, cover_sign, cover_edge;
     colour shade;                  // under a large cover
     colour mark, mark_ink, mark_track;     // on covers: the plate, its sign, the rest of a ring
     colour play, play_pointed, play_track; // the same for the Play button on a cover
     colour cover_dim;                      // over a whole cover in a row, where a click plays
-    colour over, over_row, over_edge, over_shade, behind; // what lies over the page for a while: a flyout, a dialog; and over all behind a dialog
+    colour over, over_row, over_second, over_edge, over_shade, behind; // what lies over the page for a while: a flyout, a dialog; and over all behind a dialog
     colour device, device_edge;            // another device that plays
     colour field, field_edge, field_line, fault; // of a text field
     colour wave_top, wave_foot;
@@ -62,6 +62,7 @@ struct paints {
 bool high_contrast();
 bool windows_is_light(); // the mode Windows has for apps
 // With high contrast on, all give the desktop's own colours (REQ-COL-08).
+paints desktop_paints();
 paints neutral_paints(bool light);            // FB-UI-02: only covers have colour
 paints page_paints(const cover_palette&);     // of an album or artist, made as different as its words need
 paints now_playing_paints(const cover_palette&);

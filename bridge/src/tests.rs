@@ -412,13 +412,10 @@ fn a_sign_in_says_what_is_wrong() {
     assert_eq!(tries(&address), Failure::NoAnswer as i32, "nobody is there");
 }
 
-/// REQ-CON-01, REQ-CON-08, REQ-QUE-02, REQ-COL-01, REQ-QUE-09, REQ-BRW-10.
+/// REQ-CON-01, REQ-CON-08, REQ-QUE-02, REQ-QUE-09, REQ-BRW-10.
 #[test]
 fn updates_say_what_segno_has() {
     let segno = Segno::new();
-    let palette = json!({ "raw": "#102030", "text": "#ffffff", "onAccent": "#000000",
-        "backdrop": { "color": "#000010", "strength": 1.0 } });
-    segno.gives("GET covers/cv_1/accent", &palette);
     let mut songs = queue("paused", &Value::Null);
     let song = json!({ "id": "so_1", "title": "One", "durationMs": 60000, "file": { "suffix": "flac" } });
     songs["songs"] = json!({ "so_1": song });
@@ -438,23 +435,7 @@ fn updates_say_what_segno_has() {
     assert_eq!(live["endOfQueue"], json!({ "stationId": "st_1", "name": "Radio" }));
     assert_eq!((&live["canGoNext"], &live["canGoBack"]), (&true.into(), &true.into()));
 
-    let (mut colour, mut song) = (None, None);
-    while colour.is_none() || song.is_none() {
-        let update = component.updates.recv_timeout(PATIENCE).unwrap();
-        match update["type"].as_str().unwrap() {
-            "colour" => colour = Some(update["palette"]["raw"].clone()),
-            "songs" => song = Some(update["songs"][0]["file"]["suffix"].clone()),
-            _ => {}
-        }
-    }
-    assert_eq!((colour, song), (Some("#102030".into()), Some("flac".into())));
-
-    let own = json!({ "raw": "#000001", "text": "#000002", "onAccent": "#000003",
-        "backdrop": { "color": "#000004", "strength": 0.5 } });
-    let page = json!({ "own": { "cover": { "id": "cv_9", "generated": false }, "palette": own } });
-    component.press(&json!({ "press": "showing", "page": page }));
-    let colour = component.update("colour");
-    assert_eq!((&colour["palette"], &colour["cover"]["id"]), (&own, &"cv_9".into()));
+    assert_eq!(component.update("songs")["songs"][0]["file"]["suffix"], "flac");
 
     segno.answers("PUT albums/al_1/rating", whole("400 No", "", r#"{"code":"invalid_request"}"#));
     component.press(&json!({ "press": "rate", "albumId": "al_1", "rating": 4, "was": 2 }));
@@ -633,7 +614,6 @@ fn presses_go_to_segno() {
         json!({ "press": "load", "what": artist, "index": 0 }),
         json!({ "press": "load", "what": { "songs": { "ids": ["so_1"], "title": "Some" } }, "index": 0 }),
         json!({ "press": "play", "here": true }),
-        json!({ "press": "showing", "page": { "own": { "color": null } } }),
     ] {
         assert_eq!(component.press(&wrong), 0, "{wrong}");
     }
@@ -1124,7 +1104,6 @@ fn the_component_reads_what_is_written() {
         "playedAt": "2026-12-22T04:00:03Z", "playedBy": phone,
         "runs": [run("Blue", "cv_1", 0, 2), run("Red", "cv_2", 2, 3)] });
     segno.gives("GET queues?fields=runs&limit=50", &list(&earlier, 1));
-    segno.gives("GET covers/cv_1/accent", &accent);
     let mut lost = view();
     lost["lastPlayer"] = json!({ "deviceId": "d-off", "deviceName": "Old", "kind": "car", "online": false,
         "state": "dropped" });
@@ -1145,7 +1124,7 @@ fn the_component_reads_what_is_written() {
     let component = Component::new("written");
     assert!(component.start(&segno));
     let mut written = serde_json::Map::new();
-    let first = ["connection", "live", "songs", "queues", "colour"];
+    let first = ["connection", "live", "songs", "queues"];
     while !first.iter().all(|kind| written.contains_key(*kind)) {
         let update = component.updates.recv_timeout(PATIENCE).unwrap();
         let kind = update["type"].as_str().unwrap().to_owned();
@@ -1442,7 +1421,7 @@ fn a_real_segno_can_be_read() {
     let bridge = unsafe { &*component.bridge };
     assert!(bridge.start(serde_json::from_value(sign_in).unwrap(), false));
     let live = component.update("live");
-    assert!(live["playOn"].is_array() && component.update("colour")["palette"]["raw"].is_string());
+    assert!(live["playOn"].is_array());
 
     let mut covers = Vec::new();
     for order in ["added", "released", "bestNew", "played", "title"] {

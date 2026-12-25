@@ -3,6 +3,10 @@
 #include "stand_in.h"
 #include "test.h"
 
+#include <algorithm>
+#include <ranges>
+#include <vector>
+
 using namespace segno;
 
 namespace {
@@ -58,7 +62,7 @@ TEST(paint_table, "FB-UI-02, FB-UI-03: every paint is a share of the ink, by the
         for (const auto& [paint, percent] : shares) CHECK(of_ink(*paint, *p) && strength(*paint) == percent);
         CHECK(p->accent_text == p->ink && p->round == p->ink && p->chosen == p->accent);
         CHECK(p->bar == p->ground && p->on_accent == p->ground && p->on_round == p->ground);
-        CHECK(strength(p->mark) == 78 && strength(p->play) == 58 && strength(p->play_pointed) == 72 && strength(p->cover_dim) == 45 && strength(p->behind) == 45);
+        CHECK(strength(p->mark) == 78 && strength(p->play) == 58 && strength(p->play_pointed) == 72 && strength(p->cover_dim) == 45 && strength(p->tile_dim) == 45 && strength(p->behind) == 45);
         CHECK(strength(p->shade) == 34 && strength(p->over_shade) == 34 && strength(p->device) == 14 && strength(p->device_edge) == 28);
     }
     CHECK(dark.accent == dark.ink && light.accent == light.ink); // only covers have colour
@@ -69,25 +73,47 @@ TEST(paint_table, "FB-UI-02, FB-UI-03: every paint is a share of the ink, by the
     CHECK(strength(playing.shade) == 42 && playing.accent_text == playing.accent && over.accent_text == playing.ink);
 }
 
-TEST(words_readable, "FB-UI-03: words have 4.5 : 1 on every cover's page, the second ink also on the plate of a row, and only a page's ground gives way for it") {
-    const auto over = [](const colour& ground, const colour& ink) {
-        const auto g = ground.d2d(), i = ink.d2d();
-        return D2D1_COLOR_F{lerp(g.r, i.r, i.a), lerp(g.g, i.g, i.a), lerp(g.b, i.b, i.a), 1};
+TEST(words_readable, "FB-UI-03: on every cover's page words have 4.5 : 1, on a row and a pill there 3 : 1, in menus 4.5 : 1, and only a page's ground gives way for it") {
+    const auto on = [](const D2D1_COLOR_F& ground, const colour& ink) {
+        const auto i = ink.d2d();
+        return D2D1_COLOR_F{lerp(ground.r, i.r, i.a), lerp(ground.g, i.g, i.a), lerp(ground.b, i.b, i.a), 1};
     };
+    const auto of_words = [&](const D2D1_COLOR_F& ground, const colour& ink) { return contrast(on(ground, ink), ground); };
     CHECK(std::lround(page_paints({cover_palette{.ground = colour::from_rgb(0xAB, 0x2F, 0x20), .ink = colour::from_rgb(0xFB, 0xF4, 0xF4)}}).ink_secondary.d2d().a * 100) == 91);
     CHECK(std::lround(neutral_paints(false).ink_secondary.d2d().a * 100) == 75);
+    float ground_least = 21, plate_least = 21, second_least = 21, menu_least = 21, menu_second = 21, accent_least = 21, playing_least = 21;
     int moved = 0;
-    for (uint32_t grey = 0; grey < 256; grey += 3) {
-        const cover_palette of = of_one(grey << 16 | grey << 8 | grey);
+    for (uint32_t i = 0; i < 12 * 12 * 12; ++i) {
+        const auto part = [&](uint32_t n) { return n % 12 * 255 / 11; };
+        // A cover of one colour, with some of another one that its accent comes from.
+        std::vector<uint32_t> pixels(100, part(i) << 16 | part(i / 12) << 8 | part(i / 144));
+        std::ranges::fill(std::views::take(pixels, 20), part(i * 7 + 5) << 16 | part(i / 12 + 4) << 8 | part(i / 5));
+        const cover_palette of = cover_colours(pixels);
         const paints page = page_paints(of), playing = now_playing_paints(of);
-        CHECK(playing.ground == of.ground && playing.ink == of.ink);
-        CHECK(contrast(page.ground.d2d(), page.ink.d2d()) >= 4.5f);
-        const auto row = over(page.ground, page.row);
-        const auto second = over(colour::exactly(row), page.ink_secondary);
-        CHECK(contrast(second, row) >= 4.5f || page.ink_secondary.d2d().a == 1);
+        CHECK(playing.ground == of.ground && playing.ink == of.ink && playing.accent == of.accent);
         const bool readable = contrast(of.ground.d2d(), of.ink.d2d()) >= 4.5f;
         CHECK((page.ground == of.ground) == readable);
         moved += !readable;
+        const auto ground = page.ground.d2d(), row = on(ground, page.row);
+        ground_least = std::min({ground_least, of_words(ground, page.ink), of_words(ground, page.ink_secondary)});
+        plate_least = std::min({plate_least, of_words(row, page.ink), of_words(on(ground, page.pill_pointed), page.ink)});
+        second_least = std::min(second_least, of_words(row, page.ink_secondary) - std::min(4.5f, of_words(row, page.ink)));
+        accent_least = std::min(accent_least, of_words(ground, page.accent));
+        playing_least = std::min(playing_least, of_words(playing.ground.d2d(), playing.ink));
+        for (const paints& under : {page, playing}) {
+            const paints menu = on_over(under);
+            const auto entry = on(menu.ground.d2d(), menu.row);
+            menu_least = std::min({menu_least, of_words(menu.ground.d2d(), menu.ink), of_words(entry, menu.ink)});
+            menu_second = std::min({menu_second, of_words(menu.ground.d2d(), menu.ink_secondary), of_words(entry, menu.ink_secondary)});
+        }
     }
-    CHECK(moved > 0);
+    CHECK(moved > 0 && ground_least >= 4.5f && plate_least >= 3 && accent_least >= 3);
+    CHECK(second_least >= -0.001f); // as strong as the ink where that has less
+    CHECK(menu_least >= 4.5f && menu_second >= 4.5f);
+    CHECK(playing_least > 3.9f); // as its colours are
+}
+
+TEST(high_contrast_paints, "REQ-COL-08: with the desktop's own colours the tile's cover stays visible under the pointer, and what is second in a menu is not fainter") {
+    const paints c = desktop_paints();
+    CHECK(c.tile_dim.d2d().a < 1 && on_over(c).ink_secondary == c.ink);
 }

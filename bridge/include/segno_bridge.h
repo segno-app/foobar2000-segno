@@ -31,8 +31,8 @@
  *   What comes out: a member that Segno has nothing for is null. More members can come, and new values: ignore them.
  *   What goes in: a member that is missing, wrong or not described here makes the function refuse, and a line in the log
  *   says so. Only a member that is called optional or can be null may be left out. Two exceptions ignore members that they
- *   do not know: covers and accents, which go back as they came, and segno_start, so that a sign-in kept by another
- *   version still works.
+ *   do not know: covers, which go back as they came, and segno_start, so that a sign-in kept by another version
+ *   still works.
  */
 
 #include <stdbool.h>
@@ -105,8 +105,6 @@ typedef struct segno_callbacks {
      * "pressed": what became of a press, once for each. It comes after the "live" or the "notice" that belongs to it.
      *     press: the number that segno_press gave
      *     outcome: "done", "givenUp" (nobody waits for it any more), "failed" (a notice has said why)
-     * "colour"
-     *     palette, cover: the colour of the window from now on
      * "rated"
      *     albumId, rating: the stars of an album, on whatever page it is
      * "readPageAgain": something in the library changed. Request what the visible page shows once more.
@@ -250,7 +248,7 @@ bool segno_start(segno_bridge* bridge, const char* sign_in);
  *       cover, replayGain, file: { suffix } }
  * cover
  *     { id, generated (optional when it goes in) }. The same id is always the same picture.
- * accent, palette
+ * accent
  *     { raw, text, onAccent, backdrop: { color, strength } }, see REQ-COL-02
  * updatedBy, playedBy
  *     { deviceId, deviceName, kind }. kind: "phone", "tablet", "laptop", "desktop", "car", "web", "other"
@@ -261,7 +259,7 @@ bool segno_request(segno_bridge* bridge, uint64_t number, const char* request);
  * What the user does. What comes of it shows in the updates, else a notice says why not.
  * It gives the number of the press for the update "pressed", counted from 1 in every session. That update can come before
  * this returns, unless this is called inside an update.
- * 0: nobody is signed in or the JSON is wrong, and nothing happens. Also for "rate", "showing", "tryAgain" and "woke",
+ * 0: nobody is signed in or the JSON is wrong, and nothing happens. Also for "rate", "tryAgain" and "woke",
  * which have no such update.
  *
  * { "press": "play" }, { "press": "pause" }, { "press": "next" }, { "press": "previous" }
@@ -296,9 +294,6 @@ bool segno_request(segno_bridge* bridge, uint64_t number, const char* request);
  *
  * { "press": "rate", albumId, rating, was }
  *     0 to 5, 0 for none. was: what the user saw
- * { "press": "showing", page }
- *     the page in front, for the colour: "playing" (it has none of its own), "loading" or
- *     { "own": { cover, palette: its accent } }, each of them null if it has none
  * { "press": "tryAgain" }              when Segno could not be reached
  * { "press": "woke" }                  the network came back, or the computer woke
  */

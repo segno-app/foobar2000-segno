@@ -7,7 +7,6 @@ use segno_client::{
     api::{self, LastPlayer, LiveView},
     blocks,
     client::Update as Told,
-    colour,
     http::Code,
     library::{self, Versions},
     machine::{
@@ -208,10 +207,6 @@ enum Update<'a> {
     Queues {
         queues: Vec<EarlierQueue<'a>>,
     },
-    Colour {
-        palette: &'a api::Palette,
-        cover: Option<&'a api::Cover>,
-    },
     Rated {
         album_id: &'a str,
         rating: u8,
@@ -323,9 +318,8 @@ pub fn update(told: &Told, own_device: &str, now: Steady) -> Option<String> {
         Told::ReadPageAgain => Update::ReadPageAgain,
         Told::Songs { songs, missing } => Update::Songs { songs: songs.values().collect(), missing },
         Told::Queues(queues) => Update::Queues { queues: queues.iter().map(Into::into).collect() },
-        Told::Colour(colour::Colour { palette, cover }) => Update::Colour { palette, cover: cover.as_ref() },
         Told::Rated { album_id, rating } => Update::Rated { album_id, rating: *rating },
-        Told::Volume { .. } => return None,
+        Told::Colour(_) | Told::Volume { .. } => return None,
     };
     // Its text has only the kind of the mistake: Segno's data holds nothing secret, but a log is no place for it.
     let failed = |error: &serde_json::Error| tracing::error!(%error, "an update that cannot be written");

@@ -3,7 +3,6 @@
 use segno_client::{
     api,
     client::Client,
-    colour,
     machine::{
         edit,
         lane::{self, PressId},
@@ -82,15 +81,6 @@ impl From<Songs> for edit::Songs {
     }
 }
 
-/// What the page in front has to say about the colour (REQ-COL-01).
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub enum Page {
-    Playing,
-    Loading,
-    Own { cover: Option<api::Cover>, palette: Option<api::Palette> },
-}
-
 #[derive(Deserialize)]
 #[serde(tag = "press", rename_all = "camelCase", rename_all_fields = "camelCase", deny_unknown_fields)]
 pub enum Press {
@@ -157,9 +147,6 @@ pub enum Press {
         rating: u8,
         was: u8,
     },
-    Showing {
-        page: Page,
-    },
     TryAgain {},
     /// The network came back, or the computer woke (REQ-SES-06).
     Woke {},
@@ -171,14 +158,6 @@ impl Press {
         let press = match self {
             Self::Rate { album_id, rating, was } => {
                 client.rate(&album_id, rating, was);
-                return None;
-            }
-            Self::Showing { page } => {
-                client.showing(match page {
-                    Page::Playing => colour::Showing::Playing,
-                    Page::Loading => colour::Showing::Loading,
-                    Page::Own { cover, palette } => colour::Showing::Own { cover, palette },
-                });
                 return None;
             }
             Self::TryAgain {} => {

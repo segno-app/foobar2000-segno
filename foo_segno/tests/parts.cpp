@@ -302,6 +302,12 @@ TEST(player_tile, "FB-UI-03: the playing song stands on a tile as wide as its wo
     CHECK(play() == with_long_words);
     click(b.bar, {150, 868});
     CHECK(b.opened == 1);
+    // A lost device takes the second line, with the place only where there is room (REQ-CON-09).
+    b.segno.now.lost = live::lost_device{L"Pixel 9", device_kind::phone};
+    b.bar.changed(change::live);
+    const float short_news = std::ceil(b.p.text_width(type::minor, news_of_device(b.segno.live(), b.segno.place(), true)));
+    const float long_news = std::ceil(b.p.text_width(type::minor, news_of_device(b.segno.live(), b.segno.place())));
+    CHECK(b.at(900).right == 84 + short_news + measure::tile_end_narrow && b.at(1400).right == 84 + long_news + measure::tile_end && long_news > short_news);
     b.segno.empty();
     b.bar.changed(change::live);
     CHECK(same(b.at(1400), {32, 848, 72, 888})); // only a plate

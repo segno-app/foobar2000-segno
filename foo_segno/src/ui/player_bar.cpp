@@ -93,7 +93,7 @@ void player_bar::song::draw(painter& p, const paints& c) {
     const rect &r = area(), &cover = of.m_cover_place;
     if (now) p.box(r, tile_corner, c.tile);
     of.m_cover.draw(p, c, cover, of.m_tools.covers, {now ? now->cover : cover_id{}});
-    draw_pointed(p, 0, cover, cover_corner(player_cover), c.cover_dim);
+    draw_pointed(p, 0, cover, cover_corner(player_cover), c.tile_dim);
     if (now) {
         const float left = cover.right + tile_gap, right = r.right - (of.m_narrow ? tile_end_narrow : tile_end), y = centre(r).y;
         p.text(type::strong, now->title, {left, y - 18, right, y + 1}, c.tile_ink);
