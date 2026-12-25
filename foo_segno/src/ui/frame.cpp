@@ -441,7 +441,7 @@ bool frame::key(const key_press& k) {
 
 bool frame::command(const key_press& k) {
     const bool alt = k.alt && !k.ctrl && !k.shift, ctrl_alt = k.ctrl && k.alt && !k.shift, ctrl = k.ctrl && !k.alt && !k.shift;
-    if (m_dialog.seen()) return false;
+    if (m_dialog.seen() || !m_signed_in) return false;
     // Held, these would go through album after album and queue after queue.
     if (k.again && ((ctrl_alt && k.code == VK_RIGHT) || (ctrl && (k.code == VK_BACK || k.code == 'S')))) return true;
     if (alt && k.code == VK_LEFT) go(-1);
@@ -450,7 +450,7 @@ bool frame::command(const key_press& k) {
     else if (ctrl_alt && k.code == VK_RIGHT) leave_album(false);
     else if (ctrl && k.code == VK_BACK && !m_tools.segno.live().entries.empty()) m_tools.segno.new_queue();
     else if (ctrl && k.code == 'S') save();
-    else if (ctrl && k.code == 'F' && m_signed_in) {
+    else if (ctrl && k.code == 'F') {
         show_now_playing(false);
         if (m_search.stops()) set_focus(&m_search, 0);
         m_search.select_all();

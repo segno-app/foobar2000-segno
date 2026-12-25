@@ -203,11 +203,19 @@ TEST(alt_gr_writes, "FB-UI-06: AltGr is never a shortcut, neither foobar2000's n
     w.key('Q', alt_gr_held);
     CHECK(w.shortcuts == 0 && w.remembered == 0);
     w.key('Q', ctrl_alt_held);
-    CHECK(w.shortcuts == 1 && w.remembered == 1);
+    CHECK(w.shortcuts == 0 && w.remembered == 1);
     w.type(L"a");
     const int before = w.shortcuts;
     for (const auto& held : {alt_gr_held, ctrl_alt_held}) w.key('Q', held); // Windows writes @ with both
     CHECK(w.shortcuts == before && w.remembered == 1 && GetFocus() == w.box());
     w.key(VK_LEFT, {VK_MENU, VK_LMENU});
     CHECK(w.in_box().empty() && w.f->can_go(1)); // Back still works from the box
+}
+
+TEST(panel_keys_first, "FB-UI-06: foobar2000 has a shortcut for Ctrl+F too: the keys that the panel names are the panel's, all others are foobar2000's") {
+    frame_window w;
+    w.key('P', {VK_CONTROL});
+    CHECK(w.shortcuts == 1);
+    w.key('F', {VK_CONTROL});
+    CHECK(w.shortcuts == 1 && GetFocus() == w.box());
 }

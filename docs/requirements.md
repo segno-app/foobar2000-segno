@@ -48,7 +48,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-UI-03 | Now Playing is the exception: the whole panel takes the colours of the playing cover, one flat ground with ink and one accent, and the song's waveform is the seek bar. A song without a waveform has a plain bar. | V |
 | FB-UI-04 | The queue's width changes by dragging its edge. Width and visibility are remembered, and so are the order of the albums and whether Details is folded. | V |
 | FB-UI-05 | A right click opens a Windows menu for the music under the pointer. | V |
-| FB-UI-06 | Every action can be reached by keyboard, foobar2000's own shortcuts keep working outside text fields, and a screen reader is told names and states. | V, H |
+| FB-UI-06 | Every action can be reached by keyboard, outside text fields foobar2000's own shortcuts keep working, except the few keys that the panel's tooltips and menus name, and a screen reader is told names and states. | V, H |
 | FB-UI-07 | Movement leads the eye and holds nobody up. It can be interrupted, and with Windows' animations off everything changes at once. | V |
 | FB-UI-08 | It works at 100 to 200 % scaling, on several screens with different scaling, and from 900 logical pixels wide. | V |
 | FB-UI-09 | A page or part knows nothing of the panel that hosts it, so that a part can also become a panel of its own. | T |
