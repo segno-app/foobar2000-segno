@@ -9,8 +9,8 @@
   when the computer is busy: from its start, or after a change of size, every picture is black or shows what was there before. Another
   change of size helps.
   Steps are separated by ";", places are logical pixels from the panel's upper left corner, keys are numbers (VK_...):
-    size W H    m X Y   click X Y   twice X Y   drag X Y X2 Y2   hold X Y X2 Y2 (a drag that is not let go)   wheel X Y NOTCHES   key [ctrl+][alt+][shift+]VK
-    wait MS     shot NAME (a picture of the window)     stat [NAME] (frames since the last stat, and the time each took)
+    size W H    m X Y   click X Y   right X Y   twice X Y   drag X Y X2 Y2   hold X Y X2 Y2 (a drag that is not let go)   wheel X Y NOTCHES   key [ctrl+][alt+][shift+]VK
+    wait MS     shot NAME (a picture of the window with its menus)     stat [NAME] (frames since the last stat, and the time each took)
     text WORDS (typed into the text field that has the keyboard)
 .EXAMPLE
   scripts\drive.ps1 -Test still -Pictures D:\pictures -Steps "wait 500; shot home"
@@ -35,6 +35,7 @@ public static class SegnoDrive {
     public struct Rect { public int Left, Top, Right, Bottom; }
     [DllImport("user32")] static extern bool EnumWindows(Each e, IntPtr l);
     [DllImport("user32")] static extern bool EnumChildWindows(IntPtr parent, Each e, IntPtr l);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32")] static extern int GetWindowThreadProcessId(IntPtr window, out int process);
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder s, int n);
     [DllImport("user32")] static extern bool AttachThreadInput(int from, int to, bool on);
@@ -58,6 +59,18 @@ public static class SegnoDrive {
         IntPtr f = GetFocus();
         AttachThreadInput(me, to, false);
         return f == IntPtr.Zero ? window : f;
+    }
+    // The window and the menus over it, the last one on top.
+    public static IntPtr[] Shown(IntPtr window, int process) {
+        var all = new System.Collections.Generic.List<IntPtr>();
+        EnumWindows((w, l) => {
+            int p; GetWindowThreadProcessId(w, out p);
+            var s = new StringBuilder(99); GetClassName(w, s, 99);
+            if (p == process && s.ToString() == "foo_segno_menu" && IsWindowVisible(w)) all.Insert(0, w);
+            return true;
+        }, IntPtr.Zero);
+        all.Insert(0, window);
+        return all.ToArray();
     }
     public static IntPtr Panel(int process) {
         IntPtr found = IntPtr.Zero;
@@ -133,6 +146,7 @@ try {
                 Send-Mouse 0x200 $a[0] $a[1]; Send-Mouse 0x201 $a[0] $a[1] 1; Send-Mouse 0x202 $a[0] $a[1]
                 if ($do -eq 'twice') { Send-Mouse 0x203 $a[0] $a[1] 1; Send-Mouse 0x202 $a[0] $a[1] }
             }
+            right { Send-Mouse 0x200 $a[0] $a[1]; Send-Mouse 0x204 $a[0] $a[1] 2; Send-Mouse 0x205 $a[0] $a[1] }
             { $_ -in 'drag', 'hold' } {
                 $x, $y, $x2, $y2 = [double[]]$a
                 Send-Mouse 0x200 $x $y; Send-Mouse 0x201 $x $y 1
@@ -153,18 +167,28 @@ try {
                 $frames = $f; $spent = $s; $clock.Restart()
             }
             shot {
-                $r = New-Object SegnoDrive+Rect
-                [void][SegnoDrive]::GetWindowRect($window, [ref]$r)
-                $picture = New-Object Drawing.Bitmap ($r.Right - $r.Left), ($r.Bottom - $r.Top)
-                $g = [Drawing.Graphics]::FromImage($picture)
-                $dc = $g.GetHdc(); [void][SegnoDrive]::PrintWindow($window, $dc, 2); $g.ReleaseHdc($dc) # 2: also what Direct3D shows
-                # Windows leaves out what has exactly the colour 13, 11, 12 and gives black there: a dark ground gets holes.
-                $whole = New-Object Drawing.Bitmap $picture.Width, $picture.Height
-                $w = [Drawing.Graphics]::FromImage($whole)
-                $picture.MakeTransparent([Drawing.Color]::Black)
-                $w.Clear([Drawing.Color]::FromArgb(13, 11, 12)); $w.DrawImageUnscaled($picture, 0, 0)
+                $places = foreach ($w in [SegnoDrive]::Shown($window, $process.Id)) {
+                    $r = New-Object SegnoDrive+Rect
+                    [void][SegnoDrive]::GetWindowRect($w, [ref]$r)
+                    [pscustomobject]@{ Window = $w; Left = $r.Left; Top = $r.Top; Right = $r.Right; Bottom = $r.Bottom }
+                }
+                $left, $top = ($places | Measure-Object Left -Minimum).Minimum, ($places | Measure-Object Top -Minimum).Minimum
+                $right, $bottom = ($places | Measure-Object Right -Maximum).Maximum, ($places | Measure-Object Bottom -Maximum).Maximum
+                $whole = New-Object Drawing.Bitmap ([int]($right - $left)), ([int]($bottom - $top))
+                $all = [Drawing.Graphics]::FromImage($whole)
+                $ground = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(13, 11, 12))
+                foreach ($p in $places) {
+                    $picture = New-Object Drawing.Bitmap ($p.Right - $p.Left), ($p.Bottom - $p.Top)
+                    $g = [Drawing.Graphics]::FromImage($picture)
+                    $dc = $g.GetHdc(); [void][SegnoDrive]::PrintWindow($p.Window, $dc, 2); $g.ReleaseHdc($dc) # 2: also what Direct3D shows
+                    # Windows leaves out what has exactly the colour 13, 11, 12 and gives black there: a dark ground gets holes.
+                    $picture.MakeTransparent([Drawing.Color]::Black)
+                    $all.FillRectangle($ground, [int]($p.Left - $left), [int]($p.Top - $top), $picture.Width, $picture.Height)
+                    $all.DrawImageUnscaled($picture, [int]($p.Left - $left), [int]($p.Top - $top))
+                    $g.Dispose(); $picture.Dispose()
+                }
                 $whole.Save((Join-Path $Pictures "$($a[0]).png"))
-                $w.Dispose(); $whole.Dispose(); $g.Dispose(); $picture.Dispose()
+                $ground.Dispose(); $all.Dispose(); $whole.Dispose()
             }
             default { throw "Unknown step: $step" }
         }
