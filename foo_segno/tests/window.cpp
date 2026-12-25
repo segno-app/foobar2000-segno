@@ -337,9 +337,9 @@ TEST(least_two, "FB-UI-11: of two panels each lets go only for itself, and a win
     for (const HWND p : panels) w->fill(p);
     least_size other(panels[1], least);
     {
-        least_size one(panels[0], {400, 700});
+        least_size one(panels[0], {400, 400});
         CHECK(one.hold() && other.hold());
-        CHECK(same(w->room(), {500, 700}));
+        CHECK(same(w->room(), {500, 400}));
     }
     CHECK(same(w->room(), least));
     w.reset();

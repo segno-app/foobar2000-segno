@@ -34,8 +34,10 @@ foreach ($d in $deps) {
     $part = Join-Path $DepsDir 'unpacking'
     if (Test-Path $part) { Remove-Item -Recurse -Force $part }
     New-Item -ItemType Directory $part | Out-Null
-    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $part # Windows' own, which reads .7z and .zip
-    if ($LASTEXITCODE -ne 0) { throw "tar could not unpack $archive" }
+    # Windows 11's own tar reads .7z and .zip, that of Windows 10 only .zip: there 7-Zip does it.
+    if (Test-Path "$env:ProgramFiles\7-Zip\7z.exe") { & "$env:ProgramFiles\7-Zip\7z.exe" x -y "-o$part" $archive | Out-Null }
+    else { & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $part }
+    if ($LASTEXITCODE -ne 0) { throw "$archive could not be unpacked. On Windows 10 it needs 7-Zip" }
     Move-Item $part $target
     Remove-Item $archive
     "$($d.Into): unpacked"

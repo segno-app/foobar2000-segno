@@ -6,8 +6,20 @@ server in a window that the component draws itself, foobar2000 plays the music, 
 other device that is signed in.
 
 **It is at the beginning.** It plays, shows and searches the library, edits the live queue, moves the music to another device, and
-has Segno's DJs. It gives screen readers names and states, but has not been tried with one yet, and there is no release: build it
-yourself.
+has Segno's DJs. It gives screen readers names and states, but has not been tried with one yet.
+
+## Install
+
+You need Windows 10 or later on an Intel or AMD computer, a server with Segno 0.42.0 or newer, and an account on it. The
+[latest release](../../releases/latest) has two ways:
+
+| You have | Take | It does |
+|---|---|---|
+| No foobar2000, or one that shall stay as it is | `segno-foobar2000-<version>-x64-setup.exe` | Makes a foobar2000 of its own for Segno, with a place in the Start menu. It needs no administrator rights. It gets foobar2000 and Columns UI from their makers, so it needs the internet |
+| foobar2000 2.x, 64 bits, with [Columns UI](https://yuo.be/columns-ui) | `foo_segno-<version>-x64.fb2k-component` | A double click adds the component. Then choose the panel "Segno" in Columns UI's layout, or import `segno-columns-ui-layout.fcl` in Columns UI's preferences, which **replaces your layout** |
+
+Windows does not know who made these files and may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
+For an update, run the newer setup or open the newer component: settings and the sign-in stay. `SHA256SUMS` has the checksums.
 
 ## How it fits together
 
@@ -40,7 +52,11 @@ scripts\build.ps1        # everything, and the package out\foo_segno.fb2k-compon
 scripts\check.ps1        # builds it as Release and Debug and runs the tests
 ```
 
-foobar2000 installs the package from its preferences, under Components. Then choose the panel "Segno" in Columns UI's layout.
+`scripts\build-setup.ps1` then makes the files of a release in `out\dist`. It needs [Inno Setup](https://jrsoftware.org/isdl.php)
+6.5 or newer. On Windows 10, `fetch-deps.ps1` needs [7-Zip](https://www.7-zip.org).
+
+GitHub runs the same scripts for every change (`.github/workflows/check.yml`). A tag `v<version>`, with the version in
+`foo_segno/src/foobar2000/version.h`, makes a draft of the release. Try its setup before you publish it.
 
 Pass on only what `build.ps1` makes: a DLL from a plain `cargo build` names the folders it was built in. Two builds in one folder
 at the same time break each other.
