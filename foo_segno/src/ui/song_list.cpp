@@ -121,7 +121,7 @@ int song_list::find(point at) const {
 }
 
 marked_cover song_list::cover_of(const song_line& l) const {
-    return {.face = {l.cover}, .now = is_now(l), .plays = l.is_song() && !l.missing, .pauses = true, .waits = m_look.cover_waits};
+    return {.face = {l.cover}, .now = is_now(l), .plays = l.is_song() && !l.missing, .pauses = true};
 }
 
 rect song_list::cover_place(const song_line& l, const rect& r) const {

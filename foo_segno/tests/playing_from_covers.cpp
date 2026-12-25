@@ -30,7 +30,8 @@ struct shown_songs {
             {.of = song_line::kind::single, .title = L"Three", .song_id = "3", .index = 2}});
         list->lay(0, 0, 400);
     }
-    void click(point at, bool twice = false) { list->hover(at), list->press(at, twice), list->release(at); }
+    void stand(point at) { list->hover(at), list->step({}), list->hover(at); } // ▶ comes with the next picture
+    void click(point at, bool twice = false) { stand(at), list->press(at, twice), list->release(at); }
 };
 
 int brightest(const sheet& s, rect r) {
@@ -56,14 +57,14 @@ TEST(row_cover_plays, "REQ-P-05, design guide §4: in a row a click on the cover
 
 TEST(row_cover_goes_on, "REQ-P-05: on the cover of the song that plays a click pauses; once it is paused it goes on") {
     shown_songs s;
-    s.list->hover(song_cover(1));
+    s.stand(song_cover(1));
     CHECK(s.list->tip().words == L"Play" && width(s.list->tip().of) == song_side);
     s.list->playing(1, L'x');
     CHECK(s.list->tip().words == L"Pause");
     s.click(song_cover(1));
     CHECK(s.played.empty() && s.list->selected().empty() && s.b.segno.count("press") == 1 && s.b.segno.now.state == live::state::paused);
     s.b.segno.done.clear();
-    s.list->hover(song_cover(1));
+    s.stand(song_cover(1));
     CHECK(s.list->tip().words == L"Resume");
     s.click(song_cover(1));
     CHECK(s.played.empty() && s.b.segno.count("press") == 1 && s.b.segno.now.state == live::state::playing);
@@ -71,6 +72,7 @@ TEST(row_cover_goes_on, "REQ-P-05: on the cover of the song that plays a click p
 
 TEST(row_cover_dragged, "REQ-BRW-08: a song can be dragged from its cover too, and then nothing plays") {
     shown_songs s;
+    s.stand(song_cover(1));
     s.list->press(song_cover(1), false);
     s.list->drag({40, song_cover(1).y + 20});
     CHECK(s.carried.size() == 1 && s.carried[0].title == L"Two");
@@ -81,6 +83,7 @@ TEST(row_cover_dragged, "REQ-BRW-08: a song can be dragged from its cover too, a
 
 TEST(row_cover_replaced, "What has come into the place of a song between press and release does not play") {
     shown_songs s;
+    s.stand(song_cover(0));
     s.list->press(song_cover(0), false);
     s.show(L"Another");
     s.list->release(song_cover(0));
@@ -96,12 +99,13 @@ TEST(result_cover_plays, "Design guide §4: a click on an album's cover in a sea
     int opened = 0, played = 0;
     const result_tiles::actions count{.open = [&](size_t) { ++opened; }, .play = [&](size_t) { ++played; }};
     const point on_cover{measure::result_side + 26, 32}, beside{200, 32};
-    const auto click = [](part& p, point at) { p.hover(at), p.press(at, false), p.release(at); };
+    const auto stand = [](part& p, point at) { p.hover(at), p.step({}), p.hover(at); };
+    const auto click = [&](part& p, point at) { stand(p, at), p.press(at, false), p.release(at); };
 
     result_tiles albums(b.f.tools(), L"Albums", count);
     albums.show({{"x", {.left_in = 4}, L"Album", L"Artist"}}, false);
     albums.lay(0, 0, 400);
-    albums.hover(on_cover);
+    stand(albums, on_cover);
     CHECK(albums.tip().words == L"Resume song 4");
     click(albums, on_cover);
     CHECK(played == 1 && opened == 0);
@@ -115,6 +119,19 @@ TEST(result_cover_plays, "Design guide §4: a click on an album's cover in a sea
     artists.lay(0, 0, 400);
     click(artists, on_cover);
     CHECK(played == 1 && opened == 2 && artists.tip().words.empty());
+}
+
+TEST(row_play_at_once, "FB-UI-07: in a row ▶ comes with the next picture and is all of the cover, however large; on a tile the mouse rests first, and it is in the corner") {
+    const live l;
+    const marked_cover of;
+    const rect cover{0, 0, 80, 80};
+    cover_hover row(true), tile;
+    for (cover_hover* const one : {&row, &tile}) one->hover(one->find(l, of, 0, cover, {70, 5}));
+    CHECK(!row.pointed().on_play && row.step({}) == 0 && row.coming(0) == 1 && row.coming(1) == 0 && row.step({}) == never);
+    CHECK(row.find(l, of, 0, cover, {70, 5}).on_play && !row.find(l, of, 1, cover, {70, 5}).on_play);
+    CHECK(tile.step({}) > 0.1f && tile.coming(0) == 0);
+    tile.step({measure::hover_rest + 0.01f}), tile.step(at_once);
+    CHECK(tile.coming(0) == 1 && !tile.find(l, of, 0, cover, {70, 5}).on_play && tile.find(l, of, 0, cover, {20, 60}).on_play);
 }
 
 TEST(result_playing, "Design guide §5: a found album or artist that plays has the sign before its name, and a screen reader says so") {

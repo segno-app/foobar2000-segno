@@ -31,8 +31,8 @@ static bool plays_now(const live& l, const marked_cover& of) { return of.now && 
 // While it plays, ▶ would do nothing.
 static bool has_play(const live& l, const marked_cover& of) { return of.plays && (of.pauses || !plays_now(l, of)); }
 
-static rect play_place(const rect& cover) {
-    if (!is_marked(width(cover))) return cover;
+rect cover_hover::play_place(const rect& cover) const {
+    if (m_in_rows) return cover;
     const bool large = width(cover) >= cover_large;
     const float edge = large ? mark_edge_large : mark_edge, across = large ? play_on_cover_large : play_on_cover;
     return at(cover.left + edge, cover.bottom - edge - across, across, across);
@@ -41,8 +41,7 @@ static rect play_place(const rect& cover) {
 // ---- The mouse --------------------------------------------------------------------------------------------------------
 
 cover_hover::target cover_hover::find(const live& l, const marked_cover& of, int index, const rect& cover, point at) const {
-    const bool comes_later = of.waits || is_marked(width(cover)); // until ▶ is there, a click in its corner opens
-    return {index, has_play(l, of) && (!comes_later || coming(index) > 0) && inside(play_place(cover), at)};
+    return {index, has_play(l, of) && coming(index) > 0 && inside(play_place(cover), at)};
 }
 
 void cover_hover::hover(target now) {
@@ -54,6 +53,10 @@ void cover_hover::hover(target now) {
 }
 
 float cover_hover::step(passed t) {
+    if (m_in_rows) { // with the picture that comes now; the next one knows whether the mouse is on it
+        const bool comes = m_pointed.index >= 0 && m_play.x < 1;
+        return m_play.jump(1), next_step(comes);
+    }
     float next = never;
     if (m_pointed.index >= 0 && m_rested < hover_rest) {
         m_rested += t.seconds;
@@ -122,10 +125,10 @@ void draw_play_sign(painter& p, point middle, float high, bool pause, const colo
 
 void cover_hover::draw_play(painter& p, const paints& c, const rect& r, const live& l, const marked_cover& of) const {
     const float side = width(r);
-    const bool in_row = !is_marked(side), large = side >= (in_row ? 48 : cover_large);
+    const bool large = side >= (m_in_rows ? 48 : cover_large);
     const rect box = play_place(r);
     const point m = centre(box);
-    if (in_row) {
+    if (m_in_rows) {
         p.box(box, cover_corner(side), c.cover_dim);
     } else {
         p.disc(m, width(box) / 2, m_pointed.on_play ? c.play_pointed : c.play);
@@ -133,7 +136,7 @@ void cover_hover::draw_play(painter& p, const paints& c, const rect& r, const li
     }
     // Exactly when it resumes, and never empty nor closed.
     if (of.left_in && !of.now) draw_ring(p, m, large ? 30.f : 24.f, large ? 2.5f : 2.f, std::clamp(of.heard, 0.05f, 0.95f), c.mark_ink, c.play_track);
-    const float sign_high = in_row ? std::max(11.f, side * 0.28f) : large ? 14.f : 11.f;
+    const float sign_high = m_in_rows ? std::max(11.f, side * 0.28f) : large ? 14.f : 11.f;
     draw_play_sign(p, m, sign_high, plays_now(l, of), c.mark_ink);
 }
 

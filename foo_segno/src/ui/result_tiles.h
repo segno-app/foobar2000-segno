@@ -58,7 +58,7 @@ private:
     std::vector<result> m_all;
     size_t m_columns = 1, m_chosen = 0;
     float m_wide = 0; // of one
-    cover_hover m_hover;
+    cover_hover m_hover{true};
     highlight m_light;
     cover_hover::target m_pressed;
     bool m_best = false;

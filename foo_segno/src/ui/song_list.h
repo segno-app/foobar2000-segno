@@ -34,7 +34,6 @@ public:
         float played = 1;               // how strong the songs before the playing one are
         float cover = 36;               // of a single song
         float single = measure::queue_single; // the height of its row
-        bool cover_waits = false;       // a click on it plays only once ▶ is there, as on a number
     };
     struct actions {
         std::function<void(const song_line&)> play;
@@ -113,7 +112,7 @@ private:
     std::optional<size_t> m_now;
     wchar_t m_sign = 0;
     int m_chosen = -1;
-    cover_hover m_hover;
+    cover_hover m_hover{true};
     highlight m_light;
     cover_hover::target m_play_pressed; // the ▶ that a press began on
     std::vector<bool> m_selected; // of each line; only songs are

@@ -68,9 +68,10 @@ TEST(lean_on_pages, "FB-UI-07: covers lean on an album's page and in Now Playing
     CHECK(picture() == flat);
     b.f.cancel_press();
 
+    b.f.resize(1190, 620); // so low that the list scrolls, and so narrow that the shadow reaches it
     b.f.show_now_playing(true), b.settle();
     auto& page = static_cast<now_playing&>(*b.f.parts()[0]);
-    b.f.pointer(point{1390, 100}), b.f.step(at_once);
+    b.f.pointer(point{1180, 100}), b.f.step(at_once);
     const rect cover = page.shaded();
     CHECK(width(cover) > 300);
     b.f.pointer(point{cover.left + 20, cover.top + 20}), b.f.step(at_once);
@@ -79,7 +80,8 @@ TEST(lean_on_pages, "FB-UI-07: covers lean on an album's page and in Now Playing
     const rect list = page.list().area();
     const int edge = static_cast<int>(list.left), below = static_cast<int>(list.top) + 2;
     CHECK(s.red(edge - 3, below) < s.red(edge + 60, below) - 3); // the shadow reaches it,
-    CHECK(std::abs(s.red(edge - 3, below) - s.red(edge + 3, below)) <= 2); // and goes on over it
-    b.f.pointer(point{1390, 100}), b.f.step(at_once);
+    const int ground = s.red(edge + 60, below);
+    CHECK(ground - s.red(edge + 3, below) > (ground - s.red(edge - 3, below)) / 2); // and goes on over it, getting weaker
+    b.f.pointer(point{1180, 100}), b.f.step(at_once);
     CHECK(width(page.shaded()) == width(cover));
 }

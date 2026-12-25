@@ -18,22 +18,23 @@ struct marked_cover {
     int left_in = 0;    // as in playing.h
     bool plays = true;  // ▶ starts it: not an artist, nor an album's heading in the queue, where a click selects
     bool pauses = false; // and while it plays Pause stands there: a song in a list
-    bool waits = false;  // until ▶ is there, a click is for the row, also on a small cover
 };
 marked_cover cover_of(const live& l, const album& a, bool with_rating = false);
 marked_cover cover_of(const live& l, const artist& a);
 
-// From 64 on a cover has marks, and ▶ comes in its corner. A smaller one stands in a row: it has none, all of it is ▶, and it gets dark
-// under the mouse.
+// From 64 on a cover has marks. A smaller one has none.
 bool is_marked(float side);
 std::wstring play_word(const live& l, const marked_cover& of); // what ▶ does
 // Its sign alone, or that of Pause; `high` is the height of the triangle.
 void draw_play_sign(painter& p, point middle, float high, bool pause, const colour& c);
 std::wstring words_of_marks(const live& l, const marked_cover& of); // for a screen reader
 
-// Where the mouse is among the covers of a list, and ▶, which comes once the mouse has rested there. UI thread only; a member of the list.
+// Where the mouse is among the covers of a list, and ▶. On a tile it comes in the corner once the mouse has rested there. In a row it is
+// there at once: all of the cover is ▶, and gets dark. Until ▶ is there, a click is for the tile or the row. UI thread only; a member of
+// the list.
 class cover_hover {
 public:
+    explicit cover_hover(bool in_rows = false) : m_in_rows(in_rows) {}
     struct target {
         int index = -1;       // of the cover, or -1
         bool on_play = false; // a click plays
@@ -53,7 +54,9 @@ public:
     void draw(painter& p, const paints& c, const rect& r, pictures& covers, const live& l, const marked_cover& of, int index) const;
 
 private:
+    rect play_place(const rect& cover) const;
     void draw_play(painter& p, const paints& c, const rect& r, const live& l, const marked_cover& of) const;
+    const bool m_in_rows;
     target m_pointed;
     float m_rested = 0; // how long the mouse has been on this cover
     spring m_play{0, 40};
