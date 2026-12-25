@@ -63,6 +63,8 @@ private:
         void prepare(painter& p, const paints& c); // before anything is drawn
         void draw_shades(painter& p) const;        // on each ground, while it moves
         void draw(painter& p, const paints& c) override;
+        void hover(std::optional<point> at) override { music_handle::hover(of.m_change.moves() || of.m_still ? std::nullopt : at); } // not while it flies
+        bool flat() const { return m_lean.flat(); }
         void pressed(int) override { of.m_do.close(); }
         std::wstring words_of(int) const override { return L"Close Now Playing"; }
         std::wstring keys_of(int) const override { return L"Esc"; }
@@ -71,7 +73,7 @@ private:
         std::optional<cover_id> before; // the one that leaves
         cover_sheet sheet, sheet_before;
     };
-    bool cover_stands() const { return !m_change.moves() && m_full.x == 1; } // at its full size, as a part of the ground
+    bool cover_stands() const { return !m_change.moves() && m_full.x == 1 && m_cover.flat(); } // flat and at its full size, as a part of the ground
     bool other_song() const; // than the one that is shown
     void begin();            // the change to it
     void show_song();        // its words

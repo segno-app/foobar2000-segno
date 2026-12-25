@@ -178,7 +178,8 @@ constexpr float song_circle = 0.75f, song_wave = 0.8f; // seconds of the circle,
 constexpr float song_wait = 1.5f;                      // that the page waits at most for the new cover's colours
 constexpr float song_click = 4;                        // seconds after a click in the list that the circle still begins there
 constexpr float playing_paused = 0.965f;               // how large its cover is while the music is paused
-constexpr float playing_away = 2.6f;                   // how far from the eye its cover turns, in parts of its side
+constexpr float cover_away = 2.6f;                     // how far from the eye a large cover turns and leans, in parts of its side
+constexpr float cover_lean = 13;                       // degrees for one side of the cover, so half of it under a mouse at the edge
 
 // How strong what has played is beside what is to come: a song in Now Playing, and an album in the row of covers of an earlier queue.
 constexpr float played_song = 0.5f, played_album = 0.38f;

@@ -110,7 +110,7 @@ void playlist_view::lay() {
 
 void playlist_view::draw_words(painter& p, const paints& c) {
     const rect& picture = m_cover_place.area();
-    m_cover.draw(p, c, picture, m_tools.covers, face_of(m_playlist));
+    m_cover_place.leaned(p, [&] { m_cover.draw(p, c, picture, m_tools.covers, face_of(m_playlist)); });
     float y = picture.bottom + details_gap;
     for (const auto& words : m_comment) p.text(type::body, words, {picture.left, y, picture.right, y + comment_line}, c.ink_secondary), y += comment_line;
     p.text(type::minor, L"Playlist", {m_title.left, m_title.top - page_caption_line, m_title.right, m_title.top}, c.ink_secondary);

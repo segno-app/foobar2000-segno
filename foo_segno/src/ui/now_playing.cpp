@@ -246,6 +246,7 @@ void now_playing::draw(painter& p, const paints& c) {
 // The parts are what they are now in every look; only the words of a song that is over are drawn from what is left of it.
 void now_playing::draw_look(painter& p, const playing_look& look, bool newest) {
     const paints& c = look.colours;
+    m_list.draw(p, c); // first: its ends lie under the plain ground, which would cut the shadow
     m_cover.draw_shades(p);
     look.title.draw(p, {look.title_place.left, look.title_place.top}, c.ink);
     if (const auto& now = m_tools.segno.live().now) {
@@ -259,7 +260,7 @@ void now_playing::draw_look(painter& p, const playing_look& look, bool newest) {
         if (look.rating >= 0) stars::draw_rating(p, c, look.stars_place, look.rating);
     }
     for (part* const one : parts())
-        if (one != &m_cover && (newest || (one != &m_artist && one != &m_album && one != &m_stars))) one->draw(p, c);
+        if (one != &m_cover && one != &m_list && (newest || (one != &m_artist && one != &m_album && one != &m_stars))) one->draw(p, c);
 }
 
 static rect posed(const rect& r, const cover_pose& at, float full) {
@@ -283,22 +284,22 @@ void now_playing::large_cover::prepare(painter& p, const paints& c) {
 
 void now_playing::large_cover::draw_shades(painter& p) const {
     if (of.cover_stands()) return; // it is in the ground
-    const auto one = [&](const cover_sheet& s, const cover_pose& pose) {
+    const auto one = [&](const cover_sheet& s, const cover_pose& pose, tilt by) {
         const painter::moved strength(p, pose.strength, 0, 0);
-        s.draw_shade(p, posed(area(), pose, of.m_full.x), pose.turn);
+        s.draw_shade(p, posed(area(), pose, of.m_full.x), {pose.turn + by.across, by.down});
     };
-    if (before) one(sheet_before, of.m_change.leaving());
-    one(sheet, of.m_change.coming());
+    if (before) one(sheet_before, of.m_change.leaving(), {});
+    one(sheet, of.m_change.coming(), m_lean.now());
 }
 
 void now_playing::large_cover::draw(painter& p, const paints& c) {
     if (!of.cover_stands()) {
-        const auto one = [&](const cover_sheet& s, const cover_pose& pose) {
+        const auto one = [&](const cover_sheet& s, const cover_pose& pose, tilt by) {
             const painter::moved strength(p, pose.strength, 0, 0);
-            s.draw(p, posed(area(), pose, of.m_full.x), pose.turn);
+            s.draw(p, posed(area(), pose, of.m_full.x), {pose.turn + by.across, by.down});
         };
-        if (before) one(sheet_before, of.m_change.leaving());
-        one(sheet, of.m_change.coming());
+        if (before) one(sheet_before, of.m_change.leaving(), {});
+        one(sheet, of.m_change.coming(), m_lean.now());
     } else cover.draw(p, c, area(), of.m_tools.covers, {of.m_song ? of.m_song->cover : cover_id{}});
     if (stop() == 0) draw_cover_focus(p, c, area());
 }

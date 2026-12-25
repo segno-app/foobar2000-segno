@@ -209,8 +209,11 @@ void album_view::lay() {
 }
 
 void album_view::draw_words(painter& p, const paints& c) {
-    p.shadow(m_cover_place.area(), cover_corner(width(m_cover_place.area())), shade_down, shade_soft, c.shade);
-    m_cover.draw(p, c, m_cover_place.area(), m_tools.covers, {m_album.cover});
+    const rect& cover = m_cover_place.area();
+    m_cover_place.leaned(p, [&] {
+        p.shadow(cover, cover_corner(width(cover)), shade_down, shade_soft, c.shade);
+        m_cover.draw(p, c, cover, m_tools.covers, {m_album.cover});
+    });
     p.text(type::album_title, m_album.name, m_title, c.ink);
     p.text(type::body, album_line(m_album), m_line, c.ink_secondary);
 }

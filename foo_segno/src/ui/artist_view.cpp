@@ -83,7 +83,7 @@ void artist_view::lay() {
 }
 
 void artist_view::draw_words(painter& p, const paints& c) {
-    draw_picture(p, c, m_picture.area(), m_tools.covers, face_of(m_artist));
+    m_picture.leaned(p, [&] { draw_picture(p, c, m_picture.area(), m_tools.covers, face_of(m_artist)); });
     const float left = m_picture.area().right + new_gap, right = area().right - margin;
     float y = m_picture.area().top - album_title_up;
     p.text(type::album_title, m_artist.name, {left, y, right, y + album_title_line}, c.ink);

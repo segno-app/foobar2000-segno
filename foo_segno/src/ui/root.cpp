@@ -81,10 +81,15 @@ void root::pointer(std::optional<point> at) {
         return;
     }
     if (!at || !m_rests || at->x != m_rests->x || at->y != m_rests->y) m_rests.reset();
-    part* const over = at && !m_rests ? find(*at) : nullptr;
+    part* const over = at && !m_rests && !m_menu_open ? find(*at) : nullptr;
     if (m_hovered && m_hovered != over) m_hovered->hover({});
     m_hovered = over;
     if (over) over->hover(at);
+}
+
+void root::menu_open(bool is) {
+    m_menu_open = is;
+    if (!m_pressed) pointer(m_pointer);
 }
 
 void root::press(point at, mouse_press c) {

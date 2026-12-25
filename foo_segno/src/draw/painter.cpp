@@ -315,10 +315,35 @@ void painter::play_sign(point middle, float high, float pause, const colour& c) 
     m_dc->DrawGeometry(path.Get(), ink(c), line, round.Get());
 }
 
-void painter::turned(ID2D1Bitmap1* bits, const rect& r, point about, float degrees, float away) {
+static D2D1::Matrix4x4F in_space(point about, tilt by, float away) {
     using space = D2D1::Matrix4x4F;
-    const auto seen = space::Translation(-about.x, -about.y, 0) * space::RotationY(degrees) * space::PerspectiveProjection(away) * space::Translation(about.x, about.y, 0);
+    return space::Translation(-about.x, -about.y, 0) * space::RotationX(-by.down) * space::RotationY(by.across) * space::PerspectiveProjection(away) * space::Translation(about.x, about.y, 0);
+}
+
+void painter::turned(ID2D1Bitmap1* bits, const rect& r, point about, tilt by, float away) {
+    const auto seen = in_space(about, by, away);
     m_dc->DrawBitmap(bits, &r, m_opacity, D2D1_INTERPOLATION_MODE_ANISOTROPIC, nullptr, &seen);
+}
+
+void painter::turned(point about, tilt by, float away, const std::function<void()>& draw) {
+    ComPtr<ID2D1CommandList> flat;
+    ComPtr<ID2D1Effect> space;
+    ComPtr<ID2D1Image> target;
+    D2D1_MATRIX_3X2_F place{};
+    if (FAILED(m_dc->CreateEffect(CLSID_D2D13DTransform, &space)) || FAILED(m_dc->CreateCommandList(&flat))) return;
+    m_dc->GetTarget(&target);
+    m_dc->GetTransform(&place);
+    m_dc->SetTarget(flat.Get());
+    m_dc->SetTransform(D2D1::Matrix3x2F::Identity());
+    draw();
+    flat->Close();
+    m_dc->SetTarget(target.Get());
+    m_dc->SetTransform(place);
+    space->SetInput(0, flat.Get());
+    space->SetValue(D2D1_3DTRANSFORM_PROP_INTERPOLATION_MODE, D2D1_3DTRANSFORM_INTERPOLATION_MODE_ANISOTROPIC);
+    space->SetValue(D2D1_3DTRANSFORM_PROP_BORDER_MODE, D2D1_BORDER_MODE_SOFT);
+    space->SetValue(D2D1_3DTRANSFORM_PROP_TRANSFORM_MATRIX, static_cast<const D2D1_MATRIX_4X4_F&>(in_space(about, by, away)));
+    m_dc->DrawImage(space.Get());
 }
 
 void painter::cut(const rect& area) {

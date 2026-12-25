@@ -12,12 +12,12 @@ class cover_sheet {
 public:
     // Between BeginDraw and EndDraw, outside of every layer and cut. Nothing is painted when all is as it was the last time.
     void make(painter& p, const paints& c, float side, ID2D1Bitmap1* bits, bool generated);
-    // Where the cover stands, turned round its upright axis by so many degrees.
-    void draw_shade(painter& p, const rect& r, float turn) const;
-    void draw(painter& p, const rect& r, float turn) const;
+    // Where the cover stands, and how it is turned round its middle.
+    void draw_shade(painter& p, const rect& r, tilt by) const;
+    void draw(painter& p, const rect& r, tilt by) const;
 
 private:
-    void draw(painter& p, ID2D1Bitmap1* picture, float around, const rect& r, float turn) const;
+    void draw(painter& p, ID2D1Bitmap1* picture, float around, const rect& r, tilt by) const;
 
     ComPtr<ID2D1Bitmap1> m_cover, m_shade, m_of; // m_of: whose picture it is; null for a missing one
     float m_side = 0, m_scale = 0;

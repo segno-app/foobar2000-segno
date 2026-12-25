@@ -12,8 +12,8 @@ using namespace measure;
 constexpr float rim = 8;
 static float reach_of(float side) { return side * (1.5f * playing_shade_soft + playing_shade_down); } // of the shadow, over the cover on each side
 
-void cover_sheet::draw_shade(painter& p, const rect& r, float turn) const { draw(p, m_shade.Get(), reach_of(m_side), r, turn); }
-void cover_sheet::draw(painter& p, const rect& r, float turn) const { draw(p, m_cover.Get(), rim, r, turn); }
+void cover_sheet::draw_shade(painter& p, const rect& r, tilt by) const { draw(p, m_shade.Get(), reach_of(m_side), r, by); }
+void cover_sheet::draw(painter& p, const rect& r, tilt by) const { draw(p, m_cover.Get(), rim, r, by); }
 
 static ComPtr<ID2D1Bitmap1> painted(painter& p, float side, float dpi, auto&& draw) {
     auto* const dc = p.dc();
@@ -48,10 +48,10 @@ void cover_sheet::make(painter& p, const paints& c, float side, ID2D1Bitmap1* bi
     m_of = bits, m_side = side, m_scale = p.scale(), m_edge = c.cover_edge, m_dark = c.shade, m_device = p.device();
 }
 
-void cover_sheet::draw(painter& p, ID2D1Bitmap1* picture, float around, const rect& r, float turn) const {
+void cover_sheet::draw(painter& p, ID2D1Bitmap1* picture, float around, const rect& r, tilt by) const {
     if (!picture) return;
     const float k = width(r) / m_side, all = picture->GetSize().width * k;
-    p.turned(picture, at(r.left - around * k, r.top - around * k, all, all), centre(r), turn, playing_away * width(r));
+    p.turned(picture, at(r.left - around * k, r.top - around * k, all, all), centre(r), by, cover_away * width(r));
 }
 
 } // namespace segno

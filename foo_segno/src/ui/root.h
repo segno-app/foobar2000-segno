@@ -29,6 +29,7 @@ public:
     caption_colours caption() const { return caption_of(colours()); }
     bool carries() const { return m_carries; } // see carry()
     void pointer(std::optional<point> at); // nothing: the mouse has left
+    void menu_open(bool is); // the mouse is the menu's until it closes
     void press(point at, mouse_press c);
     void release(point at);
     void cancel_press();
@@ -92,7 +93,7 @@ private:
     void go_to_first();
     bool has_keyboard() const { return m_focused && m_focused->focused() >= 0; }
     part* m_focused = nullptr; // after a click its stop is -1: Tab goes on from there, but Space stays foobar2000's
-    bool m_carries = false;
+    bool m_carries = false, m_menu_open = false;
     bool m_waits = false;      // for the first stop of m_focused, which has none yet
     part* m_under = nullptr;   // what had the keyboard before go_over(); it can be gone meanwhile
     int m_under_stop = -1;

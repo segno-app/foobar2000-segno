@@ -232,6 +232,7 @@ std::optional<LRESULT> panel_window::handle(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_ENTERMENULOOP: // a menu has it for a while (window/popup_menu.h)
     case WM_EXITMENULOOP:
+        m_root->menu_open(msg == WM_ENTERMENULOOP);
         m_root->keyboard(msg == WM_EXITMENULOOP && GetFocus() == m_window);
         wake();
         return 0;
