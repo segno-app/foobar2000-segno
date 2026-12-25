@@ -218,3 +218,34 @@ TEST(song_drawn, "FB-UI-07: within the circle the page has the next cover's grou
     draw();
     CHECK(std::abs(s.red(1390, 300) - old_far) > 5);
 }
+
+TEST(song_rated, "FB-UI-10: a rating that comes while the next song waits is only for the album whose stars are shown, also when nothing plays any more") {
+    song_bench b;
+    const auto stars = [&] {
+        for (int i = 0; i < b.page().stops(); ++i)
+            if (const spoken s = b.page().told(i); s.name == L"Album rating") return s;
+        return spoken{};
+    };
+    const std::string shown = b.segno.now.now->album_id;
+    const spoken before = stars();
+    CHECK(!before.id.empty());
+    const auto rated = [&](const std::string& album, int rating) { b.segno.rate(album, rating, 0), b.go(0.1f); };
+
+    b.segno.start(5, 0, 0, true); // of a cover not seen before
+    b.segno.tell(change::live);
+    b.segno.delay = 1;
+    b.go(0.04f);
+    b.segno.delay = 0.02;
+    CHECK(b.segno.now.now->album_id != shown);
+    rated(b.segno.now.now->album_id, before.now > 2 ? 1 : 4);
+    CHECK(stars().id == before.id && stars().now == before.now);
+
+    b.segno.new_queue();
+    b.segno.tell(change::live);
+    b.box->deliver();
+    CHECK(!b.segno.now.now);
+    const int other = before.now > 2 ? 1 : 4;
+    b.segno.rate(shown, other, 0);
+    b.segno.pass(0.02), b.box->deliver();
+    CHECK(stars().id == before.id && stars().now == other);
+}
