@@ -13,6 +13,7 @@ struct list_page : segno::page {
     segno::cover_id own; // whose colours it has
     segno::colour painted; // the accent of the last drawing
     int pointed = -1;
+    int recoloured = 0; // told that Windows' colours changed
     std::function<void()> on_press; // a page that uses its presses
     int after_press = 0;            // drags and releases that came
     using part::stop;

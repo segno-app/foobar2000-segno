@@ -26,7 +26,7 @@ struct lone_part : root {
         list.draw(m_painter, c);
     }
     const paints& colours() const override { return c; }
-    void windows_colours_changed() override { c = neutral_paints(false); }
+    void windows_colours_changed() override { ++list.recoloured; }
     std::vector<part*> parts() override { return {&list}; }
 };
 
@@ -113,6 +113,28 @@ TEST(panel_rests, "FB-Q-01, FB-UI-09: a lone part in a real window is drawn whil
     pump(1500); // the scroll bar's rest and its way out
     CHECK(p.list.scroll.bar_seen() == 0 || !screen());
     CHECK(p.frames(300) == 0);
+}
+
+// To the top-level windows of this thread, as Windows sends it to those of all programs.
+static void broadcast(UINT m) {
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM what) {
+        SendMessageW(w, static_cast<UINT>(what), 0, 0);
+        return TRUE;
+    }, static_cast<LPARAM>(m));
+}
+
+TEST(panel_settings, "FB-UI-02: a panel hears at once that Windows' colours or its light mode change, though Windows tells only top-level windows") {
+    const main_window w;
+    {
+        const lone_panel p(w.window, 0, 300);
+        const int before = p.list.recoloured;
+        broadcast(WM_SETTINGCHANGE);
+        CHECK(p.list.recoloured == before + 1);
+        broadcast(WM_SYSCOLORCHANGE);
+        CHECK(p.list.recoloured == before + 2);
+        CHECK(!screen() || p.frames(300) > 0);
+    }
+    broadcast(WM_SETTINGCHANGE); // nobody hears it any more
 }
 
 TEST(panel_unseen, "FB-Q-01: a panel that is hidden or minimised draws nothing, and what it shows goes on without it") {

@@ -34,7 +34,7 @@ panel_window::panel_window(HWND window, panel_options options)
     : m_window(window), m_options(std::move(options)),
       m_box(std::make_shared<post_box>([window] { PostMessageW(window, msg_post, 0, 0); })), m_surface(window),
       m_root(m_options.make(m_painter, m_box)), m_automation(window, *m_root, [this](const std::function<void()>& what) { act(what); }),
-      m_caption(window), m_least(window, m_options.least), m_tooltip(window), m_last(ticks()), m_clock(window, msg_refresh) {
+      m_caption(window), m_least(window, m_options.least), m_tooltip(window), m_watch([this] { settings_changed(); }), m_last(ticks()), m_clock(window, msg_refresh) {
     read_settings();
     m_root->keyboard(false); // until the window gets it
 }
@@ -43,6 +43,11 @@ void panel_window::read_settings() {
     BOOL moves = TRUE;
     SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &moves, 0);
     m_still = !m_options.moves.value_or(moves != FALSE);
+}
+void panel_window::settings_changed() {
+    read_settings();
+    m_root->windows_colours_changed();
+    wake();
 }
 
 // ---- Time -------------------------------------------------------------------------------------------------------------
@@ -163,12 +168,6 @@ std::optional<LRESULT> panel_window::handle(UINT msg, WPARAM wp, LPARAM lp) {
             m_caption.hide();
             m_least.let_go();
         }
-        return {};
-    case WM_SETTINGCHANGE:
-    case WM_SYSCOLORCHANGE:
-        read_settings();
-        m_root->windows_colours_changed();
-        wake();
         return {};
 
     case WM_SETCURSOR:

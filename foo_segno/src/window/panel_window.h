@@ -6,6 +6,7 @@
 #include "window/caption.h"
 #include "window/least_size.h"
 #include "window/screen_clock.h"
+#include "window/settings_watch.h"
 #include "window/surface.h"
 #include "window/tooltip.h"
 
@@ -35,6 +36,7 @@ public:
     panel_window& operator=(const panel_window&) = delete;
 
     std::optional<LRESULT> message(UINT msg, WPARAM wp, LPARAM lp); // nothing: not used
+    void settings_changed(); // Windows' or the component's own: colours and movement
 
 private:
     std::optional<LRESULT> handle(UINT msg, WPARAM wp, LPARAM lp);
@@ -61,6 +63,7 @@ private:
     caption m_caption;
     least_size m_least;
     tooltip m_tooltip;
+    const settings_watch m_watch;
     LARGE_INTEGER m_last{};
     bool m_still = false; // Windows' animations are off (FB-UI-07)
     bool m_showing = false, m_tracking = false;

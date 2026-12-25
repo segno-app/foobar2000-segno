@@ -44,7 +44,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | Id | Requirement | Check |
 |---|---|---|
 | FB-UI-01 | The component draws its pages itself with Direct2D and DirectWrite, in one Columns UI panel. foobar2000 and Columns UI have no controls for covers, pages and movement in the look of the Segno apps. | V |
-| FB-UI-02 | Pages are neutral, dark or light as Windows is for apps, so that only the covers have colour. With high contrast on, Windows' own colours apply. | T, V |
+| FB-UI-02 | Pages are neutral, so that only the covers have colour. They are dark or light as Windows is for apps, or as chosen in foobar2000's preferences under Advanced, Display, Segno, and change at once. With high contrast on, Windows' own colours apply. | T, V |
 | FB-UI-03 | The page of an album or artist and Now Playing take the colours of their cover: one flat ground, an ink and one accent. Until they are known, and without a cover, they are neutral. Words on a page have a contrast of at least 4.5 : 1. In Now Playing the song's waveform is the seek bar. A song without a waveform has a plain bar. | T, V |
 | FB-UI-04 | The queue's width changes by dragging its edge. Width and visibility are remembered, and so are the order of the albums and whether Details is folded. | V |
 | FB-UI-05 | A right click opens the menu of the music under the pointer, and the button with three lines Segno's own entries and all of foobar2000's menus. These menus are drawn like the panel, with signs, in the colours of what is behind them. Mouse, keyboard and screen reader find in them what they find in Windows' menus, and they can leave the panel. | T, V |
