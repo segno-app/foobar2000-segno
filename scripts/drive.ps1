@@ -167,6 +167,9 @@ try {
                 $frames = $f; $spent = $s; $clock.Restart()
             }
             shot {
+                # Just after a frame, so that the next one is not caught half drawn. At rest none comes.
+                $last = Get-Count frames; $waited = [Diagnostics.Stopwatch]::StartNew()
+                while ((Get-Count frames) -eq $last -and $waited.ElapsedMilliseconds -lt 50) {}
                 $places = foreach ($w in [SegnoDrive]::Shown($window, $process.Id)) {
                     $r = New-Object SegnoDrive+Rect
                     [void][SegnoDrive]::GetWindowRect($w, [ref]$r)

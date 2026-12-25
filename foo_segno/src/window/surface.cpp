@@ -84,10 +84,10 @@ ID2D1DeviceContext* surface::begin() {
 
 bool surface::end() {
     const HRESULT drawn = m_dc->EndDraw();
-    // Without waiting for the screen: the screen clock has done that.
-    const HRESULT shown = m_swap->Present(0, 0);
+    // What is not finished is not shown. Without waiting for the screen: the screen clock has done that.
+    const HRESULT shown = SUCCEEDED(drawn) ? m_swap->Present(0, 0) : drawn;
     m_unseen = shown == DXGI_STATUS_OCCLUDED;
-    if (SUCCEEDED(drawn) && SUCCEEDED(shown)) return true;
+    if (SUCCEEDED(shown)) return true;
     drop();
     return false;
 }

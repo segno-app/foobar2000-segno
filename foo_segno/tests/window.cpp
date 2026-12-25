@@ -16,14 +16,16 @@ using namespace segno;
 // A single part as a panel of its own (FB-UI-09).
 struct lone_part : root {
     list_page& list;
+    std::function<void()>& meanwhile;
     paints c = neutral_paints(false);
-    lone_part(painter& p, list_page& l) : root(p), list(l) {}
+    lone_part(painter& p, list_page& l, std::function<void()>& m) : root(p), list(l), meanwhile(m) {}
     void resize(float w, float h) override { list.place({0, 0, w, h}); }
     float step(passed t) override { return step_parts(t, parts()); }
     void draw() override {
         m_painter.stand_on(c.ground);
         m_painter.ground(list.area());
         list.draw(m_painter, c);
+        if (const auto once = std::exchange(meanwhile, {})) once();
     }
     const paints& colours() const override { return c; }
     void windows_colours_changed() override { ++list.recoloured; }
@@ -63,6 +65,7 @@ static bool screen() {
 struct lone_panel {
     list_page list;
     std::shared_ptr<post_box> box;
+    std::function<void()> meanwhile; // once, while it draws
     std::unique_ptr<panel_window> content;
     HWND window;
 
@@ -74,7 +77,7 @@ struct lone_panel {
         window = CreateWindowExW(0, c.lpszClassName, L"", WS_CHILD, 0, top, r.right, high, in, nullptr, nullptr, nullptr);
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
         content = std::make_unique<panel_window>(window, panel_options{
-            .make = [this](painter& p, std::shared_ptr<post_box> b) { box = std::move(b); return std::make_unique<lone_part>(p, list); },
+            .make = [this](painter& p, std::shared_ptr<post_box> b) { box = std::move(b); return std::make_unique<lone_part>(p, list, meanwhile); },
             .least = least, .steered = true, .moves = true});
         ShowWindow(window, SW_SHOW);
     }
@@ -176,6 +179,18 @@ TEST(panel_post, "Something that arrives from another thread brings a frame, als
     CHECK(p.frames(1000) > 5 && near_to(p.list.scroll.y(), 400, 0.2f));
 }
 
+TEST(panel_post_drawing, "What arrives while a picture is made, such as a cover, brings another one") {
+    const main_window w;
+    lone_panel p(w.window, 0, 300);
+    CHECK(p.frames(500) > 0 && p.frames(300) == 0);
+    p.meanwhile = [&] {
+        p.box->post(p.list.alive(), [&] { p.list.scroll.jump(400); });
+        for (MSG m; PeekMessageW(&m, p.window, 0, 0, PM_REMOVE);) DispatchMessageW(&m); // as Windows can do in some of its calls
+    };
+    InvalidateRect(p.window, nullptr, FALSE);
+    CHECK(p.frames(500) > 1);
+}
+
 TEST(tooltip_one, "Design guide §8: Windows' tooltip has the words of the place under the mouse, and none where there are none") {
     const main_window w;
     tooltip t(w.window);
@@ -209,9 +224,9 @@ static bool dark(const main_window& w) {
     return on;
 }
 // With the panel's next frame, however long that takes.
-static bool gets_dark(const main_window& w) {
-    for (int i = 0; i < 100 && !dark(w); ++i) pump(50);
-    return dark(w);
+static bool gets_dark(const main_window& w, bool on = true) {
+    for (int i = 0; i < 100 && dark(w) != on; ++i) pump(50);
+    return dark(w) == on;
 }
 
 TEST(caption_shared, "The caption has a panel's colours while one is shown that fills the window's width, and is as before after the last") {
@@ -219,9 +234,10 @@ TEST(caption_shared, "The caption has a panel's colours while one is shown that 
     CHECK(!dark(w));
     {
         const lone_panel lower(w.window, 200, 200);
+        CHECK(gets_dark(w));
         {
             const lone_panel upper(w.window, 0, 200);
-            CHECK(gets_dark(w));
+            for (int i = 0; i < 100 && !GetPropW(upper.window, L"frames"); ++i) pump(50);
         }
         CHECK(dark(w)); // the lower one's wish holds without another frame
         ShowWindow(lower.window, SW_HIDE);
@@ -229,10 +245,9 @@ TEST(caption_shared, "The caption has a panel's colours while one is shown that 
         ShowWindow(lower.window, SW_SHOW);
         CHECK(gets_dark(w));
         SetWindowPos(lower.window, nullptr, 0, 0, 100, 200, SWP_NOMOVE | SWP_NOZORDER);
-        pump(100);
-        CHECK(!dark(w));
+        CHECK(gets_dark(w, false));
         SetWindowPos(lower.window, nullptr, 0, 0, 600, 200, SWP_NOMOVE | SWP_NOZORDER);
-        pump(100);
+        CHECK(gets_dark(w));
     }
     CHECK(!dark(w));
 }

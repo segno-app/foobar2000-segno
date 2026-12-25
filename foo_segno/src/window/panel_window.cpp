@@ -59,6 +59,7 @@ float panel_window::pass_time() {
 }
 
 void panel_window::wake() {
+    m_woken = true;
     if (can_be_seen()) m_clock.run(true);
 }
 
@@ -76,6 +77,7 @@ bool panel_window::can_be_seen() const {
 void panel_window::show() {
     if (m_showing) return; // showing a picture can bring in another message
     m_showing = true;
+    m_woken = false;
     const struct ended { // also when a page throws
         bool& showing;
         ~ended() { showing = false; }
@@ -87,7 +89,8 @@ void panel_window::show() {
     } else {
         if (m_least.hold()) PostMessageW(m_window, msg_grow, 0, 0);
         const bool done = draw() || draw(); // the second time on a new device, when the last one was lost
-        wait(!done || m_surface.unseen() ? std::min(next, look_again) : next);
+        // What came with another message meanwhile is not in this picture.
+        wait(m_woken ? 0 : !done || m_surface.unseen() ? std::min(next, look_again) : next);
         if (m_options.steered) count(from);
     }
 }

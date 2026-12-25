@@ -66,7 +66,7 @@ private:
     const settings_watch m_watch;
     LARGE_INTEGER m_last{};
     bool m_still = false; // Windows' animations are off (FB-UI-07)
-    bool m_showing = false, m_tracking = false;
+    bool m_showing = false, m_woken = false, m_tracking = false;
     LONG_PTR m_frames = 0, m_spent = 0;
     screen_clock m_clock; // last: it posts to this window until it ends
 };

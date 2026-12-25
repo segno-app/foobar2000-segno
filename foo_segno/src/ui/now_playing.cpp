@@ -136,8 +136,8 @@ bool now_playing::key(const key_press& k) {
     if (page::key(k)) return true;
     if (!k.plain()) return false;
     switch (k.code) {
-    case VK_LEFT: m_wave.leap(-seek_leap); return true;
-    case VK_RIGHT: m_wave.leap(seek_leap); return true;
+    case VK_LEFT: m_wave.leap(-seek_step); return true;
+    case VK_RIGHT: m_wave.leap(seek_step); return true;
     case 'N':
     case 'P':
         if (!k.again) m_transport.skip(k.code == 'N'); // held, it would go through song after song

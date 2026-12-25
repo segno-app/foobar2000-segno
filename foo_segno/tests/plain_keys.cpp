@@ -57,6 +57,12 @@ TEST(key_letters, "FB-UI-06: N and P are the next and the previous song and the 
     const auto place = b.segno.place();
     CHECK(press(b, VK_RIGHT) && b.segno.done.back() == "seek " + std::to_string(place + 10000));
     CHECK(press(b, VK_LEFT) && b.segno.done.back() == "seek " + std::to_string(place));
+    // The same on the waveform itself.
+    const auto parts = b.f.parts();
+    auto& page = *parts[0];
+    for (int i = 0; i < page.stops(); ++i)
+        if (page.told(i).name == L"Seek") page.focus(i), CHECK(page.told(i).step == 10);
+    CHECK(page.key({VK_RIGHT}) && b.segno.done.back() == "seek " + std::to_string(place + 10000));
     CHECK(!b.f.key({.code = 'N', .ctrl = true}));
 }
 
