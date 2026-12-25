@@ -26,6 +26,7 @@ public:
     virtual caption_colours caption() const = 0;
     virtual void windows_colours_changed() = 0; // high contrast on or off
 
+    bool carries() const { return m_carries; } // see carry()
     void pointer(std::optional<point> at); // nothing: the mouse has left
     void press(point at, mouse_press c);
     void release(point at);
@@ -54,6 +55,11 @@ protected:
     void let_go();
     void take_up(part& front);
     void set_focus(part* to, int stop);
+    // From now on the mouse carries something through the panel, and no part gets it: carried() says where it is, put_down() where it was let
+    // go, or without a place that it was taken away.
+    void carry();
+    virtual void carried(point) {}
+    virtual void put_down(std::optional<point>) {}
     void go_into(part& to); // its first stop has the keyboard, as soon as it has any
     // Something lies over all others for a while. The keyboard, when it is in use, goes there, and afterwards back to where it was.
     void go_over(part& over, bool with_keyboard = false);
@@ -71,6 +77,7 @@ private:
     void go_to_first();
     bool has_keyboard() const { return m_focused && m_focused->focused() >= 0; }
     part* m_focused = nullptr; // after a click its stop is -1: Tab goes on from there, but Space stays foobar2000's
+    bool m_carries = false;
     bool m_waits = false;      // for the first stop of m_focused, which has none yet
     part* m_under = nullptr;   // what had the keyboard before go_over(); it can be gone meanwhile
     int m_under_stop = -1;

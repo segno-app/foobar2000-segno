@@ -144,8 +144,4 @@ menu queue_menu(const page_tools& t, const song_list& list, size_t line) {
     return m;
 }
 
-song_list::actions queue_actions(const page_tools& t, const song_scroll& of) {
-    return {.play = [&t](const song_line& line) { t.segno.jump_to({line.index, line.song_id}); }, .menu_of = [&t, &of](size_t line) { return queue_menu(t, of.rows(), line); }};
-}
-
 } // namespace segno

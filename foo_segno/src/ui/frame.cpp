@@ -26,7 +26,7 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
       m_album(s.colour() ? colours_of(*s.colour()) : standard_album), m_page_colours(page_paints(m_album)),
       m_playing_colours(now_playing_paints(standard_now_playing)), m_covers(p, s, box),
       m_tools{p, m_covers, s, std::move(box), window, m_memory,
-          [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, m_alive},
+          [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); }, m_alive},
       m_pages(make_page(m_tools, section::home), section::home),
       m_now_playing(m_tools, [this] { show_now_playing(false); }), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
           [this](int stop) { set_focus(&m_sign_in, stop); }),
@@ -272,6 +272,26 @@ void frame::drag_queue(float wider_by) {
     arrange();
 }
 
+// ---- What the mouse carries -------------------------------------------------------------------------------------------
+
+void frame::carry(dragged what) {
+    root::carry();
+    m_dragged = std::move(what);
+}
+
+void frame::carried(point at) {
+    m_drag_at = at;
+    if (m_playing) m_now_playing.list().carry(inside(m_now_playing.list().area(), at) ? std::optional(at) : std::nullopt, *m_dragged);
+    else if (m_memory.queue_open) m_queue.carry(inside(m_queue.area(), at) ? std::optional(at) : std::nullopt, *m_dragged);
+}
+
+void frame::put_down(std::optional<point> at) {
+    const auto what = std::exchange(m_dragged, std::nullopt);
+    if (at) m_playing ? m_now_playing.list().drop(*what) : m_queue.drop(*what);
+    m_now_playing.list().carry({}, *what);
+    m_queue.carry({}, *what);
+}
+
 // ---- Places and time --------------------------------------------------------------------------------------------------
 
 void frame::resize(float w, float h) {
@@ -321,6 +341,7 @@ float frame::step(passed t) {
 // ---- Keyboard ---------------------------------------------------------------------------------------------------------
 
 bool frame::key(const key_press& k) {
+    if (carries() && k.code == VK_ESCAPE) return cancel_press(), true;
     if (root::key(k)) return true;
     if (k.code == VK_ESCAPE && k.plain()) return close_over_page();
     return (m_flyout.seen() ? static_cast<part&>(m_flyout) : front_page()).key(k); // scrolling keys, wherever the keyboard is
@@ -350,6 +371,7 @@ void frame::draw() {
     const paints& c = (m_playing_way.x > 0.5f ? m_playing_colours : m_page_colours).now();
     m_news.draw(m_painter, c);
     if (m_flyout.seen()) m_flyout.draw(m_painter, c);
+    if (m_dragged) draw_dragged(m_painter, c, m_covers, *m_dragged, m_drag_at, {0, 0, m_w, m_h});
     m_covers.drawn();
 }
 

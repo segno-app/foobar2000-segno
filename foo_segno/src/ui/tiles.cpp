@@ -160,6 +160,7 @@ hint tiles::tip() const {
 bool tiles::press(point at, mouse_press) {
     m_pressed = find(at);
     if (m_pressed.index >= 0) m_chosen = static_cast<size_t>(m_pressed.index);
+    m_drag.press(at, m_pressed.index >= 0 && !m_pressed.on_play && m_do.drag_of ? std::optional(m_do.drag_of(m_chosen)) : std::nullopt);
     return m_pressed.index >= 0;
 }
 

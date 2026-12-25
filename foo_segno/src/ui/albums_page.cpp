@@ -19,7 +19,7 @@ albums_page::albums_page(const page_tools& t)
       m_covers(t, {.gap = new_gap, .most = new_most, .words = true},
           {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_list.albums[i])); },
               .play = [this](size_t i) { play_or_go_on(m_tools.segno, m_list.albums[i]); },
-              .menu_of = [this](size_t i) { return album_menu(m_tools, m_list.albums[i]); }}),
+              .menu_of = [this](size_t i) { return album_menu(m_tools, m_list.albums[i]); }, .drag_of = [this](size_t i) { return dragged_album(m_list.albums[i]); }}),
       m_trouble(t, [this] { load(); }) {
     consist_of({&m_tabs});
     m_tabs.mark(static_cast<int>(t.memory.order));

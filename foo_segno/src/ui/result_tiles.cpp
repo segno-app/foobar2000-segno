@@ -38,6 +38,12 @@ int result_tiles::find(point at) const {
     return column < m_columns && i < m_all.size() && inside(place_of(i), at) ? static_cast<int>(i) : -1;
 }
 
+bool result_tiles::press(point at, mouse_press) {
+    m_pressed = find(at);
+    m_drag.press(at, m_pressed >= 0 && m_do.drag_of ? std::optional(m_do.drag_of(static_cast<size_t>(m_pressed))) : std::nullopt);
+    return m_pressed >= 0;
+}
+
 void result_tiles::release(point at) {
     const int down = std::exchange(m_pressed, -1);
     if (down < 0 || find(at) != down) return;

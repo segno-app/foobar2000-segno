@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/buttons.h"
+#include "ui/music_handle.h"
 #include "ui/output.h"
 #include "ui/steady_cover.h"
 #include "ui/transport.h"
@@ -25,8 +25,8 @@ public:
     point cover() const { return centre(m_cover_place); }
 
 private:
-    struct song : buttons {
-        explicit song(player_bar& b) : buttons(1), of(b) {}
+    struct song : music_handle {
+        explicit song(player_bar& b) : music_handle(b.m_tools, 1, [&b] { return dragged_playing(b.m_tools.segno.live()); }), of(b) {}
         void lay(const rect& area) { place(area), m_buttons[0].at = area; }
         void draw(painter& p, const paints& c) override;
         void pressed(int) override { of.m_open(); }

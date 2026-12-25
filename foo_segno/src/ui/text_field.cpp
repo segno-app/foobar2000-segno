@@ -50,9 +50,7 @@ void text_field::text(const std::wstring& t) {
         m_text = t;
         return;
     }
-    m_setting = true;
     SetWindowTextW(m_edit, t.c_str());
-    m_setting = false;
 }
 
 void text_field::select_all() {
@@ -136,7 +134,7 @@ LRESULT text_field::message(UINT m, WPARAM wp, LPARAM lp) {
     const HWND w = m_edit;
     switch (m) {
     case WM_COMMAND: // from this window itself, by way of the panel's
-        if (HIWORD(wp) == EN_CHANGE && !m_setting && m_do.changed) later(m_do.changed);
+        if (HIWORD(wp) == EN_CHANGE && m_do.changed) later(m_do.changed);
         return 0;
     case WM_SYSKEYDOWN:
         if (m_do.key && !alt_gr() && m_do.key(key_now(wp))) return 0;

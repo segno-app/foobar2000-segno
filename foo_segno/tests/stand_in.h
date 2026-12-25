@@ -52,6 +52,7 @@ public:
     void artist(std::string id, life, segno::done<segno::artist_page>) override;
     // Names that hold the words. best: the first kind that has any.
     void search(std::wstring, life, segno::done<segno::search_results>) override;
+    segno::search_results find_all(const std::wstring& words) const;
     void search_more(std::wstring, segno::result_kind, int offset, int count, life, segno::done<segno::search_results>) override;
     void cover(const segno::cover_id&, int side, life, segno::done<std::vector<uint32_t>>) override;
     void waveform(std::string song_id, life, segno::done<std::vector<float>>) override;
@@ -64,6 +65,8 @@ public:
     void play_next(music m) override;
     void append(music m) override;
     void insert(music m, size_t at) override;
+    void insert_at(source of, queue_gap gap, life, segno::told) override; // also an artist
+    void empty(); // nothing is queued
     void remove(std::vector<size_t> rows) override;
     void move(std::vector<size_t> rows, size_t to) override;
     void play_artist(std::string id, artist_order o, bool mixed) override;
@@ -98,7 +101,6 @@ private:
     void put(std::vector<segno::song> songs, size_t at);
     std::vector<segno::album> sorted(segno::album_order o) const;
     std::vector<segno::artist> all_artists() const;
-    segno::search_results find_all(const std::wstring& words) const;
 
     std::shared_ptr<int> m_alive = std::make_shared<int>();
     double m_time = 0, m_place = 0;

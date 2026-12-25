@@ -36,6 +36,7 @@ public:
     struct actions {
         std::function<void(size_t)> open, play;
         std::function<menu(size_t)> menu_of; // FB-UI-05
+        std::function<dragged(size_t)> drag_of;
         std::function<void(int)> pointed; // the one the mouse has rested on, or -1
     };
     tiles(const page_tools& t, look l, actions a) : m_tools(t), m_look(l), m_do(std::move(a)) {}
@@ -56,8 +57,9 @@ public:
     void hover(std::optional<point> at) override;
     hint tip() const override;
     bool press(point at, mouse_press c) override;
+    void drag(point at) override { m_drag.drag(at, m_tools); }
     void release(point at) override;
-    void cancel() override { m_pressed = {}; }
+    void cancel() override { m_pressed = {}, m_drag.over(); }
     menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_all.empty() ? 0 : 1; }
     void focus(int stop) override;
@@ -97,6 +99,7 @@ private:
     float m_side = 0;
 
     target m_pointed, m_pressed;
+    drag_start m_drag;
     float m_rested = 0;            // how long the mouse has been on this cover
     spring m_play{0, 40}, m_way{1, 24};
     float m_way_side = 0;

@@ -23,7 +23,7 @@ now_playing::now_playing(const page_tools& t, std::function<void()> close)
           if (const auto& now = t.segno.live().now)
               t.open(std::make_unique<album_view>(t, album{.id = now->album_id, .name = now->album, .artist_name = now->artist, .year = now->year, .cover = now->cover}));
       }),
-      m_stars(t), m_list(t, {song_row, type::row, type::row_strong, type::facts, 32, 56, 0.5f}, queue_actions(t, m_list)),
+      m_stars(t), m_list(t, {song_row, type::row, type::row_strong, type::facts, 32, 56, 0.5f}),
       m_transport(t, {.play = playing_play, .play_sign = 24, .sign = 22, .sign_quiet = 18, .button = playing_button, .own_look = true}),
       m_wave(t, waveform::look::on_the_floor) {
     m_album.colour(links::ink::secondary);

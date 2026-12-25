@@ -3,8 +3,9 @@
 #include "draw/ground.h"
 #include "ui/buttons.h"
 #include "ui/links.h"
+#include "ui/music_handle.h"
 #include "ui/output.h"
-#include "ui/song_list.h"
+#include "ui/queue_list.h"
 #include "ui/stars.h"
 #include "ui/steady_cover.h"
 #include "ui/transport.h"
@@ -18,6 +19,7 @@ class now_playing : public page {
 public:
     now_playing(const page_tools& t, std::function<void()> close);
 
+    queue_list& list() { return m_list; } // for what is dropped there
     light_place light() const; // behind the cover, for the ground
     void shown() override;     // it opens: the list shows the playing song
     void changed(change c) override;
@@ -27,8 +29,8 @@ public:
     menu menu_at(std::optional<point> at) override;
 
 private:
-    struct large_cover : buttons {
-        explicit large_cover(now_playing& n) : buttons(1), of(n) {}
+    struct large_cover : music_handle {
+        explicit large_cover(now_playing& n) : music_handle(n.m_tools, 1, [&n] { return dragged_playing(n.m_tools.segno.live()); }), of(n) {}
         void lay(const rect& r) { place(r), m_buttons[0].at = r; }
         void draw(painter& p, const paints& c) override;
         void pressed(int) override { of.m_close(); }
@@ -47,7 +49,7 @@ private:
     large_cover m_cover;
     links m_artist, m_album;
     stars m_stars;
-    song_scroll m_list;
+    queue_list m_list;
     transport m_transport;
     waveform m_wave;
 };

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cwctype>
+#include <iterator>
 #include <utility>
 
 using namespace segno;
@@ -205,6 +206,29 @@ void stand_in::append(music m) {
 void stand_in::insert(music m, size_t at) {
     done.push_back("insert " + name_of(m) + " " + std::to_string(at));
     put(songs_of(m), at);
+}
+
+void stand_in::insert_at(source of, queue_gap gap, life to, segno::told then) {
+    if (const auto* const artist = std::get_if<artist_id>(&of)) {
+        std::vector<segno::song> songs;
+        for (const auto& a : all)
+            if (a.by.front().artist_id == artist->id) std::ranges::copy(invented_songs(a), std::back_inserter(songs));
+        done.push_back("insert " + artist->id + " " + std::to_string(gap.at));
+        put(std::move(songs), gap.at);
+        return then(segno::outcome::done);
+    }
+    service::insert_at(std::move(of), std::move(gap), std::move(to), std::move(then));
+}
+
+void stand_in::empty() {
+    m_queue.clear();
+    now.entries.clear();
+    now.now.reset();
+    now.queue_id.clear();
+    now.current = -1;
+    now.state = live::state::paused;
+    now.can_go_next = now.can_go_back = false;
+    tell(change::live);
 }
 
 static std::string numbers(const std::vector<size_t>& rows) {

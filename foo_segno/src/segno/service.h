@@ -29,7 +29,8 @@ struct answer {
 template <class T>
 using done = std::function<void(answer<T>)>;
 
-// What came of an edit of the live queue: done, and then live() has it already, or why not. The line for the user comes as a notice.
+// What came of an edit of the live queue: done, and then live() has it already, or why not. The line for the user comes as a notice. It
+// always comes, so that the keys do not wait for ever.
 enum class outcome { done, queue_changed, no_answer, refused };
 using told = std::function<void(outcome)>;
 
@@ -113,6 +114,22 @@ public:
     virtual void move_rows(std::vector<queue_row> rows, size_t to, life, told then) {
         if (!still_there(rows)) return then(outcome::queue_changed);
         move(indices_of(rows), to);
+        then(outcome::done);
+    }
+    // Music dropped into the gap before the row `at`, between these two songs as the user saw them; empty: there is none.
+    struct artist_id { std::string id; };
+    using source = std::variant<album_id, playlist_id, song_ids, artist_id>;
+    struct queue_gap {
+        size_t at;
+        std::string before, after;
+        bool operator==(const queue_gap&) const = default;
+    };
+    virtual void insert_at(source of, queue_gap gap, life, told then) {
+        const auto& now = live().entries;
+        const auto is = [&](size_t row, const std::string& id) { return row < now.size() ? now[row].song_id == id : id.empty(); };
+        if (!is(gap.at, gap.after) || (gap.at ? !is(gap.at - 1, gap.before) : !gap.before.empty())) return then(outcome::queue_changed);
+        if (std::holds_alternative<artist_id>(of)) return then(outcome::refused);
+        std::visit([&](auto& one) { if constexpr (!std::is_same_v<std::decay_t<decltype(one)>, artist_id>) insert(one, gap.at); }, of);
         then(outcome::done);
     }
     // An artist's albums, by year, the newest one, or the best rated.

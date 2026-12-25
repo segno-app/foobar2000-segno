@@ -15,7 +15,5 @@ menu playlist_menu(const page_tools& t, const playlist& l);
 // Songs outside of the queue. play: the one of them that was clicked.
 menu song_menu(const page_tools& t, const std::vector<const song*>& songs, std::function<void()> play, bool to_album);
 menu queue_menu(const page_tools& t, const song_list& list, size_t line);
-// What a list of the live queue's songs does, beside the page and in Now Playing. It may be made before the list itself.
-song_list::actions queue_actions(const page_tools& t, const song_scroll& of);
 
 } // namespace segno

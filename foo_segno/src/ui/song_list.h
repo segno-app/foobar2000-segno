@@ -32,6 +32,7 @@ public:
     struct actions {
         std::function<void(const song_line&)> play;
         std::function<menu(size_t line)> menu_of; // FB-UI-05
+        std::function<dragged(size_t line)> drag_of; // all that is selected
     };
     song_list(const page_tools& t, look l, actions a) : m_tools(t), m_look(l), m_do(std::move(a)) {}
 
@@ -39,6 +40,14 @@ public:
     const std::vector<song_line>& lines() const { return m_lines; }
     // The songs that this line stands for: a heading's, all that are selected when it is one of them, or itself.
     std::vector<service::queue_row> rows_of(size_t line) const;
+    std::vector<const song*> songs_from(const std::vector<song>& all, size_t line) const; // the same, when the lines stand for these
+    int chosen() const { return m_chosen; } // the line that has the keyboard, or -1
+    // Where something dropped at this height lands: before this song of the queue, and where the line stands that says so.
+    struct gap {
+        size_t before;
+        float line;
+    };
+    std::optional<gap> gap_at(float y) const;
     void playing(std::optional<size_t> index, wchar_t sign); // which song has the mark
     float lay(float left, float top, float width);           // gives its height. Plates stand out on both sides
     std::optional<rect> playing_place() const;
@@ -46,6 +55,9 @@ public:
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override { m_pointed = at ? find(*at) : -1; }
     bool press(point at, mouse_press c) override;
+    void drag(point at) override { m_drag.drag(at, m_tools); }
+    void release(point at) override;
+    void cancel() override { m_select_later = -1, m_drag.over(); }
     menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_lines.empty() ? 0 : 1; }
     rect focus_place() const override { return place_of(m_chosen < 0 ? 0 : static_cast<size_t>(m_chosen)); }
@@ -75,6 +87,8 @@ private:
     std::vector<bool> m_selected; // of each line; only songs are
     size_t m_from = 0;            // where a range with Shift begins
     std::optional<song_line> m_clicked; // a double click has to be on one song, not on what has come into its place
+    int m_select_later = -1;            // pressed among others that are selected: they can be dragged, and a click selects only this one
+    drag_start m_drag;
     bool m_keys = false;                // the keyboard chose the row: only then it has a ring
 };
 
@@ -87,10 +101,12 @@ public:
     void show(std::vector<song_line> lines, std::optional<size_t> now, wchar_t sign, bool other_music);
     void place(const rect& area) override;
 
+protected:
+    song_list m_rows;
+
 private:
     void lay();
     bool in_sight(const rect& r) const;
-    song_list m_rows;
     bool m_go_to_playing = false; // as soon as the place is known
 };
 

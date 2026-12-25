@@ -1,7 +1,6 @@
 #include "ui/queue_column.h"
 
 #include "look/measures.h"
-#include "ui/menus.h"
 #include "ui/playing.h"
 #include "ui/queue_lines.h"
 
@@ -13,7 +12,7 @@ namespace segno {
 using namespace measure;
 
 queue_column::queue_column(const page_tools& t)
-    : m_tools(t), m_list(t, {queue_row, type::body, type::body, type::minor, 32, 44}, queue_actions(t, m_list)) {
+    : m_tools(t), m_list(t, {queue_row, type::body, type::body, type::minor, 32, 44}) {
     consist_of({&m_list});
     changed(change::live);
 }
@@ -29,6 +28,20 @@ void queue_column::place(const rect& r) {
     m_list.place({r.left + queue_side - plate_out, r.top + queue_top + queue_title_line, r.right - queue_side + plate_out, r.bottom});
 }
 
+void queue_column::carry(std::optional<point> at, const dragged& what) {
+    m_adds = at && what.rows.empty() && m_tools.segno.live().entries.empty();
+    m_list.carry(at, what);
+}
+
+// Nothing starts by that (design guide §3).
+void queue_column::drop(const dragged& what) {
+    if (!std::exchange(m_adds, false)) return m_list.drop(what);
+    std::visit([&s = m_tools.segno](const auto& of) {
+        if constexpr (std::is_same_v<std::decay_t<decltype(of)>, service::artist_id>) s.append_artist(of.id);
+        else s.append(of);
+    }, what.of);
+}
+
 void queue_column::draw(painter& p, const paints& c) {
     const rect& r = area();
     // Only the upper left corner is round: the others lie outside what is cut out.
@@ -37,7 +50,13 @@ void queue_column::draw(painter& p, const paints& c) {
     if (m_over) p.ground(plate, queue_corner);
     const float top = r.top + queue_top;
     p.text(type::title, L"Queue", {r.left + queue_side, top, r.right - queue_side, top + queue_title_line}, c.ink);
-    if (m_tools.segno.live().entries.empty())
+    if (m_adds) {
+        constexpr wchar_t plus = 0xE710;
+        const rect drop{r.left + queue_side - plate_out, top + queue_title_line + 12, r.right - queue_side + plate_out, r.bottom - queue_side};
+        p.edge(drop, corner, drop_line, c.accent);
+        p.icon(plus, {centre(drop).x, centre(drop).y - 20}, 24, c.ink_button);
+        p.text(type::body, L"Drop to add", {drop.left, centre(drop).y, drop.right, centre(drop).y + 24}, c.ink, side::middle);
+    } else if (m_tools.segno.live().entries.empty())
         p.text(type::body, L"Nothing queued", {r.left + queue_side, top + queue_title_line + 12, r.right - queue_side, top + queue_title_line + 32}, c.ink_secondary);
     composite::draw(p, c);
     // Over all of it, so that the list's ends, which fade into the ground, have the same colour.

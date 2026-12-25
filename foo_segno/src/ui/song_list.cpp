@@ -16,7 +16,7 @@ void song_list::show(std::vector<song_line> lines) {
     m_lines = std::move(lines);
     m_tops.assign(1, 0.f);
     for (const auto& l : m_lines) m_tops.push_back(m_tops.back() + height_of(l));
-    m_pointed = -1;
+    m_pointed = m_select_later = -1;
 }
 
 // Nothing tells two entries with the same song apart: the nearest one is meant.
@@ -120,22 +120,48 @@ std::vector<service::queue_row> song_list::rows_of(size_t line) const {
     return rows;
 }
 
+std::vector<const song*> song_list::songs_from(const std::vector<song>& all, size_t line) const {
+    std::vector<const song*> songs;
+    for (const auto& row : rows_of(line)) songs.push_back(&all[row.index]);
+    return songs;
+}
+
+std::optional<song_list::gap> song_list::gap_at(float y) const {
+    if (m_lines.empty()) return {};
+    const auto after = std::ranges::upper_bound(m_tops, y - area().top) - m_tops.begin();
+    const auto i = static_cast<size_t>(std::clamp<ptrdiff_t>(after - 1, 0, static_cast<ptrdiff_t>(m_lines.size()) - 1));
+    const rect r = place_of(i);
+    if (y < centre(r).y) return gap{m_lines[i].index, r.top};
+    return gap{m_lines[i].index + (m_lines[i].is_song() ? 1 : 0), r.bottom};
+}
+
 // ---- Mouse and keyboard -----------------------------------------------------------------------------------------------
 
 bool song_list::press(point at, mouse_press c) {
     const int line = find(at);
     const auto before = std::exchange(m_clicked, std::nullopt);
     m_chosen = line;
+    m_select_later = -1;
     if (line < 0) {
         forget_selection();
-        return false;
+        const auto disc = std::ranges::upper_bound(m_tops, at.y - area().top) - m_tops.begin() - 1; // its heading is dragged, not selected
+        if (!m_do.drag_of || disc < 0 || disc >= static_cast<ptrdiff_t>(m_lines.size()) || m_lines[static_cast<size_t>(disc)].of != song_line::kind::disc) return false;
+        m_drag.press(at, m_do.drag_of(static_cast<size_t>(disc)));
+        return true;
     }
     part::focus(0); // the arrow keys and Enter go on from here
     m_keys = false;
     m_clicked = m_lines[static_cast<size_t>(line)];
-    if (c.twice && before == m_clicked) m_do.play(*m_clicked);
+    if (c.twice && before == m_clicked) return m_do.play(*m_clicked), false;
+    if (!c.ctrl && !c.shift && is_selected(static_cast<size_t>(line))) m_select_later = line;
     else select(static_cast<size_t>(line), c.ctrl, c.shift);
-    return false;
+    m_drag.press(at, m_do.drag_of && is_selected(static_cast<size_t>(line)) ? std::optional(m_do.drag_of(static_cast<size_t>(line))) : std::nullopt);
+    return true;
+}
+
+void song_list::release(point) {
+    m_drag.over();
+    if (const int line = std::exchange(m_select_later, -1); line >= 0) select(static_cast<size_t>(line), false, false);
 }
 
 menu song_list::menu_at(std::optional<point> at) {

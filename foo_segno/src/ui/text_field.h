@@ -15,7 +15,7 @@ public:
     struct actions {
         std::function<void()> entered, escaped;
         std::function<void()> clicked; // it got the keyboard by itself: the page has to know
-        std::function<void()> changed; // by the user
+        std::function<void()> changed; // also by text()
         std::function<bool(const key_press&)> key; // for keys that are no letters; true: used
     };
     text_field(const page_tools& t, std::wstring name, std::wstring hint, bool secret, actions a)
@@ -56,7 +56,6 @@ private:
     const actions m_do;
     std::wstring m_text; // while there is no window
     HWND m_edit = nullptr;
-    bool m_setting = false; // text() changes it, not the user
     RECT m_place{};
     int m_height = 0; // of the letters
     HFONT m_font = nullptr;

@@ -42,7 +42,7 @@ private:
     bool draw();
     void read_settings();
     void count(LARGE_INTEGER from);
-    bool key(WPARAM code);
+    bool key(WPARAM code, bool again);
     bool open_menu(std::optional<LPARAM> screen); // false: there is none here
     void mouse_moved(point at);
 

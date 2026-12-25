@@ -198,7 +198,7 @@ std::optional<LRESULT> panel_window::message(UINT msg, WPARAM wp, LPARAM lp) {
 
     case WM_GETDLGCODE: return DLGC_WANTALLKEYS;
     case WM_KEYDOWN:
-    case WM_SYSKEYDOWN: return key(wp) ? std::optional<LRESULT>(0) : std::nullopt;
+    case WM_SYSKEYDOWN: return key(wp, (HIWORD(lp) & KF_REPEAT) != 0) ? std::optional<LRESULT>(0) : std::nullopt;
     case WM_SETFOCUS:
         m_root->keyboard(true);
         // From another panel; not when a text field in this one gives it back.
@@ -243,9 +243,10 @@ void panel_window::mouse_moved(point at) {
 }
 
 // First what has the keyboard, then foobar2000's shortcuts, then the panel's own (FB-UI-06).
-bool panel_window::key(WPARAM code) {
+bool panel_window::key(WPARAM code, bool again) {
     if (alt_gr()) return false;
-    const key_press k = key_now(code);
+    key_press k = key_now(code);
+    k.again = again;
     wake();
     if (code == VK_TAB && !k.ctrl && !k.alt) {
         // At the last stop the next panel gets it; without one it goes round.

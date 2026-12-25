@@ -73,6 +73,9 @@ private:
     bool close_flyout();        // true: there was one
     void arrange();             // gives every part its place
     void drag_queue(float wider_by);
+    void carry(dragged what);
+    void carried(point at) override;
+    void put_down(std::optional<point> at) override;
     void draw_pages();
     void draw_now_playing();
 
@@ -93,6 +96,8 @@ private:
     ground m_page_ground, m_playing_ground;
     spring m_queue_way{0, 22}, m_playing_way{0, 9}, m_page_way{1, 24};
     float m_page_side = 0;
+    std::optional<dragged> m_dragged; // while the mouse carries it
+    point m_drag_at{};
 
     pictures m_covers;
     std::shared_ptr<const void> m_alive = std::make_shared<char>();

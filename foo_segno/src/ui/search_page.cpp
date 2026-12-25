@@ -40,16 +40,15 @@ search_page::search_page(const page_tools& t, std::wstring words)
     : m_tools(t), m_words(std::move(words)), m_tabs(t.paint, {std::begin(kinds), std::end(kinds)}, [this](int tab) { choose(tab); }),
       m_headings{kind_heading{*this, 1}, kind_heading{*this, 2}, kind_heading{*this, 3}},
       m_artists(t, true, {.open = [this](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, m_found.artists[i].id, m_found.artists[i].name)); },
-                             .menu_of = [this](size_t i) { return artist_menu(m_tools, m_found.artists[i]); }}),
+                             .menu_of = [this](size_t i) { return artist_menu(m_tools, m_found.artists[i]); }, .drag_of = [this](size_t i) { return dragged_artist(m_found.artists[i]); }}),
       m_albums(t, false, {.open = [this](size_t i) { m_tools.open(std::make_unique<album_view>(m_tools, m_found.albums[i])); },
-                             .menu_of = [this](size_t i) { return album_menu(m_tools, m_found.albums[i]); }}),
+                             .menu_of = [this](size_t i) { return album_menu(m_tools, m_found.albums[i]); }, .drag_of = [this](size_t i) { return dragged_album(m_found.albums[i]); }}),
       m_songs(t, {.row = queue_single, .title = type::body, .title_now = type::body, .fine = type::minor, .number = 0, .length = 44, .cover = result_song_cover},
           {.play = [this](const song_line& l) { m_tools.segno.play(service::song_ids{{l.song_id}}); },
               .menu_of = [this](size_t line) {
-                  std::vector<const song*> songs;
-                  for (const auto& row : m_songs.rows_of(line)) songs.push_back(&m_found.songs[row.index]);
-                  return song_menu(m_tools, songs, [&s = m_tools.segno, id = m_songs.lines()[line].song_id] { s.play(service::song_ids{{id}}); }, true);
-              }}),
+                  return song_menu(m_tools, m_songs.songs_from(m_found.songs, line), [&s = m_tools.segno, id = m_songs.lines()[line].song_id] { s.play(service::song_ids{{id}}); }, true);
+              },
+              .drag_of = [this](size_t line) { return dragged_songs(m_songs.songs_from(m_found.songs, line)); }}),
       m_trouble(t, [this] { load(); }) {
     load();
 }

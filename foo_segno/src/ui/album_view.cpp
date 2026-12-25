@@ -79,9 +79,10 @@ void details::pressed(int) {
 // ---- The page ---------------------------------------------------------------------------------------------------------
 
 album_view::album_view(const page_tools& t, album known)
-    : m_tools(t), m_album(std::move(known)),
+    : m_tools(t), m_album(std::move(known)), m_cover_place(t, 0, [this] { return dragged_album(m_album); }),
       m_artists(t, type::title, [&t](const credit_part& to) { t.open(std::make_unique<artist_view>(t, to.artist_id, to.text)); }), m_starts(*this), m_stars(t),
-      m_list(t, {song_row, type::body, type::body, type::minor, 36, 60}, {.play = [this](const song_line& l) { m_tools.segno.play(service::album_id{m_album.id}, l.index); }, .menu_of = [this](size_t line) { return menu_of(line); }}),
+      m_list(t, {song_row, type::body, type::body, type::minor, 36, 60}, {.play = [this](const song_line& l) { m_tools.segno.play(service::album_id{m_album.id}, l.index); }, .menu_of = [this](size_t line) { return menu_of(line); },
+          .drag_of = [this](size_t line) { return dragged_songs(m_list.songs_from(m_songs, line)); }}),
       m_details(t), m_trouble(t, [this] { load(); }) {
     m_details.folded = [this] { lay(); };
     show_album();
@@ -123,8 +124,8 @@ void album_view::show_album() {
     m_artists.show(m_album.by.empty() ? credit{{m_album.artist_name, {}}} : m_album.by);
     m_stars.show(m_loaded ? m_album.id : std::string(), m_album.rating);
     if (m_loaded) m_details.show(m_album);
-    if (m_failed) consist_of({&m_artists, &m_trouble});
-    else consist_of({&m_artists, &m_starts, &m_stars, &m_list, &m_details});
+    if (m_failed) consist_of({&m_cover_place, &m_artists, &m_trouble});
+    else consist_of({&m_cover_place, &m_artists, &m_starts, &m_stars, &m_list, &m_details});
     follow();
 }
 
@@ -155,14 +156,12 @@ void album_view::follow() {
 }
 
 menu album_view::menu_of(size_t line) const {
-    std::vector<const song*> songs;
-    for (const auto& row : m_list.rows_of(line)) songs.push_back(&m_songs[row.index]);
-    return song_menu(m_tools, songs, [&s = m_tools.segno, id = m_album.id, index = m_list.lines()[line].index] { s.play(service::album_id{id}, index); }, false);
+    return song_menu(m_tools, m_list.songs_from(m_songs, line), [&s = m_tools.segno, id = m_album.id, index = m_list.lines()[line].index] { s.play(service::album_id{id}, index); }, false);
 }
 
 menu album_view::menu_at(std::optional<point> at) {
     if (menu made = page::menu_at(at); !made.empty() || m_failed) return made;
-    const bool on_album = !at || inside(m_cover_place, {at->x, at->y + m_scroll.y()}) || (at->y + m_scroll.y() < m_list.area().top && at->x > m_title.left);
+    const bool on_album = !at || inside(m_cover_place.area(), {at->x, at->y + m_scroll.y()}) || (at->y + m_scroll.y() < m_list.area().top && at->x > m_title.left);
     return on_album ? album_menu(m_tools, m_album) : menu{};
 }
 
@@ -178,7 +177,7 @@ void album_view::lay() {
     if (width(r) <= 0) return;
     const float wide = width(r) - 2 * margin, side = std::min(page_cover_most, std::floor(wide * page_cover_share));
     const float left = r.left + margin, top = r.top + page_top, x = left + side + page_gap, right = r.right - margin;
-    m_cover_place = at(left, top, side, side);
+    m_cover_place.place(at(left, top, side, side));
     float y = top - album_title_up;
     m_title = {x, y, right, y + album_title_line};
     m_artists.lay(x, y += album_title_line, right - x, page_artist_line);
@@ -195,7 +194,7 @@ void album_view::lay() {
 }
 
 void album_view::draw_words(painter& p, const paints& c) {
-    m_cover.draw(p, c, m_cover_place, m_tools.covers, m_album.cover);
+    m_cover.draw(p, c, m_cover_place.area(), m_tools.covers, m_album.cover);
     p.text(type::album_title, m_album.name, m_title, c.ink);
     p.text(type::body, album_line(m_album), m_line, c.ink_secondary);
 }

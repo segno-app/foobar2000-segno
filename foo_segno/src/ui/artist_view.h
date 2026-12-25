@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ui/music_handle.h"
 #include "ui/steady_cover.h"
 #include "ui/tiles.h"
 #include "ui/trouble.h"
@@ -25,7 +26,7 @@ private:
     artist m_artist;
     std::vector<album> m_albums;
     bool m_loaded = false, m_failed = false;
-    rect m_picture{};
+    music_handle m_picture;
     tiles m_covers;
     trouble m_trouble;
 };

@@ -18,6 +18,7 @@ struct mouse_press {
 struct key_press {
     unsigned code; // VK_…
     bool ctrl = false, alt = false, shift = false;
+    bool again = false; // it is held
     bool plain() const { return !ctrl && !alt && !shift; }
 };
 

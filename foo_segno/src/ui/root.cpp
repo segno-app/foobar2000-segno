@@ -53,7 +53,7 @@ void root::come_back() {
 float root::step_parts(passed t, std::span<part* const> all) {
     for (part* p : all) p->step(t);
     go_to_first();
-    if (!m_pressed) pointer(m_pointer);
+    if (!m_pressed || m_carries) pointer(m_pointer);
     float next = never;
     for (part* p : all) next = std::min(next, p->step({0, t.at_once})); // no time, only the answer
     return next;
@@ -71,8 +71,13 @@ part* root::find(point at) {
 void root::pointer(std::optional<point> at) {
     m_pointer = at;
     m_painter.look_at(at);
+    if (m_carries) {
+        if (at) carried(*at);
+        return;
+    }
     if (m_pressed) {
         if (at) m_pressed->drag(*at);
+        if (at && m_carries) carried(*at);
         return;
     }
     part* const over = at ? find(*at) : nullptr;
@@ -93,11 +98,18 @@ void root::press(point at, mouse_press c) {
 
 void root::release(point at) {
     m_pointer = at;
+    if (std::exchange(m_carries, false)) put_down(at);
     if (part* const p = std::exchange(m_pressed, nullptr)) p->release(at);
     pointer(m_pointer);
 }
 
+void root::carry() {
+    let_go();
+    m_carries = true;
+}
+
 void root::cancel_press() {
+    if (std::exchange(m_carries, false)) put_down({});
     if (part* const p = std::exchange(m_pressed, nullptr)) p->cancel();
 }
 
@@ -128,7 +140,7 @@ bool root::resizing() const {
 }
 
 hint root::tip() const {
-    if (m_pressed || !m_pointer) return {};
+    if (m_pressed || m_carries || !m_pointer) return {};
     if (hint now = m_hovered ? m_hovered->tip() : hint{}; !now.words.empty()) return now;
     return {m_painter.cut_text(), m_painter.cut_place()};
 }

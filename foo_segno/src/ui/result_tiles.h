@@ -20,6 +20,7 @@ public:
     struct actions {
         std::function<void(size_t)> open;
         std::function<menu(size_t)> menu_of; // FB-UI-05
+        std::function<dragged(size_t)> drag_of;
     };
     result_tiles(const page_tools& t, bool round, actions a) : m_tools(t), m_round(round), m_do(std::move(a)) {}
 
@@ -29,9 +30,10 @@ public:
 
     void draw(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override { m_pointed = at ? find(*at) : -1; }
-    bool press(point at, mouse_press) override { return (m_pressed = find(at)) >= 0; }
+    bool press(point at, mouse_press) override;
+    void drag(point at) override { m_drag.drag(at, m_tools); }
     void release(point at) override;
-    void cancel() override { m_pressed = -1; }
+    void cancel() override { m_pressed = -1, m_drag.over(); }
     menu menu_at(std::optional<point> at) override;
     int stops() const override { return m_all.empty() ? 0 : 1; }
     rect focus_place() const override { return place_of(m_chosen); }
@@ -49,6 +51,7 @@ private:
     float m_wide = 0; // of one
     int m_pointed = -1, m_pressed = -1;
     bool m_best = false;
+    drag_start m_drag;
 };
 
 // What Enter in the search box opens stands in this box.

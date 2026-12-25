@@ -1,5 +1,6 @@
 #include "bench.h"
 #include "look/measures.h"
+#include "sheet.h"
 #include "ui/search_page.h"
 #include "window/panel_window.h"
 
@@ -27,10 +28,13 @@ struct page_alone {
 
 TEST(search_late, "What comes for words that are not in the box any more is not shown") {
     page_alone s(L"red");
+    s.page.ask(L"tess");
+    s.b.pass(0.01f);
     s.page.ask(L"xyzzy");
+    s.page.open_best(); // once its answer is there
     s.b.segno.done.clear();
+    s.b.pass(0.015f), s.page.step(at_once), s.b.pass(0); // only that for the words before
     s.settle();
-    s.page.open_best();
     CHECK(s.b.segno.done.empty() && s.page.stops() == 0);
 }
 
@@ -48,6 +52,12 @@ TEST(search_kinds, "Design guide §6: all kinds below each other with two rows o
     s.page.key({VK_RETURN});
     s.settle();
     CHECK(s.b.segno.count("play ") == 1 && s.b.segno.count("more 2 120") == 1);
+    // Back among all kinds there are 20 again, also when more are known.
+    const std::string last = s.b.segno.find_all(L"e").songs[19].id;
+    s.tab(0);
+    s.page.focus(4 + 5);
+    s.page.key({VK_END}), s.page.key({VK_RETURN});
+    CHECK(s.b.segno.done.back() == "play " + last + " 0 0");
 }
 
 TEST(search_keeps_length, "Design guide §6: when the library changes a tab stays as long as it was") {
@@ -68,6 +78,14 @@ TEST(search_nothing, "Design guide §8: a search without results says so and has
     page_alone s(L"tessel");
     s.tab(3);
     CHECK(s.page.stops() == 4);
+    sheet paper(400, 300);
+    s.b.p.use(paper.dc.Get());
+    paper.draw([&] { s.page.draw(s.b.p, page_paints(standard_album)); });
+    int lit = 0;
+    for (int x = 0; x < 300; ++x)
+        for (int y = 100; y < 300; ++y) lit += paper.green(x, y) > 100;
+    CHECK(lit > 50); // "No songs found."
+    s.b.p.use(nullptr);
 }
 
 TEST(tiles_columns, "Design guide §6: results stand in one to three columns") {

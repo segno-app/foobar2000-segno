@@ -94,6 +94,12 @@ constexpr float field_message = 26;        // below each field, kept free so tha
 // The line about the connection, and other news
 constexpr float news_line = 40, news_up = 16, news_side = 16, news_rest = 5; // seconds
 
+// What the mouse carries, and where it can land
+constexpr float drag_least = 4;                 // a click may shake less than this
+constexpr float drag_right = 14, drag_down = 16; // from the pointer
+constexpr float drag_cover = 28, drag_side = 6, drag_words = 232; // about 32 letters
+constexpr float drop_line = 2, drop_scroll = 700; // the line where it lands; how fast a list scrolls at its ends, in a second
+
 // Flyouts: Play On, the DJs, the queues
 constexpr float flyout_side = 6, flyout_top = 14, flyout_away = 4, flyout_corner = 8, flyout_edge = 8; // edge: free to the panel's
 constexpr float flyout_words = 12, flyout_head = 20, flyout_below = 16, flyout_head_gap = 6, flyout_note_gap = 12; // lines and what is under them

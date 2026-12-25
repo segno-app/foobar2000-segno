@@ -77,22 +77,6 @@ TEST(menu_playlist, "FB-UI-05: a playlist that plays can be paused and started a
     CHECK(playlist_menu(t, {.id = "p2"}).empty()); // without songs
 }
 
-// The queue is ten songs of one album under a heading, the fourth plays, and then eight of another.
-struct queue_bench : bench {
-    static constexpr float top = 48 + measure::queue_top + measure::queue_title_line, left = 1200;
-    queue_bench() : bench({.queue_open = true}) {
-        segno.jump(0); // so that nothing is scrolled
-        settle();
-        segno.done.clear();
-    }
-    static point heading() { return {left, top + measure::queue_album_above + 20}; }
-    static point row(int n) { return {left, top + measure::queue_album + measure::queue_album_above + (static_cast<float>(n) + 0.5f) * measure::queue_row}; }
-    menu at(point there) {
-        std::optional<point> place = there;
-        return f.menu_at(place);
-    }
-};
-
 TEST(menu_queue_row, "FB-UI-05: a right click on a song in the queue selects it, unless it is one of several that are selected") {
     queue_bench b;
     CHECK(words_of(b.at(b.row(2))) == L"Play, Play next, -, Show album, Show artist, -, Remove from queue");

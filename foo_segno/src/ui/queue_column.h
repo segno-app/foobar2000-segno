@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ui/song_list.h"
+#include "ui/queue_list.h"
 
 #include <functional>
 
@@ -14,10 +14,14 @@ public:
     void lie_over_page(bool over) { m_over = over; }
     void place(const rect& area) override;
     void draw(painter& p, const paints& c) override;
+    // As in queue_list.h; an empty queue takes music anywhere in it.
+    void carry(std::optional<point> at, const dragged& what);
+    void drop(const dragged& what);
 
 private:
     const page_tools& m_tools;
-    song_scroll m_list;
+    bool m_adds = false; // what is carried over it would be the first
+    queue_list m_list;
     std::string m_queue; // whose songs are shown
     bool m_over = false;
 };

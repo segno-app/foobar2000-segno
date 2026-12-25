@@ -8,7 +8,7 @@
   While no screen is connected (a Remote Desktop session that was left), a picture after a change of size can show what was there
   before: take it again.
   Steps are separated by ";", places are logical pixels from the panel's upper left corner, keys are numbers (VK_...):
-    size W H    m X Y   click X Y   twice X Y   drag X Y X2 Y2   wheel X Y NOTCHES   key [ctrl+][alt+][shift+]VK
+    size W H    m X Y   click X Y   twice X Y   drag X Y X2 Y2   hold X Y X2 Y2 (a drag that is not let go)   wheel X Y NOTCHES   key [ctrl+][alt+][shift+]VK
     wait MS     shot NAME (a picture of the window)     stat [NAME] (frames since the last stat, and the time each took)
     text WORDS (typed into the text field that has the keyboard)
 .EXAMPLE
@@ -130,11 +130,11 @@ try {
                 Send-Mouse 0x200 $a[0] $a[1]; Send-Mouse 0x201 $a[0] $a[1] 1; Send-Mouse 0x202 $a[0] $a[1]
                 if ($do -eq 'twice') { Send-Mouse 0x203 $a[0] $a[1] 1; Send-Mouse 0x202 $a[0] $a[1] }
             }
-            drag {
+            { $_ -in 'drag', 'hold' } {
                 $x, $y, $x2, $y2 = [double[]]$a
                 Send-Mouse 0x200 $x $y; Send-Mouse 0x201 $x $y 1
                 for ($i = 1; $i -le 20; $i++) { Send-Mouse 0x200 ($x + ($x2 - $x) * $i / 20) ($y + ($y2 - $y) * $i / 20) 1; Start-Sleep -Milliseconds 15 }
-                Send-Mouse 0x202 $x2 $y2
+                if ($do -eq 'drag') { Send-Mouse 0x202 $x2 $y2 }
             }
             wheel { Send-Mouse 0x200 $a[0] $a[1]; Send-Mouse 0x20A $a[0] $a[1] ([int]$a[2] * 120 * 65536) }
             key {

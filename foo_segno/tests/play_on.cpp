@@ -65,6 +65,8 @@ TEST(play_on_lost, "REQ-CON-09: a device that Segno lost is said with the place 
     b.f.pointer(play_on);
     b.f.step(at_once);
     CHECK(b.f.tip().words == L"Play on: Pixel 9, offline");
+    b.segno.now.lost.reset();
+    CHECK(rows_of(b.segno) == L"*This PC Paused, Kitchen, "); // nobody has the music: it would play here
 }
 
 TEST(play_on_in_now_playing, "REQ-QUE-06: Play On is in the bar over Now Playing too, and opens downwards there") {

@@ -2,6 +2,7 @@
 
 #include "ui/buttons.h"
 #include "ui/links.h"
+#include "ui/music_handle.h"
 #include "ui/song_list.h"
 #include "ui/stars.h"
 #include "ui/steady_cover.h"
@@ -61,7 +62,8 @@ private:
     std::vector<song> m_songs;
     bool m_loaded = false, m_failed = false;
 
-    rect m_cover_place{}, m_title{}, m_line{};
+    rect m_title{}, m_line{};
+    music_handle m_cover_place;
     steady_cover m_cover;
     links m_artists;
     starts m_starts;
