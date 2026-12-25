@@ -130,6 +130,7 @@ TEST(menu_place, "FB-UI-05: a menu opens at the pointer or 8 clear of its button
     CHECK(is(place_menu({100, 300}, button, opens::by_left, in, 1), 892, 98) && is(place_menu({100, 300}, button, opens::by_middle, in, 1), 870, 98));
     CHECK(is(place_menu({300, 300}, button, opens::by_middle, in, 1), 692, 98));
     CHECK(is(place_menu({100, 300}, {100, 700, 140, 740}, opens::by_left, in, 1), 100, 392)); // above
+    CHECK(is(place_menu({100, 300}, {100, 400, 140, 440}, opens::above, in, 1), 70, 92) && is(place_menu({100, 300}, {100, 400, 140, 440}, opens::by_middle, in, 1), 70, 448));
     CHECK(is(place_menu({200, 300}, {200, 100, 280, 180}, opens::by_left, {{0, 0, 2000, 1600}}, 2), 200, 196));
 }
 

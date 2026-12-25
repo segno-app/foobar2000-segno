@@ -57,7 +57,7 @@ void song_list::playing(std::optional<size_t> index, wchar_t playing_mark) {
 }
 
 float song_list::height_of(const song_line& l) const {
-    return l.of == song_line::kind::song ? m_look.row : l.of == song_line::kind::disc ? disc_row : l.of == song_line::kind::single ? queue_single : queue_album + queue_album_above;
+    return l.of == song_line::kind::song ? m_look.row : l.of == song_line::kind::disc ? disc_row : l.of == song_line::kind::single ? m_look.single : queue_album + queue_album_above;
 }
 
 float song_list::lay(float left, float top, float wide) {

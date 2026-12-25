@@ -18,7 +18,7 @@ float until_next_second(const live& l, int64_t place) {
 player_bar::player_bar(const page_tools& t, std::function<void()> open_now_playing, std::function<void(const rect&)> open_play_on)
     : m_tools(t), m_open(std::move(open_now_playing)), m_song(*this),
       m_transport(t, {.play = player_play, .play_sign = 16, .sign = 16, .sign_quiet = 14, .button = player_button}),
-      m_wave(t, waveform::look::in_the_bar), m_output(t, true, std::move(open_play_on)) {
+      m_wave(t, waveform::look::in_the_bar), m_output(t, std::move(open_play_on)) {
     consist_of({&m_song, &m_transport, &m_wave, &m_output});
     changed(change::live);
 }
@@ -43,7 +43,7 @@ void player_bar::place(const rect& r) {
     m_gone = {left + 208, r.top, left + 248, r.bottom};
     m_wave.place(at(left + 262, y - player_wave_high / 2, wave, player_wave_high));
     m_all = at(left + 262 + wave + 14, r.top, 40, height(r));
-    m_output.lay(r.right - margin, y, narrow);
+    m_output.lay(r.right - margin, y, {.volume = narrow ? player_volume_narrow : player_volume, .speaker = 22, .play_on = 67, .button = device_high});
 }
 
 float player_bar::step(passed t) { return std::min(composite::step(t), until_next_second(m_tools.segno.live(), m_tools.segno.place())); }

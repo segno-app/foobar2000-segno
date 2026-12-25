@@ -78,7 +78,9 @@ private:
     void open_flyout(const rect& button, bool above, flyout_look look, flyout::maker make);
     bool close_flyout();        // true: there was one
     void use(tool which, const rect& button);
+    void hold(std::optional<tool> one); // the tool whose flyout or menu is open
     void open_djs(const rect& button);
+    void open_play_on(const rect& button);
     void save();                // the queue as a playlist
     void ask(question q);
     void show_menu(menu m, const rect& at, opens how);
@@ -127,7 +129,6 @@ private:
     top_bar m_top_bar;
     search_box m_search;
     bar_tools m_bar_tools;
-    now_playing_bar m_playing_bar;
     player_bar m_player_bar;
     queue_column m_queue;
     queue_edge m_edge;

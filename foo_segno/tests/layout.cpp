@@ -37,7 +37,6 @@ TEST(layout_beside, "REQ-QUE-01: in a wide panel the queue stands beside the pag
     CHECK(l.page.right == 1060 && l.queue.left == 1060 && l.queue.right == 1400);
     CHECK(l.page.top == 48 && l.page.bottom == 836 && l.queue.bottom == 836);
     CHECK(width(l.queue_edge) == 8 && centre(l.queue_edge).x == 1060);
-    CHECK(l.overlay.top == 48 && l.overlay.bottom == 900);
 }
 
 TEST(layout_over, "REQ-QUE-01: in a narrow panel the queue lies over the page, which keeps its width") {
@@ -55,7 +54,7 @@ TEST(layout_queue_way, "The queue comes in from the panel's edge; closed it leav
 TEST(layout_tiny, "A panel too small for everything gives no place a negative size") {
     for (const auto& [w, h] : {std::pair{1.f, 1.f}, {100.f, 60.f}, {200.f, 100.f}}) {
         const auto l = lay_out(w, h, queue_width(0, w), 1);
-        for (const auto& r : {l.top_bar, l.page, l.queue, l.queue_edge, l.player_bar, l.overlay}) CHECK(width(r) >= 0 && height(r) >= 0);
+        for (const auto& r : {l.top_bar, l.page, l.queue, l.queue_edge, l.player_bar}) CHECK(width(r) >= 0 && height(r) >= 0);
     }
 }
 

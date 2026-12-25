@@ -1,5 +1,6 @@
 #include "draw/painter.h"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -18,18 +19,15 @@ painter::painter() {
     };
     const wchar_t* const words = pick(L"Segoe UI Variable Text", L"Segoe UI");
     const wchar_t* const fine = pick(L"Segoe UI Variable Small", L"Segoe UI");
-    const wchar_t* const titles = pick(L"Segoe UI Variable Display", L"Segoe UI");
+    const wchar_t* const titles = m_titles = pick(L"Segoe UI Variable Display", L"Segoe UI");
     m_signs = pick(L"Segoe Fluent Icons", L"Segoe MDL2 Assets");
 
-    ComPtr<IDWriteInlineObject> dots;
     auto make = [&](type t, const wchar_t* family, float size, DWRITE_FONT_WEIGHT weight) {
         auto& f = m_formats[static_cast<size_t>(t)];
         m_write->CreateTextFormat(family, nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", &f);
         f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
         f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-        const DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER};
-        m_write->CreateEllipsisTrimmingSign(f.Get(), dots.ReleaseAndGetAddressOf());
-        f->SetTrimming(&trimming, dots.Get());
+        end_in_dots(f.Get());
     };
     make(type::mark, fine, 10, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     make(type::mark_large, fine, 12, DWRITE_FONT_WEIGHT_SEMI_BOLD);
@@ -44,8 +42,13 @@ painter::painter() {
     make(type::heading, titles, 22, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     make(type::welcome, titles, 32, DWRITE_FONT_WEIGHT_SEMI_BOLD);
     make(type::album_title, titles, 40, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    make(type::song_title_low, titles, 44, DWRITE_FONT_WEIGHT_BOLD);
-    make(type::song_title, titles, 60, DWRITE_FONT_WEIGHT_BOLD);
+}
+
+void painter::end_in_dots(IDWriteTextFormat* f) const {
+    const DWRITE_TRIMMING trimming{DWRITE_TRIMMING_GRANULARITY_CHARACTER};
+    ComPtr<IDWriteInlineObject> dots;
+    m_write->CreateEllipsisTrimmingSign(f, &dots);
+    f->SetTrimming(&trimming, dots.Get());
 }
 
 void painter::use(ID2D1DeviceContext* dc) {
@@ -161,15 +164,15 @@ void painter::boxes(std::span<const rect> all, float corner, const colour& top, 
     for (const rect& r : all) m_dc->FillRoundedRectangle({r, corner, corner}, brush.Get());
 }
 
-// Large letters stand a little closer.
-static float spacing_of(type t) { return t == type::song_title || t == type::song_title_low ? -1.2f : t == type::album_title ? -0.3f : 0.f; }
+static float spacing_of(type t) { return t == type::album_title ? -0.3f : 0.f; }
+
+void painter::note_cut(std::wstring_view s, const rect& r) {
+    m_cut_text = s;
+    m_cut_place = on_panel(r);
+}
 
 void painter::text(type t, std::wstring_view s, const rect& r, const colour& c, side at) {
-    if (m_look_at)
-        if (const rect here = on_panel(r); inside(here, *m_look_at) && text_width(t, s) > width(r) + 0.5f) {
-            m_cut_text = s;
-            m_cut_place = here;
-        }
+    if (m_look_at && inside(on_panel(r), *m_look_at) && text_width(t, s) > width(r) + 0.5f) note_cut(s, r);
     auto* const f = m_formats[static_cast<size_t>(t)].Get();
     if (spacing_of(t) != 0) { // only the largest titles, which stand at the left
         if (const auto l = layout_of(t, s, width(r), height(r))) m_dc->DrawTextLayout({r.left, r.top}, l.Get(), ink(c), D2D1_DRAW_TEXT_OPTIONS_CLIP);
@@ -198,6 +201,31 @@ std::vector<std::wstring> painter::lines(type t, std::wstring_view s, float w) c
     size_t from = 0;
     for (const auto& one : found) all.emplace_back(s.substr(from, one.length - one.trailingWhitespaceLength)), from += one.length;
     return all;
+}
+
+ComPtr<IDWriteTextLayout> painter::title(std::wstring_view s, float size, float w, float line, int lines) const {
+    ComPtr<IDWriteTextFormat> f;
+    m_write->CreateTextFormat(m_titles, nullptr, DWRITE_FONT_WEIGHT_BOLD, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"", &f);
+    f->SetWordWrapping(lines > 1 ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
+    f->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, line, line * 0.81f); // the same whatever font has the letters
+    end_in_dots(f.Get());
+    ComPtr<IDWriteTextLayout> layout;
+    ComPtr<IDWriteTextLayout1> spaced;
+    const auto count = static_cast<UINT32>(s.size());
+    m_write->CreateTextLayout(s.data(), count, f.Get(), w, line * static_cast<float>(lines) + 0.5f, &layout);
+    if (layout && SUCCEEDED(layout.As(&spaced))) spaced->SetCharacterSpacing(0, -0.02f * size, 0, {0, count}); // large letters stand a little closer
+    return layout;
+}
+
+void painter::text(IDWriteTextLayout* made, std::wstring_view s, const rect& r, const colour& c) {
+    if (!made) return;
+    if (m_look_at && inside(on_panel(r), *m_look_at)) {
+        UINT32 count = 0;
+        made->GetLineMetrics(nullptr, 0, &count);
+        std::vector<DWRITE_LINE_METRICS> found(count);
+        if (SUCCEEDED(made->GetLineMetrics(found.data(), count, &count)) && std::ranges::any_of(found, [](const DWRITE_LINE_METRICS& l) { return l.isTrimmed; })) note_cut(s, r);
+    }
+    m_dc->DrawTextLayout({r.left, r.top}, made, ink(c));
 }
 
 ComPtr<IDWriteTextLayout> painter::layout_of(type t, std::wstring_view s, float w, float h) const {

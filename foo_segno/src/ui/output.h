@@ -8,14 +8,19 @@
 
 namespace segno {
 
-// Where the music plays: Play On and this computer's volume, or in the place of both the other device that has it (REQ-QUE-06). At the
-// right end of the player bar, and in the bar over Now Playing.
+// Where the music plays: Play On and this computer's volume, or in the place of both the other device that has it (REQ-QUE-06). In the
+// player bar and in Now Playing's row.
 class output : public composite {
 public:
     // The button that was pressed: Play On opens at it.
-    output(const page_tools& t, bool in_player_bar, std::function<void(const rect&)> open);
+    output(const page_tools& t, std::function<void(const rect&)> open);
     void changed(change c);
-    void lay(float right, float middle, bool narrow);
+    struct measures {
+        float volume;           // how long it is
+        float speaker, play_on; // from there back to the middle of the speaker, and of Play On
+        float button;           // how large Play On is
+    };
+    void lay(float right, float middle, const measures& m);
     void draw_words(painter& p, const paints& c) override;
 
 private:
@@ -27,13 +32,10 @@ private:
         std::wstring words_of(int) const override;
         output& of;
     };
-    std::wstring name_to_show() const; // beside the device's sign
-
     const page_tools& m_tools;
-    const bool m_in_player_bar;
     const std::function<void(const rect&)> m_open;
     float m_right = 0, m_middle = 0;
-    bool m_narrow = false;
+    measures m_measures{};
     device_button m_device;
     volume m_volume;
 };

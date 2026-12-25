@@ -34,14 +34,13 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
           [this](question q) { ask(std::move(q)); }, [this](menu m, rect at) { show_menu(std::move(m), at, opens::by_left); },
           [this](const std::string& id) { forget_playlist(id); }, [this](bool dislike) { leave_album(dislike); }, m_leaving, m_alive},
       m_pages(make_page(m_tools, section::home), section::home),
-      m_now_playing(m_tools, [this] { show_now_playing(false); }), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
+      m_now_playing(m_tools, {.close = [this] { show_now_playing(false); }, .play_on = [this](const rect& at) { open_play_on(at); }, .use = [this](tool which, const rect& at) { use(which, at); }}), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
           [this](int stop) { set_focus(&m_sign_in, stop); }),
       m_top_bar(p, {.back = [this] { go(-1); }, .open = [this](section s) { open(s); }}),
       m_search(m_tools, {.entered = [this] { if (results()) results()->open_best(); }, .escaped = [this] { leave_search(); }, .clicked = [this] { set_focus(&m_search, 0); },
                             .changed = [this] { searched(); }, .key = [this](const key_press& k) { return search_key(k); }}),
-      m_bar_tools(m_tools, [this](tool which, const rect& at) { use(which, at); }),
-      m_playing_bar(m_tools, [this] { show_now_playing(false); }, [this](const rect& at) { open_flyout(at, false, devices_look(), [this] { return devices_of(m_tools.segno); }); }),
-      m_player_bar(m_tools, [this] { show_now_playing(true); }, [this](const rect& at) { open_flyout(at, true, devices_look(), [this] { return devices_of(m_tools.segno); }); }),
+      m_bar_tools(m_tools, tool::show_queue, [this](tool which, const rect& at) { use(which, at); }),
+      m_player_bar(m_tools, [this] { show_now_playing(true); }, [this](const rect& at) { open_play_on(at); }),
       m_queue(m_tools, [this](const rect& at) { open_djs(at); }),
       m_edge({.move = [this](float wider_by) { drag_queue(wider_by); }, .begin = [this] { m_drag_width = m_queue_width; },
           .finish = [this] { m_remember(m_memory); }, .reset = [this] { m_drag_width = 0, drag_queue(0), m_remember(m_memory); },
@@ -80,7 +79,6 @@ void frame::changed(change c) {
     }
     m_news.changed(c);
     m_now_playing.changed(c);
-    m_playing_bar.changed(c);
     m_player_bar.changed(c);
     m_queue.changed(c);
     m_pages.top().changed(c);
@@ -132,19 +130,19 @@ void frame::windows_colours_changed() { take_colours(); }
 // Later, in a message of its own: the menu has a loop that shows it, and the press that opens it is not over yet.
 void frame::show_menu(menu m, const rect& at, opens how) {
     m_tools.box->post(m_alive, [this, m = std::move(m), at, how, alive = std::weak_ptr(m_alive)] {
-        if (!m_tools.window) return m_bar_tools.hold({});
+        if (!m_tools.window) return hold({});
         const auto pixels = [&](float x) { return std::lround(x * m_painter.scale()); };
         RECT r{pixels(at.left), pixels(at.top), pixels(at.right), pixels(at.bottom)};
         MapWindowPoints(m_tools.window, nullptr, reinterpret_cast<POINT*>(&r), 2);
         const auto chosen = segno::show_menu(m_tools.window, r, how, m, colours(), with_keyboard() != nullptr);
-        if (!alive.expired()) m_bar_tools.hold({});
+        if (!alive.expired()) hold({});
         if (chosen) chosen(); // afterwards nothing of the frame is touched: it can be gone
     });
 }
 
 void frame::open_menu(const rect& button) {
-    m_bar_tools.hold(tool::menu);
-    show_menu(main_menu(m_tools), button, opens::by_middle);
+    hold(tool::menu);
+    show_menu(main_menu(m_tools), button, m_playing ? opens::above : opens::by_middle);
 }
 
 const paints& frame::colours() const { return (m_playing_way.x > 0.5f ? m_playing_colours : m_page_colours).to(); }
@@ -158,7 +156,7 @@ std::vector<part*> frame::parts() {
     if (m_flyout.seen()) return {&m_flyout};
     std::vector<part*> all;
     if (!m_signed_in) all = {&m_sign_in};
-    else if (m_playing) all = {&m_playing_bar, &m_bar_tools, &m_now_playing};
+    else if (m_playing) all = {&m_now_playing};
     else if (!m_memory.queue_open) all = {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_player_bar};
     else all = {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_edge, &m_queue, &m_player_bar};
     if (m_news.seen()) all.push_back(&m_news);
@@ -179,7 +177,7 @@ part* frame::find(point at) {
 
 void frame::take_up() {
     m_top_bar.show(m_pages.from(), m_pages.can_go(-1));
-    m_bar_tools.show(m_memory.queue_open && !m_playing);
+    m_bar_tools.show(m_memory.queue_open);
     // A window of its own lies over all that is drawn, so it is there only while the pages are. It shows what the results are for.
     if (m_signed_in && !m_playing && !m_dialog.seen()) m_search.open();
     else m_search.close();
@@ -310,7 +308,7 @@ void frame::open_flyout(const rect& button, bool above, flyout_look look, flyout
 bool frame::close_flyout() {
     if (!m_flyout.seen()) return false;
     m_flyout.close();
-    m_bar_tools.hold({});
+    hold({});
     come_back();
     return true;
 }
@@ -319,15 +317,24 @@ void frame::use(tool which, const rect& button) {
     switch (which) {
     case tool::menu: return open_menu(button);
     case tool::dj: open_djs(button); break;
-    case tool::queues: open_flyout(button, false, queues_look(), [this] { return queues_of(m_tools, [this] { save(); }); }); break;
+    case tool::queues: open_flyout(button, m_playing, queues_look(), [this] { return queues_of(m_tools, [this] { save(); }); }); break;
     default: return toggle_queue();
     }
-    m_bar_tools.hold(which);
+    hold(which);
+}
+
+void frame::hold(std::optional<tool> one) {
+    m_bar_tools.hold(m_playing ? std::nullopt : one);
+    m_now_playing.tools().hold(m_playing ? one : std::nullopt);
+}
+
+void frame::open_play_on(const rect& button) {
+    open_flyout(button, true, devices_look(), [this] { return devices_of(m_tools.segno); });
 }
 
 void frame::open_djs(const rect& button) {
     m_djs.load(m_alive, [this] { m_flyout.changed(); });
-    open_flyout(button, false, dj_list::look(), [this] { return m_djs.content(); });
+    open_flyout(button, m_playing, dj_list::look(), [this] { return m_djs.content(); });
 }
 
 void frame::save() {
@@ -413,20 +420,19 @@ void frame::arrange() {
     m_queue_over = l.queue_over;
     m_search.show(m_top_bar.lay(l.top_bar, dj_words(m_tools)), 0);
     m_bar_tools.lay(l.top_bar);
-    m_playing_bar.place(l.top_bar);
     m_pages.top().place(l.page);
     m_queue.lie_over_page(l.queue_over);
     m_queue.place(l.queue);
     m_edge.place(l.queue_edge);
     m_player_bar.place(l.player_bar);
-    m_now_playing.place(l.overlay);
+    m_now_playing.place({0, 0, m_w, m_h});
     m_sign_in.place({0, 0, m_w, m_h});
     m_flyout.place({0, 0, m_w, m_h});
     m_dialog.place({0, 0, m_w, m_h});
     // Over what it covers least: the foot of the page or of Now Playing, and on the sign-in page the free bar, beside the menu's button.
     constexpr float beside_menu = measure::bar_side + measure::button + measure::button_gap;
     if (!m_signed_in) m_news.lay(beside_menu, m_w - beside_menu, (measure::bar + measure::news_line) / 2);
-    else if (m_playing) m_news.lay(l.overlay.left, l.overlay.right, l.overlay.bottom - measure::news_up);
+    else if (m_playing) m_news.lay(0, m_w, m_h - measure::news_up);
     else m_news.lay(l.page.left, std::min(l.page.right, l.queue.left), l.page.bottom - measure::news_up);
 }
 
@@ -441,10 +447,10 @@ float frame::step(passed t) {
         arrange();
     }
     // Also what is just being covered: its movements end too. What is covered whole does nothing.
-    std::vector<part*> all{&m_news, &m_bar_tools};
+    std::vector<part*> all{&m_news};
     if (!m_signed_in) all.push_back(&m_sign_in);
-    if (m_signed_in && m_playing_way.x < 1) all.insert(all.end(), {&m_top_bar, &m_search, &m_pages.top(), &m_edge, &m_queue, &m_player_bar});
-    if (m_playing_way.x > 0) all.insert(all.end(), {&m_playing_bar, &m_now_playing});
+    if (m_signed_in && m_playing_way.x < 1) all.insert(all.end(), {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_edge, &m_queue, &m_player_bar});
+    if (m_playing_way.x > 0) all.push_back(&m_now_playing);
     if (m_flyout.seen()) all.push_back(&m_flyout);
     if (m_dialog.seen()) all.push_back(&m_dialog);
     return std::min({next_step(moving), m_covers.step(t), step_parts(t, all)});
@@ -483,6 +489,7 @@ bool frame::command(const key_press& k) {
     }
     return true;
 }
+
 // ---- Drawing ----------------------------------------------------------------------------------------------------------
 
 void frame::draw() {
@@ -528,8 +535,6 @@ void frame::draw_now_playing() {
     } else p.ground({0, 0, m_w, m_h});
     // Its words come when the ground has reached them.
     const painter::moved coming(p, std::clamp(2 * t - 1, 0.f, 1.f), 0, 0);
-    m_playing_bar.draw(p, c);
-    m_bar_tools.draw(p, c);
     m_now_playing.draw(p, c);
 }
 

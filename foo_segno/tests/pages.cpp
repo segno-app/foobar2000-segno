@@ -153,10 +153,10 @@ TEST(frame_now_playing, "Now Playing lies over the page: Esc and Back close it a
     CHECK(b.f.caption() != open && b.f.can_go(-1));
 }
 
-TEST(frame_now_playing_queue, "Show Queue in Now Playing closes it and shows the queue beside the page") {
+TEST(frame_now_playing_queue, "The key for the queue closes Now Playing and shows the queue beside the page") {
     bench b;
     b.f.show_now_playing(true);
-    b.click(show_queue_button);
+    b.f.command({'Q', true, true});
     CHECK(b.remembered.queue_open);
     CHECK(!b.f.key({VK_ESCAPE}));
 }
@@ -197,7 +197,7 @@ static void tabs(frame& f, int n) {
 }
 
 TEST(frame_nothing_plays, "FB-UI-06: a link or the stars that have the keyboard in Now Playing do nothing once nothing plays") {
-    for (const int stop : {10, 11, 12}) { // after seven in the bars, the waveform and the cover: artist, album, stars
+    for (const int stop : {3, 4, 5}) { // after closing and the cover: artist, album, stars
         bench b;
         sheet s(1400, 900);
         b.p.use(s.dc.Get());

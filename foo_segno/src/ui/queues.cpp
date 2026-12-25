@@ -25,7 +25,7 @@ static void draw_strip(painter& p, const paints& c, pictures& covers, const earl
         const rect cover = at(x, centre(r).y - strip_cover / 2, strip_cover, strip_cover);
         const bool here = !q.finished && static_cast<int>(i) == q.resume;
         {
-            const painter::moved faint(p, q.finished || static_cast<int>(i) < q.resume ? 0.38f : 1, 0, 0);
+            const painter::moved faint(p, q.finished || static_cast<int>(i) < q.resume ? played_album : 1, 0, 0);
             draw_picture(p, c, cover, covers, {one.cover});
         }
         if (!here) continue;

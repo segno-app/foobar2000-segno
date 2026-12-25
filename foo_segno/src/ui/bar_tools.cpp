@@ -13,6 +13,15 @@ void bar_tools::lay(const rect& all) {
     place({m_buttons.front().at.left, all.top, m_buttons.back().at.right, all.bottom});
 }
 
+void bar_tools::lay_row(float end, float middle, float apart, bool named) {
+    const float side = std::min(button, apart), words = named ? dj_words(m_tools) : 0;
+    for (int i = stops(); i-- > 0; end -= apart) {
+        if (static_cast<tool>(i) == tool::dj) end -= words;
+        m_buttons[i].at = at(end - side / 2, middle - side / 2, side + (static_cast<tool>(i) == tool::dj ? words : 0), side);
+    }
+    place({m_buttons.front().at.left, middle - side / 2, m_buttons.back().at.right, middle + side / 2});
+}
+
 std::wstring bar_tools::words_of(int index) const {
     switch (static_cast<tool>(index)) {
     case tool::menu: return L"Menu";
@@ -38,13 +47,13 @@ void bar_tools::draw(painter& p, const paints& c) {
         const auto one = static_cast<tool>(i);
         const bool on = one == tool::show_queue && m_queue_open;
         draw_plate(p, c, i, on || m_held == one);
-        const point middle{r.left + button / 2, centre(r).y};
+        const point middle{r.left + height(r) / 2, centre(r).y};
         if (one != tool::dj) {
             p.icon(signs[i], middle, sign, on ? c.ink : c.ink_button);
             continue;
         }
         draw_dj(p, dj::sign::waves, middle, c.ink_button);
-        if (width(r) > button && m_tools.segno.live().dj) p.text(type::body, m_tools.segno.live().dj->name, {r.left + button, r.top, r.right - device_gap, r.bottom}, c.ink_button);
+        if (width(r) > height(r) && m_tools.segno.live().dj) p.text(type::body, m_tools.segno.live().dj->name, {r.left + button, r.top, r.right - device_gap, r.bottom}, c.ink_button);
     }
 }
 

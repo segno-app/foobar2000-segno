@@ -23,8 +23,8 @@ param(
     [string]$Pictures = '.',
     [ValidateSet('Debug', 'Release')] [string]$Install, # puts this build into the test copy first; without -Foobar the build to show, usually Release
     # With or without movements, whatever Windows says. The others are for the invented music: Windows' light mode, 3,000 albums, a light cover that plays, an
-    # open queue, a DJ that plays, nothing queued, answers that come late or fail, another device that plays or was lost, and the sign-in page, also after Segno has signed this computer out.
-    [ValidateSet('moving', 'still', 'signed-out', 'refused', 'many', 'day', 'light', 'queue', 'slow', 'fails', 'elsewhere', 'lost', 'dj', 'empty')] [string[]]$Test = @()
+    # open queue, a DJ that plays, nothing queued, long names, answers that come late or fail, another device that plays or was lost, and the sign-in page, also after Segno has signed this computer out.
+    [ValidateSet('moving', 'still', 'signed-out', 'refused', 'many', 'day', 'light', 'queue', 'slow', 'fails', 'elsewhere', 'lost', 'dj', 'empty', 'long')] [string[]]$Test = @()
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing

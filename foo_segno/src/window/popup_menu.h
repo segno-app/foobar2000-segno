@@ -8,8 +8,8 @@
 
 namespace segno {
 
-// Where a menu opens: at a place, such as the pointer, or clear of a button, level with its left edge or in its middle.
-enum class opens { at, by_left, by_middle };
+// Where a menu opens: at a place, such as the pointer, or clear of a button, level with its left edge or in its middle, there also above it.
+enum class opens { at, by_left, by_middle, above };
 
 // Shows a menu as the pages look, for the music and for foobar2000's commands (FB-UI-05). Windows' own menus have neither our colours nor
 // signs, so it is drawn, in windows of its own that can leave the panel; what Windows' menus do for mouse, keyboard and screen readers

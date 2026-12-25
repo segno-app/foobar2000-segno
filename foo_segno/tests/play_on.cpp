@@ -7,7 +7,7 @@ using namespace segno;
 
 namespace {
 
-constexpr point play_on{1201, 868}, playing_play_on{1037, 24};
+constexpr point play_on{1201, 868}, playing_play_on{1051, 732};
 
 // Play On stands above its button, 300 wide and 8 from the panel's edge; its three rows are 44 high.
 constexpr point row(int n) { return {1200, 868 - 16 - 4 - 6 - 44 * (3 - static_cast<float>(n)) + 22}; }
@@ -69,7 +69,7 @@ TEST(play_on_lost, "REQ-CON-09: a device that Segno lost is said with the place 
     CHECK(rows_of(b.segno) == L"*This PC Paused, Kitchen, "); // nobody has the music: it would play here
 }
 
-TEST(play_on_in_now_playing, "REQ-QUE-06: Play On is in the bar over Now Playing too, and opens downwards there") {
+TEST(play_on_in_now_playing, "REQ-QUE-06, FB-UI-03: Play On is in Now Playing's row too") {
     bench b;
     b.f.show_now_playing(true);
     b.settle();
@@ -77,7 +77,7 @@ TEST(play_on_in_now_playing, "REQ-QUE-06: Play On is in the bar over Now Playing
     b.f.step(at_once);
     CHECK(b.f.tip().words == L"Play on: This PC");
     b.click(playing_play_on);
-    b.click({playing_play_on.x, 24 + 16 + 4 + 14 + 20 + 6 + 44 + 22});
+    b.click({playing_play_on.x, 732 - 18 - 8 - 6 - 44 - 22});
     CHECK(b.segno.count("on phone") == 1);
 }
 

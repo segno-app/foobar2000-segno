@@ -56,8 +56,7 @@ constexpr float player_song = 352, player_song_narrow = 190;
 constexpr float player_narrow = 1300;  // in a narrower panel song, waveform and volume give way
 constexpr float player_others = 752;   // what all but the waveform takes then
 constexpr float player_volume = 100, player_volume_narrow = 64;
-constexpr float device_high = 32, device_more = 83; // Play On, and how much wider than the volume it is while another device plays
-constexpr float device_side = 10, device_gap = 8, device_least = 68, device_name = 100; // in Now Playing as wide as the name
+constexpr float device_high = 32, device_side = 10, device_gap = 8; // Play On
 
 // The results of a search
 constexpr float result_high = 64, result_least = 280, result_picture = 52, result_side = 12, result_gap = 16, result_row_gap = 4;
@@ -89,14 +88,16 @@ constexpr float best_gap = 18, best_most = 116;
 
 // Now Playing. The caption above the panel counts in what is shared out.
 constexpr float caption = 32;
-constexpr float playing_top = 60, playing_cover_most = 600, playing_words_least = 340, playing_words_most = 500;
+constexpr float playing_top = 40;          // from the panel's edge to the cover, which stands in the middle of its room
+constexpr float playing_cover_most = 680, playing_cover_least = 110, playing_words_least = 340, playing_words_most = 560;
 constexpr float playing_side = 40, playing_gap = 72, playing_gap_narrow = 48, playing_narrow = 1200;
 constexpr float playing_low = 440;         // in a narrower column the song's title is smaller
-constexpr float playing_others = 204;      // of the height: all but cover and waveform
-constexpr float playing_controls = 56, playing_controls_gap = 26, playing_apart = 88;
-constexpr float playing_play = 60, playing_button = 44;
-constexpr float playing_wave_share = 0.196f, playing_wave_least = 80, playing_wave_most = 196;
-constexpr float playing_volume_gap = 18;
+constexpr float playing_artist = 30, playing_album = 24, playing_list_gap = 14, playing_single = 52;
+constexpr float playing_row = 84;          // times, buttons and tools, between the cover and the waveform
+constexpr float playing_play = 58, playing_inner = 60, playing_outer = 112; // from Play to Previous and Next, to Shuffle and Repeat
+constexpr float playing_tool = 40, playing_tool_narrow = 32;               // from one to the next
+constexpr float playing_volume = 100, playing_volume_narrow = 56, playing_volume_gap = 36, playing_volume_gap_narrow = 24;
+constexpr float playing_wave_share = 0.14f, playing_wave_least = 72, playing_wave_most = 136;
 
 // The sign-in page: a form in the middle, its top a little above that of an equal share
 constexpr float sign_in_wide = 360, sign_in_high = 530, sign_in_least = 84, sign_in_share = 0.36f;
@@ -169,6 +170,8 @@ constexpr float scroll_bar_width = 4, scroll_bar_least = 36;
 constexpr float scroll_bar_rest = 1.2f;  // seconds that it stays after the last movement
 
 constexpr float cover_fade = 0.12f;      // seconds that a cover takes to come in
+// How strong what has played is beside what is to come: a song in Now Playing, and an album in the row of covers of an earlier queue.
+constexpr float played_song = 0.5f, played_album = 0.38f;
 
 // The corners of a cover this wide (design guide §4).
 constexpr float cover_corner(float side) { return side < 48 ? 4.f : side < 120 ? 6.f : 8.f; }

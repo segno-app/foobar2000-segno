@@ -18,7 +18,6 @@ frame_layout lay_out(float w, float h, float queue_wide, float queue_open) {
     const float top = std::min(bar, h), foot = std::max(top, h - player);
     l.top_bar = {0, 0, w, top};
     l.player_bar = {0, foot, w, h};
-    l.overlay = {0, top, w, h};
     l.queue_over = w < queue_over;
     const float edge = std::max(0.f, w - queue_wide * queue_open);
     l.queue = {edge, top, edge + queue_wide, foot};

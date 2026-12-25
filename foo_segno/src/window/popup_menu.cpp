@@ -58,7 +58,7 @@ RECT box(LONG x, LONG y, SIZE of) { return {x, y, x + of.cx, y + of.cy}; }
 
 RECT place_menu(SIZE of, const RECT& at, opens how, const rooms& in, float px) {
     const LONG away = how == opens::at ? 0 : std::lround(menu_away * px);
-    const LONG y = one_of(at.bottom + away, at.top - away - of.cy, of.cy, down(in, px));
+    const LONG under = at.bottom + away, over = at.top - away - of.cy, y = how == opens::above ? one_of(over, under, of.cy, down(in, px)) : one_of(under, over, of.cy, down(in, px));
     if (how == opens::at) return box(one_of(at.left, at.right - of.cx, of.cx, across(in, px)), y, of);
     return box(pushed(how == opens::by_left ? at.left : (at.left + at.right - of.cx) / 2, of.cx, across(in, px)), y, of);
 }

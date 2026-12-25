@@ -48,8 +48,8 @@ TEST(menu_rating, "FB-UI-05, REQ-QUE-09: the ratings are in a menu of their own 
 
 TEST(rating_of_album_only, "FB-UI-10: Now Playing and the playing song's menu offer a rating while an album plays, and none for a song that stands alone") {
     bench b;
-    now_playing page(b.f.tools(), [] {});
-    page.place({0, 48, 1400, 900});
+    now_playing page(b.f.tools(), {});
+    page.place({0, 0, 1400, 900});
     const auto rates = [&](change c = change::live) {
         page.changed(c);
         bool stars = false;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "draw/scroller.h"
+#include "look/measures.h"
 #include "ui/marked_cover.h"
 #include "ui/page.h"
 
@@ -30,6 +31,7 @@ public:
         float number, length;           // widths of their columns
         float played = 1;               // how strong the songs before the playing one are
         float cover = 36;               // of a single song
+        float single = measure::queue_single; // the height of its row
         bool cover_waits = false;       // a click on it plays only once ▶ is there, as on a number
     };
     struct actions {

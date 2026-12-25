@@ -213,7 +213,7 @@ TEST(dj_skips_in_now_playing, "REQ-QUE-07: in Now Playing too the key and the bu
     b.f.command({VK_RIGHT, true, true});
     const auto offered = [&] { // somewhere in the line of Play
         for (float x = 700; x < 1000; x += 20)
-            if (tip_at(b, {x, 640}).starts_with(L"Skip album")) return true;
+            if (tip_at(b, {x, 732}).starts_with(L"Skip album")) return true;
         return false;
     };
     CHECK(b.segno.count("skip album") == 1 && !offered());

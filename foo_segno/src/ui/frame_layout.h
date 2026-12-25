@@ -15,7 +15,6 @@ float queue_width(float chosen, float panel_width);
 
 struct frame_layout {
     rect top_bar, page, queue, queue_edge, player_bar;
-    rect overlay;           // Now Playing and the sign-in page: all below the top bar
     bool queue_over = false; // the queue lies over the page instead of beside it
 };
 // queue_open: 0 to 1, for the queue's way in and out.

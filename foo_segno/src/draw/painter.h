@@ -14,8 +14,7 @@ namespace segno {
 
 // The kinds of text in use. Sizes are in painter.cpp.
 enum class type {
-    mark, mark_large, minor, facts, body, strong, row, row_strong, shelf_title, title, heading, welcome, album_title,
-    song_title_low, song_title, count
+    mark, mark_large, minor, facts, body, strong, row, row_strong, shelf_title, title, heading, welcome, album_title, count
 };
 enum class side { left, middle, right };
 
@@ -67,6 +66,9 @@ public:
     void text(type t, std::wstring_view s, const rect& r, const colour& c, side at = side::left);
     float text_width(type t, std::wstring_view s) const;
     std::vector<std::wstring> lines(type t, std::wstring_view s, float w) const; // a longer text, broken to this width
+    // For headline.h: a title of any size, broken to at most so many lines of this height, the last of which ends in dots.
+    ComPtr<IDWriteTextLayout> title(std::wstring_view s, float size, float w, float line, int lines) const;
+    void text(IDWriteTextLayout* made, std::wstring_view s, const rect& r, const colour& c); // s: what it was made of
     // Which text at this place of the panel does not fit and is cut, for its tooltip: known after the next drawing, else empty.
     void look_at(std::optional<point> place) { m_look_at = place, m_cut_text.clear(); }
     const std::wstring& cut_text() const { return m_cut_text; }
@@ -97,13 +99,15 @@ private:
     ID2D1Brush* ground_brush();
     IDWriteTextFormat* sign_format(float size);
     ComPtr<IDWriteTextLayout> layout_of(type t, std::wstring_view s, float w, float h) const;
+    void end_in_dots(IDWriteTextFormat* f) const;
+    void note_cut(std::wstring_view s, const rect& r); // see look_at()
 
     ComPtr<ID2D1Factory1> m_factory; // the context's own
     ComPtr<IDWriteFactory3> m_write;
     std::array<ComPtr<IDWriteTextFormat>, static_cast<size_t>(type::count)> m_formats;
     ComPtr<IDWriteTextFormat> m_sign;
     float m_sign_size = 0;
-    const wchar_t* m_signs = nullptr; // the icon font
+    const wchar_t *m_signs = nullptr, *m_titles = nullptr; // the fonts of icons and of large titles
 
     ComPtr<ID2D1DeviceContext> m_dc;
     ComPtr<ID2D1SolidColorBrush> m_ink;
