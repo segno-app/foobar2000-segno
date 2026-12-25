@@ -318,7 +318,7 @@ void painter::ground_circle(point middle, float radius) { m_dc->FillEllipse({mid
 
 void painter::ground_strip(float left, float right, float full, float clear, float strength) {
     // Over a picture only the opacity counts.
-    const auto from = m_flat ? m_flat->d2d(strength) : D2D1_COLOR_F{0, 0, 0, strength};
+    const auto from = m_flat.value_or(colour::exactly({})).d2d(strength);
     const D2D1_GRADIENT_STOP stops[] = {{0, from}, {1, {from.r, from.g, from.b, 0}}};
     ComPtr<ID2D1GradientStopCollection> collection;
     ComPtr<ID2D1LinearGradientBrush> mask;

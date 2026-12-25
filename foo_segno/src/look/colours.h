@@ -37,7 +37,7 @@ extern const cover_palette standard_playing; // Now Playing's before there is a 
 struct paints {
     colour ground;
     colour ink, ink_secondary, ink_faint, ink_button, ink_sign, ink_quiet, ink_off; // sign: Previous and Next; quiet: Shuffle and Repeat, off
-    colour accent, accent_text, on_accent; // the accent is for signs and for what is filled; words have the ink
+    colour accent, accent_text, on_accent; // the accent is for signs and for what is filled; accent_text is the ink but in Now Playing
     colour chosen;                 // the sign of Shuffle and Repeat, on
     colour round, round_pointed, on_round, on_round_line; // the main button and what is on it; line: between the halves of Play
     colour pill, pill_pointed;     // the button beside it; also a main button that cannot be used

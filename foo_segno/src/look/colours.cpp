@@ -161,6 +161,7 @@ paints page_paints(const cover_palette& of) {
 paints now_playing_paints(const cover_palette& c) {
     if (high_contrast()) return desktop_paints();
     paints p = made_of(c);
+    p.accent_text = p.accent; // the names there have it
     p.shade = clear(black, 0.42f);
     return p;
 }
@@ -176,6 +177,7 @@ void put_tile(paints& on, const std::optional<cover_palette>& playing) {
 paints on_over(const paints& p) {
     paints made = p;
     made.ground = p.over;
+    made.accent_text = p.ink;
     made.plate = made.row = p.over_row;
     return made;
 }

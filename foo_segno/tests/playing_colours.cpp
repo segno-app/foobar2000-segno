@@ -65,7 +65,8 @@ TEST(paint_table, "FB-UI-02, FB-UI-03: every paint is a share of the ink, by the
     CHECK(strength(dark.cover_edge) == 14 && same(dark.cover_edge, 0xFFFFFF) && strength(light.cover_edge) == 16 && same(light.cover_edge, 0));
     CHECK(strength(dark.field) == 9 && strength(blue.field) == 9 && same(light.field, 0xFFFFFF));
     CHECK(same(dark.fault, 0xFF99A4) && same(light.fault, 0xB3261E) && blue.fault == blue.ink);
-    CHECK(strength(now_playing_paints(standard_playing).shade) == 42);
+    const paints playing = now_playing_paints(standard_playing), over = on_over(playing);
+    CHECK(strength(playing.shade) == 42 && playing.accent_text == playing.accent && over.accent_text == playing.ink);
 }
 
 TEST(words_readable, "FB-UI-03: words have 4.5 : 1 on every cover's page, the second ink also on the plate of a row, and only a page's ground gives way for it") {

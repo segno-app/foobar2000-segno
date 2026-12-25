@@ -20,9 +20,9 @@ constexpr GUID guid_details_folded = {0x8322fe0b, 0x1176, 0x4993, {0xb4, 0x69, 0
 constexpr GUID guid_album_order = {0x35d4ad6e, 0xeb2d, 0x4601, {0xbf, 0xb8, 0x2c, 0x8c, 0x23, 0x53, 0x53, 0x13}};
 constexpr GUID guid_pages = {0x6c1e7f52, 0x0b8d, 0x4a35, {0x9e, 0x47, 0x2d, 0xb1, 0x58, 0xc3, 0x70, 0xe6}};
 constexpr GUID guid_segno_branch = {0x2f94d3a8, 0x71c6, 0x4be0, {0x8a, 0x1d, 0xe5, 0x39, 0x04, 0x6f, 0xb2, 0xc7}};
-constexpr GUID guid_pages_as[] = {{0xb05a2e91, 0x4d3f, 0x47c8, {0xa6, 0x72, 0x1c, 0x8e, 0xf0, 0x95, 0x3b, 0xd4}},
-                                  {0x93d7c16e, 0xe82a, 0x4f09, {0xb4, 0x5b, 0x67, 0x20, 0xda, 0x1f, 0x8c, 0x3e}},
-                                  {0x4e8b60f7, 0x359c, 0x42d1, {0x97, 0xe8, 0xb3, 0x4a, 0x76, 0x0d, 0xc5, 0x21}}};
+constexpr GUID guid_pages_as_windows = {0xb05a2e91, 0x4d3f, 0x47c8, {0xa6, 0x72, 0x1c, 0x8e, 0xf0, 0x95, 0x3b, 0xd4}};
+constexpr GUID guid_pages_dark = {0x93d7c16e, 0xe82a, 0x4f09, {0xb4, 0x5b, 0x67, 0x20, 0xda, 0x1f, 0x8c, 0x3e}};
+constexpr GUID guid_pages_light = {0x4e8b60f7, 0x359c, 0x42d1, {0x97, 0xe8, 0xb3, 0x4a, 0x76, 0x0d, 0xc5, 0x21}};
 
 cfg_var_modern::cfg_bool cfg_queue_open(guid_queue_open, false);
 cfg_var_modern::cfg_int cfg_queue_width(guid_queue_width, 0); // logical pixels, 0: the usual width
@@ -47,9 +47,9 @@ std::set<segno::panel_window*> panels; // those that are there
 // Preferences > Advanced > Display > Segno (FB-UI-02). The SDK's own entries tell nobody that they changed.
 class pages_entry : public advconfig_entry_checkbox_v2 {
 public:
-    pages_entry(const char* name, page_modes mode) : m_name(name), m_mode(mode) {}
+    pages_entry(const char* name, const GUID& id, page_modes mode) : m_name(name), m_id(id), m_mode(mode) {}
     void get_name(pfc::string_base& out) override { out = m_name; }
-    GUID get_guid() override { return guid_pages_as[m_mode]; }
+    GUID get_guid() override { return m_id; }
     GUID get_parent() override { return guid_segno_branch; }
     double get_sort_priority() override { return static_cast<double>(m_mode); }
     bool is_radio() override { return true; }
@@ -64,10 +64,12 @@ public:
 
 private:
     const char* const m_name;
+    const GUID m_id;
     const page_modes m_mode;
 };
 advconfig_branch_factory g_segno_branch("Segno", guid_segno_branch, advconfig_entry::guid_branch_display, 0);
-service_factory_single_t<pages_entry> g_pages_as_windows("Pages dark or light as Windows", as_windows), g_pages_dark("Dark pages", dark), g_pages_light("Light pages", light);
+service_factory_single_t<pages_entry> g_pages_as_windows("Pages dark or light as Windows", guid_pages_as_windows, as_windows);
+service_factory_single_t<pages_entry> g_pages_dark("Dark pages", guid_pages_dark, dark), g_pages_light("Light pages", guid_pages_light, light);
 
 // Main thread only. Columns UI makes it and holds a reference to it while its window exists.
 class panel : public uie::container_uie_window_v3 {
