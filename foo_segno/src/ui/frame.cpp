@@ -460,6 +460,7 @@ void frame::show_now_playing(bool on) {
     if (on == m_playing || !m_signed_in) return;
     let_go();
     const auto change = [this, on] {
+        if (on && !m_way.leaving(m_now_playing.number())) m_now_playing.unfold(); // one that only turns round keeps its waveform
         m_playing = on;
         if (on) m_now_playing.shown();
     };

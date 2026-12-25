@@ -58,6 +58,12 @@ void waveform::go_over() {
     m_way = 0;
 }
 
+// Values that come later rise then: until they are there nothing stands above the floor.
+void waveform::rise() {
+    m_before.clear();
+    m_way = 0;
+}
+
 std::vector<float> waveform::heights() const {
     auto all = in_parts(m_values, bars());
     for (float& v : all) v = v * v * v; // loud and quiet parts stand apart

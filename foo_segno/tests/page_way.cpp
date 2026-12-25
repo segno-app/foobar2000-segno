@@ -262,6 +262,41 @@ TEST(playing_covers_nothing, "FB-UI-07: beside the circle nothing of Now Playing
     b.p.use(nullptr);
 }
 
+TEST(playing_waveform, "FB-UI-07: each time that Now Playing opens its waveform rises from nothing, from left to right, and with animations off it is there") {
+    way_bench b;
+    const auto high = [&](float part) { // of the highest of the bars there
+        const int x = static_cast<int>(part * 1400);
+        int y = 899;
+        const auto bars = [&] {
+            for (int i = 1; i < 28; ++i)
+                if (b.s.red(x + i, y) != b.s.red(x, y)) return true;
+            return false;
+        };
+        while (y > 500 && bars()) --y;
+        return 899 - y;
+    };
+    for (int time = 0; time < 2; ++time) {
+        b.f.show_now_playing(true);
+        b.go(0.4f);
+        const int left = high(0.1f), right = high(0.9f);
+        b.go(1);
+        CHECK(high(0.1f) > 40 && std::abs(left - high(0.1f)) < 12 && high(0.9f) > 40 && right < high(0.9f) / 2);
+        b.f.show_now_playing(false);
+        b.go(1);
+    }
+    b.f.show_now_playing(true);
+    b.f.step(at_once);
+    b.draw();
+    const int there = high(0.9f);
+    b.go(1);
+    CHECK(there > 40 && there == high(0.9f));
+    b.f.show_now_playing(false);
+    b.go(0.04f);
+    b.f.show_now_playing(true); // it only turns round
+    b.go(0.3f);
+    CHECK(high(0.9f) == there);
+}
+
 TEST(page_cover_leans, "FB-UI-07: a cover that leans when it is left comes upright on its way, and flies out flat under the mouse") {
     way_bench b;
     b.press(centre(b.cover()));

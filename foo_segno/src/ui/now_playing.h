@@ -39,6 +39,7 @@ public:
     std::optional<shown_cover> large() const override;
     std::wstring name() const override { return L"Now Playing"; }
     void shown() override;     // it opens: the list shows the playing song
+    void unfold() { m_wave.rise(); } // from nothing. The circle begins in the waveform, so it has reached it at once.
     void changed(change c) override;
     void place(const rect& area) override;
     float step(passed t) override;
