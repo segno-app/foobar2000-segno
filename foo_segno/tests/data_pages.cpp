@@ -1,13 +1,10 @@
+#include "bench.h"
 #include "list_page.h"
-#include "test.h"
-#include "ui/frame.h"
 
 #include <stdexcept>
 #include <thread>
 
 using namespace segno;
-
-constexpr passed at_once{0, true};
 
 TEST(box_from_thread, "What another thread posts runs only when the UI thread takes it, in order") {
     int rings = 0;
@@ -62,12 +59,9 @@ TEST(box_throws, "A letter that throws does not take the next one with it") {
 }
 
 // A frame with an album's page opened from Albums.
-struct album_frame {
-    painter p;
-    frame f{p, std::make_shared<post_box>([] {}), {}, [](const frame_memory&) {}, true};
+struct album_frame : bench {
     list_page* list = nullptr;
     album_frame() {
-        f.resize(1400, 900);
         f.open(section::albums);
         auto made = std::make_unique<list_page>();
         list = made.get();
@@ -78,7 +72,6 @@ struct album_frame {
         const std::vector words{p.text_width(type::strong, L"Home"), p.text_width(type::strong, L"Artists"), p.text_width(type::strong, L"Albums")};
         return centre(lay_out_bar({0, 0, 1400, 48}, words).sections[2]);
     }
-    void click(point at) { f.press(at, false), f.release(at), f.step(at_once); }
 };
 
 TEST(album_from_section, "A click on Albums leads from an album's page to all albums, and Back to the album") {
@@ -144,8 +137,8 @@ TEST(focus_to_new_page, "FB-UI-06: after the keyboard opened a page it is on tha
     CHECK(next->stop() == 0 && a.list->stop() == -1);
     a.f.go(-1);
     CHECK(a.list->stop() == 0);
-    a.f.go(-1); // the page of all albums has no stop: the next one is the player bar's cover, which opens Now Playing
-    CHECK(a.f.key({VK_RETURN}) && a.f.key({VK_ESCAPE}));
+    a.f.go(-1); // all albums: the first of the orders, which is chosen already
+    CHECK(a.f.key({VK_RETURN}) && a.times == 0);
 }
 
 TEST(focus_kept, "FB-UI-06: a window that loses the keyboard and gets it back has it at the same place") {

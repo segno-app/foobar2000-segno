@@ -8,9 +8,9 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 
 $colour = 'ColorF\b|D2D1_COLOR_F\b|\bRGB\s*\(|\bfrom_rgb\b|GetSysColor|\b0x([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\b'
-$found = Get-ChildItem "$repo\foo_segno\src" -Recurse -Include *.h, *.cpp | Where-Object { $_.FullName -notlike '*\look\colours.*' } |
+$found = Get-ChildItem "$repo\foo_segno\src" -Recurse -Include *.h, *.cpp | Where-Object { $_.FullName -notlike '*\look\*colours.*' } |
     Select-String -Pattern $colour | Where-Object { $_.Line -notmatch 'constexpr GUID' }
-if ($found) { $found | ForEach-Object { "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }; throw 'Only look\colours.cpp may make a colour' }
+if ($found) { $found | ForEach-Object { "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }; throw 'Only look\colours.cpp and look\cover_colours.cpp may make a colour' }
 
 foreach ($configuration in 'Release', 'Debug') {
     & "$PSScriptRoot\build.ps1" -Configuration $configuration -DepsDir $DepsDir

@@ -12,6 +12,7 @@ class buttons : public part {
 public:
     float step(passed t) override;
     void hover(std::optional<point> at) override;
+    hint tip() const override;
     bool press(point at, bool twice) override;
     void drag(point at) override { hover(at); }
     void release(point at) override;
@@ -22,16 +23,21 @@ public:
 protected:
     explicit buttons(size_t count) : m_buttons(count) {}
 
-    struct button {
+    struct entry {
         rect at{};
         bool on = true; // off: it is there, but cannot be used now
         spring hover{0, 30};
     };
-    std::vector<button> m_buttons; // in reading order, never more or fewer
+    std::vector<entry> m_buttons; // in reading order, never more or fewer
 
     // What is under the button's sign: pointed at, chosen, and the frame while the keyboard is on it.
     void draw_plate(painter& p, const paints& c, int index, bool chosen) const;
+    // Over a button with a look of its own, while it is pointed at.
+    void draw_pointed(painter& p, int index, const rect& r, float corner, const colour& c) const;
+    // A word in a row of them, one of which is chosen and has the short bar under it.
+    void draw_tab(painter& p, const paints& c, int index, const wchar_t* word, bool marked) const;
     virtual void pressed(int index) = 0;
+    virtual std::wstring words_of(int /*index*/) const { return {}; } // for the tooltip
 
 private:
     int find(point at) const;

@@ -1,0 +1,73 @@
+#include "ui/facts.h"
+
+#include <array>
+
+namespace segno {
+namespace {
+
+constexpr std::array months{L"January", L"February", L"March", L"April", L"May", L"June", L"July", L"August", L"September", L"October", L"November", L"December"};
+
+std::tm day_of(std::time_t t) {
+    std::tm d{};
+    localtime_s(&d, &t);
+    return d;
+}
+
+std::wstring minutes_and_seconds(int64_t seconds) {
+    const auto rest = std::to_wstring(seconds % 60);
+    return std::to_wstring(seconds / 60) + (rest.size() < 2 ? L":0" : L":") + rest;
+}
+
+} // namespace
+
+std::wstring song_length(int64_t ms) { return minutes_and_seconds((ms + 500) / 1000); }
+std::wstring place_in_song(int64_t ms) { return minutes_and_seconds(ms / 1000); }
+
+std::wstring long_length(int64_t ms) {
+    const int64_t minutes = (ms + 30000) / 60000;
+    if (minutes < 60) return std::to_wstring(minutes) + L"m";
+    return std::to_wstring(minutes / 60) + L"h " + std::to_wstring(minutes % 60) + L"m";
+}
+
+std::wstring count_of(int n, const wchar_t* one) { return std::to_wstring(n) + L" " + one + (n == 1 ? L"" : L"s"); }
+
+std::wstring month(int64_t when) {
+    const std::tm d = day_of(when / 1000);
+    return std::wstring(months[d.tm_mon]).substr(0, 3) + L" " + std::to_wstring(1900 + d.tm_year);
+}
+
+std::wstring gone_by(int64_t when, std::time_t now) {
+    const std::time_t then = when / 1000;
+    std::tm a = day_of(then), b = day_of(now);
+    const std::tm day = a;
+    // Whole days between the two, by the calendar: at noon no change of the clock matters.
+    a.tm_hour = b.tm_hour = 12;
+    a.tm_min = b.tm_min = a.tm_sec = b.tm_sec = 0;
+    const auto days = static_cast<int>((std::mktime(&b) - std::mktime(&a) + 43200) / 86400);
+    if (days <= 0) return L"today";
+    if (days == 1) return L"yesterday";
+    if (days < 7) return std::to_wstring(days) + L" days ago";
+    if (days < 14) return L"a week ago";
+    if (days < 30) return std::to_wstring(days / 7) + L" weeks ago";
+    const std::wstring in = std::wstring(L"in ") + months[day.tm_mon];
+    return day.tm_year == b.tm_year ? in : in + L" " + std::to_wstring(1900 + day.tm_year);
+}
+
+int year_of(const album& a) { return a.original_year ? a.original_year : a.year; }
+
+std::wstring album_line(const album& a) {
+    return joined({year_of(a) ? std::to_wstring(year_of(a)) : L"", a.media, a.edition, a.song_count ? count_of(a.song_count, L"song") : L"",
+        a.duration ? long_length(a.duration) : L""});
+}
+
+std::wstring joined(std::initializer_list<std::wstring> facts) {
+    std::wstring all;
+    for (const auto& f : facts) {
+        if (f.empty()) continue;
+        if (!all.empty()) all += L" · ";
+        all += f;
+    }
+    return all;
+}
+
+} // namespace segno

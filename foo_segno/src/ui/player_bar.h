@@ -1,22 +1,50 @@
 #pragma once
 
 #include "ui/buttons.h"
+#include "ui/steady_cover.h"
+#include "ui/transport.h"
+#include "ui/volume.h"
+#include "ui/waveform.h"
 
 #include <functional>
 
 namespace segno {
 
-// The bar at the foot of every page. Its cover opens Now Playing.
-class player_bar : public buttons {
+float until_next_second(const live& l, int64_t place); // when the time beside the waveform changes; never while nothing plays
+// The speaker beside the volume, or in the place of both the name of the other device that plays (REQ-QUE-06).
+void draw_where_it_plays(painter& p, const paints& c, const live& l, const rect& volume);
+
+// The bar at the foot of every page: the song, whose cover opens Now Playing, the buttons, the waveform and the volume (REQ-QUE-06).
+class player_bar : public composite {
 public:
-    explicit player_bar(std::function<void()> open_now_playing) : buttons(1), m_open(std::move(open_now_playing)) {}
+    player_bar(const page_tools& t, std::function<void()> open_now_playing);
+    void changed(change c);
+
     void place(const rect& area) override;
-    void draw(painter& p, const paints& c) override;
-    point cover() const { return centre(m_buttons[0].at); }
+    float step(passed t) override;
+    void draw_words(painter& p, const paints& c) override;
+    point cover() const { return centre(m_cover_place); }
 
 private:
-    void pressed(int) override { m_open(); }
-    std::function<void()> m_open;
+    struct song : buttons {
+        explicit song(player_bar& b) : buttons(1), of(b) {}
+        void lay(const rect& area) { place(area), m_buttons[0].at = area; }
+        void draw(painter& p, const paints& c) override;
+        void pressed(int) override { of.m_open(); }
+        // Only over the cover: beside it a cut title has its own.
+        void hover(std::optional<point> at) override { buttons::hover(at), on_cover = at && inside(of.m_cover_place, *at); }
+        hint tip() const override { return on_cover ? hint{L"Show Now Playing (Ctrl+Alt+N)", of.m_cover_place} : hint{}; }
+        player_bar& of;
+        bool on_cover = false;
+    };
+    const page_tools& m_tools;
+    const std::function<void()> m_open;
+    rect m_cover_place{}, m_gone{}, m_all{}; // the times: of what has gone, of the whole song
+    song m_song;
+    steady_cover m_cover;
+    transport m_transport;
+    waveform m_wave;
+    volume m_volume;
 };
 
 } // namespace segno

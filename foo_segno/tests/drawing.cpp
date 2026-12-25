@@ -1,53 +1,14 @@
+#include "bench.h"
 #include "draw/cover.h"
 #include "draw/cover_cache.h"
 #include "draw/ground.h"
 #include "draw/scroller.h"
 #include "list_page.h"
 #include "look/measures.h"
-#include "test.h"
-#include "ui/frame.h"
+#include "sheet.h"
 #include "window/surface.h"
 
-#include <d3d11.h>
-
 using namespace segno;
-
-constexpr passed at_once{0, true};
-
-// A picture in memory, drawn by Windows' software device, so that it is the same on every machine.
-struct sheet {
-    ComPtr<ID2D1DeviceContext> dc;
-    ComPtr<ID2D1Bitmap1> target, copy;
-    D2D1_MAPPED_RECT seen{};
-
-    sheet(UINT w, UINT h) {
-        ComPtr<ID3D11Device> d3d;
-        ComPtr<IDXGIDevice> dxgi;
-        ComPtr<ID2D1Factory1> factory;
-        ComPtr<ID2D1Device> device;
-        D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION, &d3d, nullptr, nullptr);
-        d3d.As(&dxgi);
-        D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, IID_PPV_ARGS(&factory));
-        factory->CreateDevice(dxgi.Get(), &device);
-        device->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &dc);
-        const auto format = D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED);
-        dc->CreateBitmap({w, h}, nullptr, 0, D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET, format), &target);
-        dc->CreateBitmap({w, h}, nullptr, 0, D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, format), &copy);
-        dc->SetTarget(target.Get());
-    }
-    template <class F>
-    void draw(F f) {
-        if (seen.bits) copy->Unmap();
-        dc->BeginDraw();
-        dc->Clear();
-        f();
-        CHECK(SUCCEEDED(dc->EndDraw()));
-        copy->CopyFromBitmap(nullptr, target.Get(), nullptr);
-        copy->Map(D2D1_MAP_OPTIONS_READ, &seen);
-    }
-    int red(int x, int y) const { return seen.bits[y * seen.pitch + x * 4 + 2]; }
-    int green(int x, int y) const { return seen.bits[y * seen.pitch + x * 4 + 1]; }
-};
 
 static ComPtr<ID2D1Bitmap1> grey_cover(painter& p) {
     const std::vector<uint32_t> pixels(size_t{64} * 64, 0xFF808080);
@@ -60,7 +21,7 @@ TEST(cover_shape, "Design guide §4: a cover has round corners by its size, and 
     sheet s(220, 220);
     p.use(s.dc.Get());
     const auto bits = grey_cover(p);
-    s.draw([&] { draw_cover(p, page_paints(standard_album), {10, 10, 210, 210}, bits.Get()); });
+    s.draw([&] { draw_cover(p, page_paints(standard_album), {10, 10, 210, 210}, bits.Get(), true); });
     CHECK(s.red(10, 10) == 0 && s.red(209, 209) == 0); // outside the corner
     CHECK(s.red(100, 100) == 0x80);
     CHECK(s.red(100, 10) > 0x85 && s.red(100, 12) == 0x80); // the edge is one pixel
@@ -70,7 +31,7 @@ TEST(cover_missing, "Design guide §4: a missing cover is a quiet tile with a si
     painter p;
     sheet s(100, 100);
     p.use(s.dc.Get());
-    s.draw([&] { draw_cover(p, page_paints(standard_album), {0, 0, 100, 100}, nullptr); });
+    s.draw([&] { draw_cover(p, page_paints(standard_album), {0, 0, 100, 100}, nullptr, true); });
     const int tile = s.red(15, 50);
     int signs = 0;
     for (int y = 30; y < 70; ++y)
@@ -118,37 +79,40 @@ TEST(covers_device, "Covers of a graphics device that is gone are asked for agai
     }
 }
 
-TEST(page_colours, "FB-UI-02: a page brings its own colours, also when they come late, and Back brings back those before") {
-    painter p;
-    sheet s(1200, 700);
-    p.use(s.dc.Get());
-    frame f(p, nullptr, {}, [](const frame_memory&) {}, true);
-    f.resize(1200, 700);
+TEST(page_colours, "FB-UI-02, REQ-COL-01: a page brings its own colour, also when it comes late, and other pages have the playing album's") {
+    bench b;
+    sheet s(1400, 900);
+    b.p.use(s.dc.Get());
     const auto open = [&] {
         auto made = std::make_unique<list_page>();
         auto* const list = made.get();
-        f.tools().open(std::move(made));
+        b.f.tools().open(std::move(made));
         return list;
     };
-    const auto accent = [&](list_page* list) {
-        f.step(at_once);
-        s.draw([&] { f.draw(); });
+    const auto accent_of = [&](list_page* list) {
+        b.settle();
+        s.draw([&] { b.f.draw(); });
         return list->painted;
     };
+    const auto raw = [&](const char* id) { return colours_of(*std::ranges::find(b.segno.all, id, &album::id)->accent).raw; };
     auto* const first = open();
-    first->own.raw = standard_album.on_accent;
-    CHECK(accent(first) == standard_album.on_accent);
+    CHECK(accent_of(first) == raw("a-red")); // it plays
+    first->own = {page_colour::own, {}, b.segno.all[4].accent};
+    CHECK(accent_of(first) == raw("a-06"));
     auto* const second = open();
-    CHECK(accent(second) == standard_album.raw);
-    second->own.raw = standard_album.backdrop; // late
-    f.step({0.1f});
-    s.draw([&] { f.draw(); });
-    CHECK(second->painted != standard_album.raw && second->painted != standard_album.backdrop); // on its way
-    CHECK(accent(second) == standard_album.backdrop);
-    f.go(-1);
-    CHECK(accent(first) == standard_album.on_accent);
+    second->own.kind = page_colour::loading;
+    CHECK(accent_of(second) == raw("a-06")); // the old one stays
+    second->own = {page_colour::own, {}, b.segno.all[0].accent};
+    b.f.step({0.01f}); // tells which page is in front
+    b.segno.pass(0.03);
+    b.box->deliver();
+    b.f.step({0.1f});
+    s.draw([&] { b.f.draw(); });
+    CHECK(second->painted != raw("a-06") && second->painted != raw("a-light")); // on its way
+    CHECK(accent_of(second) == raw("a-light"));
+    b.f.go(-1);
+    CHECK(accent_of(first) == raw("a-06"));
 }
-
 TEST(strips, "FB-Q-02: a list fades into the ground at an end where it goes on, and only there") {
     painter p;
     sheet s(200, 200);
@@ -158,7 +122,7 @@ TEST(strips, "FB-Q-02: a list fades into the ground at an end where it goes on, 
     scroller list;
     list.place({20, 0, 180, 200}, 1000);
     auto picture = [&] {
-        g.lay(p, c, 200, 200);
+        g.lay(p, c, 200, 200, page_light(200, 200));
         p.ground({0, 0, 200, 200});
         list.begin(p);
         p.box({20, -1000, 180, 1000}, 0, c.ink);
@@ -182,7 +146,7 @@ TEST(ground_light, "The ground is flat at the top, where the caption goes on, an
     p.use(s.dc.Get());
     ground g;
     s.draw([&] {
-        g.lay(p, page_paints(standard_album), 800, 800);
+        g.lay(p, page_paints(standard_album), 800, 800, page_light(800, 800));
         p.ground({0, 0, 800, 800});
     });
     CHECK(std::abs(s.green(100, 0) - s.green(700, 0)) <= 1);
@@ -190,9 +154,46 @@ TEST(ground_light, "The ground is flat at the top, where the caption goes on, an
     CHECK(s.green(272, 799) < 15);
 }
 
-TEST(whole_frame, "Every state of the frame draws, on one device after another") {
+TEST(ground_flat, "FB-UI-03: Now Playing's ground is the cover's own colour everywhere, but for the shadow under the cover") {
     painter p;
-    frame f(p, nullptr, {.queue_open = true}, [](const frame_memory&) {}, true);
+    sheet s(800, 800);
+    p.use(s.dc.Get());
+    ground g;
+    s.draw([&] {
+        g.lay(p, now_playing_paints(standard_now_playing), 800, 800, {.shaded = {100, 100, 300, 300}});
+        p.ground({0, 0, 800, 800});
+    });
+    const auto is_ground = [&](int x, int y) { return s.red(x, y) == 22 && s.green(x, y) == 23; };
+    for (int i = 0; i < 800; i += 7) CHECK(is_ground(i, 0) && is_ground(799, i) && is_ground(i, 799) && is_ground(i, 500));
+    CHECK(s.green(200, 305) < 20);
+}
+
+TEST(shadow_ends, "FB-UI-03: the shadow on the flat ground has no straight steps: one colour gives way to the next pixel by pixel") {
+    painter p;
+    sheet s(800, 800);
+    p.use(s.dc.Get());
+    ground g;
+    auto colours = standard_now_playing;
+    std::swap(colours.ground, colours.ink); // light, where the steps show
+    s.draw([&] {
+        g.lay(p, now_playing_paints(colours), 800, 800, {.shaded = {250, 250, 550, 550}});
+        p.ground({0, 0, 800, 800});
+    });
+    const int flat = s.green(5, 5);
+    int mixed = 0;
+    for (int x = 195; x < 215; ++x) { // the shadow's end, along the cover's middle
+        int own = 0;
+        for (int y = 380; y < 430; ++y) own += s.green(x, y) == flat;
+        mixed += own > 0 && own < 50;
+    }
+    CHECK(mixed > 5);
+    for (int i = 0; i < 800; i += 7) CHECK(s.green(i, 60) == flat && s.green(60, i) == flat && s.green(740, i) == flat);
+}
+
+TEST(whole_frame, "Every state of the frame draws, on one device after another") {
+    bench b({.queue_open = true}, true, 1200, 700);
+    painter& p = b.p;
+    frame& f = b.f;
     for (int device = 0; device < 2; ++device) {
         sheet s(1200, 700);
         p.use(s.dc.Get());

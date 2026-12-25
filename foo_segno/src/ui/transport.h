@@ -1,0 +1,32 @@
+#pragma once
+
+#include "ui/buttons.h"
+#include "ui/page.h"
+
+namespace segno {
+
+// Shuffle, Previous, Play, Next and Repeat, for the player bar and for Now Playing (design guide §11).
+class transport : public buttons {
+public:
+    struct look {
+        float play, play_sign; // the disc and its sign
+        float sign, sign_quiet; // Previous and Next; Shuffle and Repeat
+        float button;           // the places of all but Play
+        bool own_look = false;  // Now Playing: Play grows under the mouse, and an option that is on has a dot
+    };
+    transport(const page_tools& t, look l) : buttons(5), m_tools(t), m_look(l) {}
+    // Where the middle of each stands.
+    void lay(const rect& area, float play_x, float inner, float outer);
+    void follow(); // the live queue has changed
+
+    void draw(painter& p, const paints& c) override;
+
+private:
+    enum { shuffle, previous, play, next, repeat };
+    void pressed(int index) override;
+    std::wstring words_of(int index) const override;
+    const page_tools& m_tools;
+    const look m_look;
+};
+
+} // namespace segno

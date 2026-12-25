@@ -44,7 +44,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 |---|---|---|
 | FB-UI-01 | The component draws its pages itself with Direct2D and DirectWrite, in one Columns UI panel. foobar2000 and Columns UI have no controls for covers, pages and movement in the look of the Segno apps. | V |
 | FB-UI-02 | Pages are quiet: nearly black, with one album colour in its fixed jobs. | V |
-| FB-UI-03 | Now Playing is the exception: the whole panel takes the colours of the playing cover, and the song's waveform is the seek bar. A song without a waveform has a plain bar. | V |
+| FB-UI-03 | Now Playing is the exception: the whole panel takes the colours of the playing cover, one flat ground with ink and one accent, and the song's waveform is the seek bar. A song without a waveform has a plain bar. | V |
 | FB-UI-04 | The queue's width changes by dragging its edge. Width and visibility are remembered. | V |
 | FB-UI-05 | A right click opens a Windows menu for the music under the pointer. | V |
 | FB-UI-06 | Every action can be reached by keyboard, foobar2000's own shortcuts keep working outside text fields, and a screen reader is told names and states. | V, H |
@@ -60,7 +60,8 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-PLY-02 | foobar2000's Play, Pause, Stop, Next, Previous and seek commands and the media keys control the live queue while music from Segno plays here. | S, H |
 | FB-PLY-03 | When the user starts a file of their own, it plays, and the live queue is paused at its place. It is never changed by that. | T, S |
 | FB-PLY-04 | A file of the user's own gives way to a start on this computer and to Play On from another device. It does not give way when Play is pressed on another device: that start fails there. | T, S |
-| FB-PLY-05 | The user's own playlists are never changed. | T |
+| FB-PLY-05 | The user's own playlists are never changed. Segno's songs stand in a playlist of the component, "Segno", which nobody can edit and which is gone when foobar2000 closes. | T, S |
+| FB-PLY-06 | What the user has put into foobar2000's own playback queue stays there, and plays after the live queue's last song. foobar2000 itself empties it when the user starts a file by hand. | T, S |
 
 ## 5. Speed and quality
 

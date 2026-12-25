@@ -1,3 +1,4 @@
+#include "foobar2000/the_service.h"
 #include "ui/frame.h"
 #include "window/panel_window.h"
 
@@ -15,7 +16,7 @@ constexpr GUID guid_queue_width = {0x0751862d, 0x858f, 0x481a, {0xa4, 0x79, 0x61
 cfg_var_modern::cfg_bool cfg_queue_open(guid_queue_open, false);
 cfg_var_modern::cfg_int cfg_queue_width(guid_queue_width, 0); // logical pixels, 0: the usual width
 
-// scripts/drive.ps1 sets FOO_SEGNO_TEST to words: steered, moving and still are panel_options, signed-out shows the sign-in page.
+// scripts/drive.ps1 sets FOO_SEGNO_TEST to words, for panel_options: steered, moving and still.
 bool test_word(std::wstring_view word) {
     wchar_t value[64]{};
     GetEnvironmentVariableW(L"FOO_SEGNO_TEST", value, static_cast<DWORD>(std::size(value)));
@@ -58,13 +59,13 @@ private:
     segno::panel_options options(HWND wnd) {
         return {
             .make =
-                [](segno::painter& p, std::shared_ptr<segno::post_box> box) {
+                [wnd](segno::painter& p, std::shared_ptr<segno::post_box> box) {
                     const segno::frame_memory memory{cfg_queue_open.get(), static_cast<float>(cfg_queue_width.get())};
                     auto remember = [](const segno::frame_memory& m) {
                         cfg_queue_open.set(m.queue_open);
                         cfg_queue_width.set(static_cast<int64_t>(m.queue_width));
                     };
-                    return std::make_unique<segno::frame>(p, std::move(box), memory, remember, !test_word(L"signed-out"));
+                    return std::make_unique<segno::frame>(p, the_service(), std::move(box), wnd, memory, remember);
                 },
             .shortcut =
                 [this](WPARAM key) {

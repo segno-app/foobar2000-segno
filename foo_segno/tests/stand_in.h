@@ -1,0 +1,111 @@
+#pragma once
+
+#include "segno/service.h"
+
+#include <deque>
+#include <map>
+
+// A Segno for tests and pictures: invented music, answers that come late, fail or are gone, and a song that plays, on a clock that the
+// test moves. It is in the test program only.
+class stand_in : public segno::service {
+public:
+    explicit stand_in(int album_count = 27, bool signed_in = true);
+
+    // Time goes on: the song, and the answers whose time has come.
+    void pass(double seconds);
+    double delay = 0.02; // seconds until an answer comes
+    enum class mood { answers, fails, gone };
+    mood library = mood::answers, pictures = mood::answers, waveforms = mood::answers;
+
+    // What the pages did: "play a-red 2 0", "seek 1000", "cover red 320".
+    std::vector<std::string> done;
+    int count(std::string_view start) const;
+    void tell(segno::change c);
+
+    std::vector<segno::album> all;
+    segno::live now;
+    void start(size_t album, int song, int64_t ms, bool playing);
+    std::wstring said; // the notice
+    segno::connection state;
+    bool refused = false; // Segno has signed this computer out
+    segno::sign_in_fault fault = segno::sign_in_fault::none; // of the next sign-in
+
+    segno::connection connection() const override { return state; }
+    const segno::live& live() const override { return now; }
+    int64_t place() const override { return static_cast<int64_t>(m_place); }
+    std::optional<segno::accent> colour() const override { return state == segno::connection::signed_out ? std::nullopt : m_colour; }
+    std::wstring notice() const override { return said; }
+    rated_album rated() const override { return m_rated; }
+    void listen(life l, std::function<void(segno::change)> f) override { m_listeners.push_back({std::move(l), std::move(f)}); }
+
+    void sign_in(std::wstring address, std::wstring user, std::wstring password, life, std::function<void(segno::sign_in_fault)>) override;
+    void cancel_sign_in() override { done.push_back("cancel"); }
+    void sign_out() override;
+    bool signed_out_there() const override { return refused; }
+    void try_again() override { done.push_back("try again"); }
+
+    void albums(segno::album_order, life, segno::done<segno::album_list>) override;
+    void shelf(segno::album_order, int count, life, segno::done<segno::album_list>) override;
+    void artists(life, segno::done<std::vector<segno::artist>>) override;
+    void playlists(life, segno::done<std::vector<segno::playlist>>) override;
+    void album(std::string id, life, segno::done<segno::album_page>) override;
+    void artist(std::string id, life, segno::done<segno::artist_page>) override;
+    void search(std::wstring, life, segno::done<segno::search_results>) override {}
+    void cover(const segno::cover_id&, int side, life, segno::done<std::vector<uint32_t>>) override;
+    void waveform(std::string song_id, life, segno::done<std::vector<float>>) override;
+
+    void press(button) override;
+    void play_here() override { done.push_back("play here"); }
+    void seek(int64_t ms) override;
+    void jump(size_t index) override;
+    void play(music, size_t index, int64_t ms) override;
+    void play_next(music) override {}
+    void append(music) override {}
+    void insert(music, size_t) override {}
+    void remove(std::vector<size_t>) override {}
+    void move(std::vector<size_t>, size_t) override {}
+    void shuffle(bool on) override;
+    void repeat(enum segno::live::repeat r) override;
+    void play_on(std::string) override {}
+    void rate(std::string album_id, int rating, int was) override;
+
+    void showing(const segno::cover_id&, std::optional<segno::accent>) override;
+    void showing_playing() override;
+    void showing_loading() override {} // the colour stays until the page has one
+
+    float volume() const override { return m_volume; }
+    void set_volume(float v) override { m_volume = v; }
+    void preferences() override { done.push_back("preferences"); }
+    void main_menu(int, int) override { done.push_back("menu"); }
+
+private:
+    struct letter {
+        double at;
+        life to;
+        std::function<void()> give;
+    };
+    void later(life to, std::function<void()> give);
+    template <class T, class F>
+    void give(mood m, life to, segno::done<T> f, F make);
+    segno::album* find(std::string_view id);
+    void set_song(int row, int64_t ms);
+    std::vector<segno::album> sorted(segno::album_order o) const;
+
+    double m_time = 0, m_place = 0;
+    std::deque<letter> m_letters;
+    struct listener {
+        life of;
+        std::function<void(segno::change)> f;
+    };
+    std::vector<listener> m_listeners;
+    std::vector<segno::song> m_queue; // what now.entries point to
+    std::optional<segno::accent> m_colour;
+    bool m_colour_of_page = false;
+    rated_album m_rated{};
+    float m_volume = 0.68f;
+};
+
+// The invented music, and its covers as pixels, drawn by Windows' own software device.
+const std::vector<segno::album>& invented_albums();
+std::vector<segno::song> invented_songs(const segno::album& a);
+std::vector<uint32_t> invented_cover(const std::string& name, int side); // nothing: there is no such picture

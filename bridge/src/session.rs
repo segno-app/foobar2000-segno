@@ -39,17 +39,44 @@ pub struct SignIn {
 /// The core counts its starts from 1 in every session. The component gets numbers that no other session has, so a
 /// late event of an old one is none of the new one.
 const STARTS: u64 = 1 << 32;
-/// The current and the next song, and some before them that foobar2000 may still have open.
+/// Of other songs than the one that plays: the next one, and some that foobar2000 may still have open.
 const KEPT: usize = 16;
 
-/// The songs that foobar2000 may open, the newest last.
+/// The songs that foobar2000 may open: the last ones, and every start of the song that plays. After a pause the core
+/// gives it a new start, but foobar2000 goes on in the file that it opened for an older one.
 #[derive(Default)]
-struct Songs(Mutex<Vec<(u64, Arc<dyn Media>)>>);
+struct Songs {
+    /// The newest last.
+    starts: Vec<(u64, Arc<dyn Media>)>,
+    playing: u64,
+}
+
+impl Songs {
+    fn get(&self, start: u64) -> Option<&Arc<dyn Media>> {
+        self.starts.iter().find(|(known, _)| *known == start).map(|(_, media)| media)
+    }
+
+    fn add(&mut self, start: u64, media: Arc<dyn Media>) {
+        self.starts.push((start, media));
+        let playing = self.get(self.playing).cloned();
+        let plays = playing.as_ref().and_then(|media| media.song());
+        let stays = |(start, media): &(u64, Arc<dyn Media>)| {
+            *start == self.playing || (plays.is_some() && media.song() == plays)
+        };
+        let others = self.starts.iter().filter(|one| !stays(one)).count();
+        let mut too_many = others.saturating_sub(KEPT);
+        self.starts.retain(|one| {
+            let goes = too_many > 0 && !stays(one);
+            too_many -= usize::from(goes);
+            !goes
+        });
+    }
+}
 
 struct Foobar {
     callbacks: Callbacks,
     gate: Arc<Gate>,
-    songs: Arc<Songs>,
+    songs: Arc<Mutex<Songs>>,
     first: u64,
 }
 
@@ -82,11 +109,7 @@ impl Foobar {
             is_flac: item.media.is_flac(),
             gain_db: item.gain_db,
         };
-        let mut songs = lock(&self.songs.0);
-        songs.retain(|(known, _)| *known != start);
-        songs.push((start, item.media));
-        let too_many = songs.len().saturating_sub(KEPT);
-        songs.drain(..too_many);
+        lock(&self.songs).add(start, item.media);
         song
     }
 }
@@ -94,12 +117,11 @@ impl Foobar {
 impl Player for Foobar {
     fn send(&self, command: Command) {
         let command = match command {
-            Command::Load { current, next, at_ms, fades_in } => Do::Load {
-                current: self.song(current),
-                next: next.map(|next| self.song(next)),
-                ms: at_ms,
-                fades_in,
-            },
+            Command::Load { current, next, at_ms, fades_in } => {
+                let current = self.song(current);
+                lock(&self.songs).playing = current.start;
+                Do::Load { current, next: next.map(|next| self.song(next)), ms: at_ms, fades_in }
+            }
             Command::SetNext(next) => Do::Next { next: next.map(|next| self.song(next)) },
             Command::Seek { ms } => Do::Seek { ms },
             Command::Stop => Do::Stop,
@@ -141,7 +163,7 @@ pub struct Session {
     /// With connections of its own, for the sign-out after the core has ended.
     pub http: Http,
     tell: Mutex<Option<Tell>>,
-    songs: Arc<Songs>,
+    songs: Arc<Mutex<Songs>>,
     first: u64,
     updates: Arc<Gate>,
     player: Arc<Gate>,
@@ -166,7 +188,7 @@ impl Session {
             user_id: sign_in.user_id,
         };
         let (songs, updates, player) =
-            (Arc::<Songs>::default(), Arc::<Gate>::default(), Arc::<Gate>::default());
+            (Arc::<Mutex<Songs>>::default(), Arc::<Gate>::default(), Arc::<Gate>::default());
         let first = number * STARTS;
         let foobar = Foobar { callbacks, gate: player.clone(), songs: songs.clone(), first };
         let clock = Arc::new(SystemClock::default());
@@ -191,7 +213,7 @@ impl Session {
     }
 
     pub fn song(&self, start: u64) -> Option<Arc<dyn Media>> {
-        lock(&self.songs.0).iter().find(|(known, _)| *known == start).map(|(_, media)| media.clone())
+        lock(&self.songs).get(start).cloned()
     }
 
     /// `false`: not a start of this session, or an unknown kind.
@@ -207,7 +229,10 @@ impl Session {
             (3, None) if start == 0 => Event::NextIs(None),
             (3, Some(start)) => Event::NextIs(Some(start)),
             (4, Some(from)) => match of_core(value) {
-                Some(to) => Event::Advanced { from, to },
+                Some(to) => {
+                    lock(&self.songs).playing = value;
+                    Event::Advanced { from, to }
+                }
                 None => return false,
             },
             (5, Some(start)) => Event::Ended(start),

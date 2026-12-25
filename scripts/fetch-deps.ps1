@@ -13,8 +13,12 @@ $deps = @(
     @{ Into = 'SDK-2026-12-03'; Url = 'https://www.foobar2000.org/downloads/SDK-2026-12-03.7z'
        Sha256 = '76C028CA824EF3FFD8F1339EA98C9CCEEBFCE7F47AA5416AE0CDEE7277E26150' }
     # Columns UI's panels (0BSD). It includes the foobar2000 SDK from the folder above its own.
-    @{ Into = 'SDK-2026-12-03\columns_ui-sdk'; Url = 'https://github.com/reupen/columns_ui-sdk/releases/download/v8.1.0/columns_ui-sdk-8.1.0.7z'
+    @{ Into = 'SDK-2026-12-03\columns_ui-sdk'
+       Url = 'https://github.com/reupen/columns_ui-sdk/releases/download/v8.1.0/columns_ui-sdk-8.1.0.7z'
        Sha256 = '4544057DF51C8A208CF645F00CD76F1A4CD8DF5907B56CE48D98B4AECC062A55' }
+    # Reads and writes the bridge's JSON (MIT): neither Windows nor the SDKs have anything for it in C++.
+    @{ Into = 'json-3.12.0'; Url = 'https://github.com/nlohmann/json/releases/download/v3.12.0/include.zip'
+       Sha256 = 'B8CB0EF2DD7F57F18933997C9934BB1FA962594F701CD5A8D3C2C80541559372' }
 )
 
 New-Item -ItemType Directory -Force $DepsDir | Out-Null
@@ -30,7 +34,7 @@ foreach ($d in $deps) {
     $part = Join-Path $DepsDir 'unpacking'
     if (Test-Path $part) { Remove-Item -Recurse -Force $part }
     New-Item -ItemType Directory $part | Out-Null
-    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $part # Windows' own, which reads .7z
+    & "$env:SystemRoot\System32\tar.exe" -xf $archive -C $part # Windows' own, which reads .7z and .zip
     if ($LASTEXITCODE -ne 0) { throw "tar could not unpack $archive" }
     Move-Item $part $target
     Remove-Item $archive

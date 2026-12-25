@@ -5,7 +5,8 @@ A component that makes [foobar2000](https://www.foobar2000.org) for Windows a pl
 server in a window that the component draws itself, foobar2000 plays the music, and the live queue is shared with every
 other device that is signed in.
 
-**It is at the beginning: there is nothing to install yet.**
+**It is at the beginning.** It plays and shows the library and the live queue. Search, right click menus, Play On, editing the
+queue and support for screen readers are missing, and there is no release: build it yourself.
 
 ## How it fits together
 
@@ -15,7 +16,7 @@ other device that is signed in.
 | foobar2000 | Decodes and plays the songs |
 | [Columns UI](https://github.com/reupen/columns_ui) | Gives the component its place in foobar2000's window |
 | This component, `foo_segno` (C++) | Draws the pages with Direct2D and connects the three |
-| `bridge/` (Rust) | Segno Core as a DLL with a C interface, `bridge/include/segno_bridge.h`. It ships beside the component |
+| `bridge/` (Rust) | Segno Core as a DLL with a C interface, `bridge/include/segno_bridge.h`. It must lie beside the component |
 
 ## Documents
 
@@ -29,22 +30,29 @@ other device that is signed in.
 
 ## Building
 
-It needs Visual Studio 2022 or its Build Tools with C++, and [rustup](https://rustup.rs) for the bridge.
+It needs Visual Studio 2022 or its Build Tools with C++, and [rustup](https://rustup.rs) for the bridge. The first build also
+fetches the Rust crates and Segno Core.
 
 ```powershell
 scripts\fetch-deps.ps1   # once: the SDKs, at a fixed version and checksum
-scripts\build.ps1        # the component, into out\Release
-scripts\check.ps1        # builds everything of the component twice and runs its tests
+scripts\build.ps1        # everything, and the package out\foo_segno.fb2k-component
+scripts\check.ps1        # builds it as Release and Debug and runs the tests
 ```
 
-The bridge is built in `bridge/` with `cargo build --release --locked`, which gives `target/release/segno_bridge.dll` and its
-import library `segno_bridge.dll.lib`. Its first build fetches the crates and Segno Core.
+foobar2000 installs the package from its preferences, under Components. Then choose the panel "Segno" in Columns UI's layout.
+
+Pass on only what `build.ps1` makes: a DLL from a plain `cargo build` names the folders it was built in. Two builds in one folder
+at the same time break each other.
+
+`scripts\drive.ps1` shows the panel with made-up music, without foobar2000 and without a server. It can also steer the component
+in a portable foobar2000 and take pictures.
 
 | Project in `foo_segno/` | What it holds |
 |---|---|
 | `foo_segno_ui` | A static library with everything that is drawn. It knows nothing of foobar2000 |
-| `foo_segno` | The component itself: the panel, and the way to foobar2000 |
-| `foo_segno_tests` | The unit tests |
+| `foo_segno` | The component itself: the panel, foobar2000 as the player, and the service that connects both with the bridge |
+| `foo_segno_tests` | The unit tests, and the panel with made-up music |
+
 ## Taking part
 
 Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) says when a change is ready.

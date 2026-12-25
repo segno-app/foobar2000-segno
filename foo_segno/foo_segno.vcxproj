@@ -8,14 +8,16 @@
   <Import Project="..\build\segno.props" />
   <ItemDefinitionGroup>
     <ClCompile>
-      <AdditionalIncludeDirectories>$(Fb2kSdkDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(Fb2kSdkDir);$(JsonDir);$(SegnoRoot)bridge\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>NOMINMAX=;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>$(Fb2kSdkDir)\foobar2000\shared\shared-x64.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(Fb2kSdkDir)\foobar2000\shared\shared-x64.lib;crypt32.lib;windowscodecs.lib;iphlpapi.lib;powrprof.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="src\foobar2000\*.cpp" />
+    <ClCompile Include="src\foobar2000\*.cpp;src\segno\*.cpp" />
+    <ClInclude Include="src\foobar2000\*.h;src\segno\*.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="foo_segno_ui.vcxproj">

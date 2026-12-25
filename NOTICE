@@ -6,7 +6,10 @@ The component is built with these, which are not part of this repository:
 foobar2000 SDK, Copyright (c) Peter Pawlowski, under the BSD-like licence in its sdk-license.txt.
 pfc, part of that SDK, Copyright (C) Peter Pawlowski, under the zlib-like licence in its pfc-license.txt.
 Columns UI SDK (https://github.com/reupen/columns_ui-sdk), under the Zero-Clause BSD licence.
+JSON for Modern C++ (https://github.com/nlohmann/json), Copyright (c) 2013-2025 Niels Lohmann, under the MIT licence.
 Segno Core (https://github.com/segno-app/segno-desktop), Copyright 2026 The Segno Authors, under the Apache License 2.0,
 and the Rust crates it needs, each named with its version in bridge/Cargo.lock and under its own licence.
+The Rust standard library (https://github.com/rust-lang/rust), Copyright (c) The Rust Project Contributors, under the MIT licence or
+the Apache License 2.0, with parts under licences of their own.
 
 A package of the component carries the licence texts of all of them.

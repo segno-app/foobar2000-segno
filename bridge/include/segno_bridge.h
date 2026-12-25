@@ -163,6 +163,9 @@ bool segno_start(segno_bridge* bridge, const char* sign_in);
  * { "ask": "signOut" }
  *     { revoked }. Ends the core, then revokes the token. False: it may still be valid at Segno. It cannot be cancelled;
  *     only segno_close ends it early. Wait for the answer before the next segno_start.
+ * { "ask": "revoke", address, token }
+ *     { revoked }: the same for a "signIn" that nobody waits for any more and that was never started. Neither can this be
+ *     cancelled, and it leaves whoever is signed in alone.
  *
  * { "ask": "albumsStart", order }
  *     { albums, headings, total }: the first 120, to show until the whole list is there.
@@ -236,7 +239,7 @@ bool segno_request(segno_bridge* bridge, uint64_t number, const char* request);
 
 /*
  * True: the answer of this request will be segno_cancelled. False: it has its answer, gets it at this moment, or is a
- * "signOut". What a request changes at Segno can be done all the same.
+ * "signOut" or a "revoke". What a request changes at Segno can be done all the same.
  */
 bool segno_cancel(segno_bridge* bridge, uint64_t number);
 
@@ -301,7 +304,7 @@ bool segno_player_event(segno_bridge* bridge, int32_t kind, uint64_t start, uint
 
 /*
  * The bytes of a song that a command named, as Segno has the file. A song can be opened more than once. Null when it is
- * none of the last 16.
+ * none of the last 16. All starts of the song that plays can be opened as long as it does, however often it was paused.
  * One thread at a time, but segno_stream_cancel comes from any, and segno_stream_close comes last. Size, read and seek
  * may wait for the network: not in a callback. After segno_close, or a sign-out, a stream that waits is broken; it still
  * has to be closed.

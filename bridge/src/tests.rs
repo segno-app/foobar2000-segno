@@ -499,6 +499,26 @@ fn signing_out_revokes_the_token() {
     );
 }
 
+/// REQ-SES-03: a sign-in that was given up while it was on its way.
+#[test]
+fn a_token_that_nobody_started_can_be_revoked() {
+    let segno = Segno::new();
+    let component = Component::new("revoke");
+    let revoke = json!({ "ask": "revoke", "address": segno.address, "token": "given-up" });
+    assert_eq!(component.asks(&revoke), json!({ "revoked": true }));
+    assert!(segno.asked("POST auth/logout").contains("Bearer given-up"));
+
+    assert!(component.start(&segno));
+    component.update("live");
+    assert!(component.request(2, &revoke));
+    assert!(!component.cancel(2), "like a sign-out");
+    assert_eq!(
+        (component.answer().0, segno.asked("POST auth/logout").contains("Bearer given-up")),
+        (2, true)
+    );
+    assert!(component.press(&json!({ "press": "play" })), "whoever is signed in stays");
+}
+
 /// REQ-SES-03: a token that nobody has any more does not stay valid.
 #[test]
 fn a_sign_out_cannot_be_cancelled() {
@@ -713,6 +733,36 @@ fn foobar2000_is_the_player() {
     // FB-PLY-04: foobar2000 may refuse.
     assert!(component.event(8, number(&next["start"]), 2_000));
     while component.update("notice")["notice"] != "noOutput" {}
+}
+
+/// REQ-SND-10: foobar2000 stays in the file that it opened, and may have to read on in it.
+#[test]
+fn a_song_that_was_often_paused_can_still_be_read() {
+    let segno = Segno::new();
+    let component = Component::online("pauses", &segno);
+    let load = plays(&segno, &component);
+    let first = number(&load["current"]["start"]);
+    let (mut last, mut next) = (first, 0);
+    for round in 0..20 {
+        assert!(component.event(0, last, 0));
+        while component.update("live")["here"]["playing"] != true {}
+        assert!(component.press(&json!({ "press": "pause" })));
+        component.command("fadeOut");
+        while component.update("live")["here"]["playing"] == true {}
+        assert!(component.press(&json!({ "press": "playHere" })));
+        let load = component.command("load");
+        (last, next) = (number(&load["current"]["start"]), number(&load["next"]["start"]));
+        assert!(last > first, "round {round}");
+    }
+    unsafe {
+        for start in [first, last, next] {
+            let stream = segno_stream_open(component.bridge, start);
+            assert!(!stream.is_null(), "{start} of {first}, {last}, {next}");
+            segno_stream_close(stream);
+        }
+        let old = number(&load["next"]["start"]);
+        assert!(segno_stream_open(component.bridge, old).is_null(), "others are forgotten");
+    }
 }
 
 /// REQ-SND-07, REQ-PLY-01: the three ways a song can come to its end here.

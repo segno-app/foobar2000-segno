@@ -31,7 +31,7 @@ bool held(int key) { return GetKeyState(key) < 0; }
 panel_window::panel_window(HWND window, panel_options options)
     : m_window(window), m_options(std::move(options)),
       m_box(std::make_shared<post_box>([window] { PostMessageW(window, msg_post, 0, 0); })), m_surface(window),
-      m_root(m_options.make(m_painter, m_box)), m_caption(window), m_last(ticks()), m_clock(window, msg_refresh) {
+      m_root(m_options.make(m_painter, m_box)), m_caption(window), m_tooltip(window), m_last(ticks()), m_clock(window, msg_refresh) {
     read_settings();
 }
 
@@ -93,6 +93,7 @@ bool panel_window::draw() {
         return false;
     }
     m_caption.show(m_root->caption());
+    m_tooltip.show(m_root->tip(), m_painter.scale());
     return true;
 }
 
@@ -112,6 +113,7 @@ std::optional<LRESULT> panel_window::message(UINT msg, WPARAM wp, LPARAM lp) {
     // The rest until now is over before anything new begins: otherwise a movement would start with all of it as its first step.
     if (!m_clock.running() && !m_showing) pass_time(); // its answer is not lost: a pause that ends has its timer
 
+    if (msg >= WM_MOUSEMOVE && msg <= WM_LBUTTONUP) m_tooltip.mouse(msg, wp, lp);
     switch (msg) {
     case msg_refresh:
         m_clock.taken();
@@ -183,12 +185,17 @@ std::optional<LRESULT> panel_window::message(UINT msg, WPARAM wp, LPARAM lp) {
         wake();
         return TRUE;
 
+    case WM_COMMAND: wake(); return {}; // letters came into a text field
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORSTATIC: return SendMessageW(reinterpret_cast<HWND>(lp), msg, wp, lp); // a text field knows its own colours
+
     case WM_GETDLGCODE: return DLGC_WANTALLKEYS;
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN: return key(wp) ? std::optional<LRESULT>(0) : std::nullopt;
     case WM_SETFOCUS:
         m_root->keyboard(true);
-        if (held(VK_TAB) && !held(VK_MENU)) m_root->enter(held(VK_SHIFT)); // from another panel
+        // From another panel; not when a text field in this one gives it back.
+        if (held(VK_TAB) && !held(VK_MENU) && !IsChild(m_window, reinterpret_cast<HWND>(wp))) m_root->enter(held(VK_SHIFT));
         wake();
         return 0;
     case WM_KILLFOCUS:

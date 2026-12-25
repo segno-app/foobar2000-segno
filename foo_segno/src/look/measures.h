@@ -19,7 +19,7 @@ constexpr float search_width = 240, search_least = 100, search_height = 32, sear
 constexpr float margin = 32;
 constexpr float page_top = 16;   // from the bar to the page's first line
 constexpr float page_shift = 16; // a new page comes from this far beside its place
-constexpr float title_line = 36;
+constexpr float tabs_top = 10;   // the same for a line of tabs
 
 // The queue
 constexpr float queue = 340, queue_least = 260, queue_most = 480;
@@ -31,14 +31,85 @@ constexpr float queue_edge_slack = 3;  // a click may shake this much without be
 constexpr float queue_edge_rest = 0.15f; // seconds until the edge shows its line
 constexpr float queue_corner = 8;
 constexpr float queue_side = 24, queue_top = 18, queue_title_line = 28;
+constexpr float queue_row = 32, queue_album = 56, queue_album_above = 12, queue_cover = 44, queue_cover_gap = 12;
+constexpr float queue_single = 48, queue_single_cover = 36;
+
+// Rows of songs
+constexpr float plate_out = 12; // a row's plate stands out of the words' edges
+constexpr float row_sign = 13;  // the playing sign in the place of the number
 
 // The player bar
 constexpr float player = 64;
 constexpr float player_cover = 40;
+constexpr float player_play = 40, player_button = 32;
+constexpr float player_wave = 480, player_wave_high = 32;
+constexpr float player_song = 352, player_song_narrow = 190;
+constexpr float player_narrow = 1300;  // in a narrower panel song, waveform and volume give way
+constexpr float player_others = 752;   // what all but the waveform takes then
+constexpr float player_volume = 100, player_volume_narrow = 64, player_device = 147;
+
+// An album's page
+constexpr float page_cover_share = 0.42f, page_cover_most = 400, page_gap = 40; // of the width between the margins
+constexpr float album_title_line = 52, album_title_up = 8; // its letters begin at the cover's edge
+constexpr float page_artist_line = 28, page_facts_gap = 4, page_buttons_gap = 18, page_songs_gap = 22;
+constexpr float song_row = 40, disc_row = 40;
+constexpr float word_button_side = 16, word_button_end = 18, word_button_gap = 9, flat_button_side = 14, flat_button_gap = 6;
+constexpr float details_gap = 20, details_line = 28, details_label = 92, details_row = 20, details_row_gap = 6;
+
+// Artists: their circles in the list, and the one on an artist's own page
+constexpr float artists_gap = 24, artists_most = 140, artist_picture = 120;
+
+// Home
+constexpr float home_gap = 14, home_most = 104, home_large_gap = 24; // Recently played, and the large cover beside it
+constexpr float new_gap = 24, new_most = 160;
+constexpr float best_gap = 18, best_most = 116;
+
+// Now Playing. The caption above the panel counts in what is shared out.
+constexpr float caption = 32;
+constexpr float playing_top = 60, playing_cover_most = 600, playing_words_least = 340, playing_words_most = 500;
+constexpr float playing_side = 40, playing_gap = 72, playing_gap_narrow = 48, playing_narrow = 1200;
+constexpr float playing_low = 440;         // in a narrower column the song's title is smaller
+constexpr float playing_others = 204;      // of the height: all but cover and waveform
+constexpr float playing_controls = 56, playing_controls_gap = 26, playing_apart = 88;
+constexpr float playing_play = 60, playing_button = 44;
+constexpr float playing_wave_share = 0.196f, playing_wave_least = 80, playing_wave_most = 196;
+constexpr float playing_volume_gap = 18;
+
+// The sign-in page: a form in the middle, its top a little above that of an equal share
+constexpr float sign_in_wide = 360, sign_in_high = 530, sign_in_least = 84, sign_in_share = 0.36f;
+constexpr float sign_in_fields = 204;      // from the form's top to the first field's name
+constexpr float sign_in_turn = 1;          // seconds, one turn of the ring
+constexpr float logo = 88;
+constexpr float field_high = 40, field_side = 12, field_name_gap = 6;
+constexpr float field_message = 26;        // below each field, kept free so that nothing jumps
+
+// The line about the connection, and other news
+constexpr float news_line = 40, news_up = 16, news_side = 16, news_rest = 5; // seconds
 
 // Shapes
 constexpr float corner = 4;       // buttons and plates
 constexpr float focus_line = 2;   // the frame round what has the keyboard
+
+// Covers in rows, and what stands on them (design guide §4)
+constexpr float cover_marked = 64, cover_large = 120; // from this side on: marks, and the large set of them
+constexpr float mark = 16, mark_large = 20, mark_edge = 5, mark_edge_large = 7;
+constexpr float play_on_cover = 28, play_on_cover_large = 36;
+constexpr float heard_least = 0.10f;    // less is not marked as unfinished
+constexpr float hover_rest = 0.15f;     // seconds that the mouse rests before a cover answers
+constexpr float tile_words_gap = 8, tile_words = 43, tile_row_gap = 22;
+constexpr float heading_line = 28, heading_gap = 10, shelf_gap = 26;
+constexpr float turn_button = 28, turn_sign = 11, turn_out = 9; // the arrows; their signs end at the covers' edge
+constexpr float shelf_name_gap = 14;
+
+constexpr float star = 17, star_gap = 5;
+
+// The waveform and the volume
+constexpr int wave_values = 200;                 // Segno's for each song
+constexpr float wave_pitch = 4, wave_bar = 2;    // in the player bar
+constexpr float wave_floor_bar = 0.625f;         // of the pitch, in Now Playing
+constexpr float wave_time = 40;                  // the place of the time above a bar
+constexpr long long seek_step = 5000;            // milliseconds, one press of an arrow key
+constexpr float volume_line = 4;
 
 // What scrolls
 constexpr float scroll_strip = 34;       // where a list fades at its end
@@ -48,11 +119,14 @@ constexpr float scroll_bar_reach = 16;   // the scroll bar's place, right of wha
 constexpr float scroll_bar_width = 4, scroll_bar_least = 36;
 constexpr float scroll_bar_rest = 1.2f;  // seconds that it stays after the last movement
 
+constexpr float cover_fade = 0.12f;      // seconds that a cover takes to come in
+
 // The corners of a cover this wide (design guide §4).
 constexpr float cover_corner(float side) { return side < 48 ? 4.f : side < 120 ? 6.f : 8.f; }
 
 // The light behind the page, as parts of the panel's size, and where the ground is flat again at the top and the foot.
 constexpr float glow_x = 0.34f, glow_y = 0.44f, glow_wide = 0.62f, glow_high = 0.74f;
 constexpr float ground_top = 228, ground_foot = 420;
+constexpr float shadow_down = 0.035f, shadow_soft = 1 / 16.f; // under Now Playing's cover, as parts of its side
 
 } // namespace segno::measure

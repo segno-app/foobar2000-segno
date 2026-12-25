@@ -2,11 +2,13 @@
 
 #include "draw/ground.h"
 #include "ui/frame_layout.h"
+#include "ui/news.h"
+#include "ui/now_playing.h"
 #include "ui/page_stack.h"
 #include "ui/player_bar.h"
 #include "ui/queue_column.h"
 #include "ui/root.h"
-#include "ui/title_page.h"
+#include "ui/sign_in_page.h"
 #include "ui/top_bar.h"
 
 #include <functional>
@@ -14,20 +16,15 @@
 
 namespace segno {
 
-// What is remembered between two starts (FB-UI-04).
-struct frame_memory {
-    bool queue_open = false;
-    float queue_width = 0; // 0: the usual width
-    bool operator==(const frame_memory&) const = default;
-};
-
 // The whole panel: the bars, the page, the queue, and Now Playing or the sign-in page over them. It decides what is shown; how a
 // part looks is the part's own matter.
 //
-// UI thread only; belongs to panel_window and ends with it. Painter and box come from there; the painter must live longer.
+// UI thread only; belongs to panel_window and ends with it. Painter, window and box come from there; painter and service must live
+// longer.
 class frame : public root {
 public:
-    frame(painter& p, std::shared_ptr<post_box> box, frame_memory memory, std::function<void(const frame_memory&)> remember, bool signed_in);
+    // window: where a page puts controls of Windows, and what a menu opens at; null in tests without one.
+    frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window, frame_memory memory, std::function<void(const frame_memory&)> remember);
 
     const page_tools& tools() const { return m_tools; }
 
@@ -55,7 +52,11 @@ private:
     void take_up();
     bool close_over_page();     // true: something lay over the page and goes
     void come_from(float side); // the page's way in: -1 left, 1 right
-    void take_page_colours();
+    void changed(change c);
+    void tell_colour();         // which page is in front, for the colour of the window
+    void take_colours();
+    void take_cover();          // the playing one, for the colours of Now Playing
+    void open_menu(const rect& button);
     void arrange();             // gives every part its place
     void drag_queue(float wider_by);
     void draw_pages();
@@ -63,27 +64,33 @@ private:
 
     std::function<void(const frame_memory&)> m_remember;
     frame_memory m_memory;
-    const bool m_signed_in;
+    bool m_signed_in;
     bool m_playing = false; // Now Playing is open
     float m_w = 0, m_h = 0;
     float m_queue_width = 0, m_drag_width = 0; // now, and when a drag began
     bool m_queue_over = false;
 
-    album_colours m_album = standard_album; // the shown page's
+    album_colours m_album = standard_album; // the window's
+    now_playing_colours m_cover_colours = standard_now_playing;
+    cover_id m_cover;                 // whose these are, or will be
+    std::optional<page_colour> m_told;
     colour_fade m_page_colours, m_playing_colours;
     ground m_page_ground, m_playing_ground;
     spring m_queue_way{0, 22}, m_playing_way{0, 9}, m_page_way{1, 24};
     float m_page_side = 0;
 
-    cover_cache m_covers;
+    pictures m_covers;
+    std::shared_ptr<const void> m_alive = std::make_shared<char>();
     page_tools m_tools; // before the pages, which use it
     page_stack m_pages;
-    title_page m_now_playing{L"Now Playing"}, m_sign_in{L"Welcome to Segno"};
+    now_playing m_now_playing;
+    sign_in_page m_sign_in;
     top_bar m_top_bar;
     now_playing_bar m_playing_bar;
     player_bar m_player_bar;
     queue_column m_queue;
     queue_edge m_edge;
+    news m_news;
 };
 
 } // namespace segno

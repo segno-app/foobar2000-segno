@@ -10,13 +10,16 @@ namespace segno {
 // UI thread only; belongs to the page that scrolls, so a page that comes back is where it was left (REQ-BRW-09).
 class scroller {
 public:
-    // The area on the panel, and the height of all that scrolls in it. A place that no longer exists moves to the nearest.
+    // The area on the panel, and the height of all that scrolls in it. A place that no longer exists moves to the nearest. The bar
+    // stands right of the area.
     void place(const rect& area, float content);
 
+    const rect& area() const { return m_area; }
     float y() const { return m_y.x; } // how far the content is moved up now
     float most() const { return std::max(0.f, m_content - height(m_area)); }
     float page() const { return height(m_area) * 0.9f; } // one press of Page Down
     void go(float y);              // moves there
+    void jump(float y); // is there at once, without its bar
     void by(float dy) { go(m_y.to + dy); }
     float bar_seen() const { return m_bar.x; } // 0 to 1
     void show(float top, float bottom); // moves as little as needed to have this part of the content in sight

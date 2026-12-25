@@ -6,7 +6,7 @@
 
 namespace segno {
 
-void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits) {
+void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits, bool with_edge) {
     constexpr wchar_t note = 0xE8D6;
     const float corner = measure::cover_corner(width(r));
     if (bits) {
@@ -15,7 +15,18 @@ void draw_cover(painter& p, const paints& c, const rect& r, ID2D1Bitmap1* bits) 
         p.box(r, corner, c.cover_tile);
         p.icon(note, centre(r), std::max(measure::sign, width(r) * 0.25f), c.cover_sign);
     }
-    p.edge(r, corner, p.hairline(), c.cover_edge);
+    if (with_edge) p.edge(r, corner, p.hairline(), c.cover_edge);
+}
+
+void draw_no_artist(painter& p, const paints& c, const rect& r) {
+    constexpr wchar_t person = 0xE77B;
+    p.disc(centre(r), width(r) / 2, c.cover_tile);
+    p.icon(person, centre(r), std::max(measure::sign, width(r) * 0.25f), c.cover_sign);
+}
+
+void draw_ring(painter& p, point middle, float across, float line, float part, const colour& heard, const colour& rest) {
+    p.ring(middle, (across - line) / 2, line, 1, rest);
+    p.ring(middle, (across - line) / 2, line, part, heard);
 }
 
 ComPtr<ID2D1Bitmap1> upload_cover(painter& p, std::span<const uint32_t> pixels) {

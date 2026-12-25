@@ -1,23 +1,29 @@
 <#
 .SYNOPSIS
-  Starts a test copy of foobar2000, steers the Segno panel in it with posted messages, takes pictures, and ends it again. The real
-  mouse and keyboard stay free, and only the process that the script itself started is ever ended.
+  Shows the Segno panel, steers it with posted messages, takes pictures, and ends it again. The real mouse and keyboard stay free,
+  and only the process that the script itself started is ever ended.
 .DESCRIPTION
-  The test copy is a portable foobar2000 of its own whose Columns UI layout has the Segno panel.
+  Without -Foobar the test program shows the panel in a window of its own, with invented music in the place of Segno. With it a test
+  copy of foobar2000 does: a portable one of its own whose Columns UI layout has the Segno panel.
   While no screen is connected (a Remote Desktop session that was left), a picture after a change of size can show what was there
   before: take it again.
   Steps are separated by ";", places are logical pixels from the panel's upper left corner, keys are numbers (VK_...):
     size W H    m X Y   click X Y   twice X Y   drag X Y X2 Y2   wheel X Y NOTCHES   key [ctrl+][alt+][shift+]VK
     wait MS     shot NAME (a picture of the window)     stat [NAME] (frames since the last stat, and the time each took)
+    text WORDS (typed into the text field that has the keyboard)
+.EXAMPLE
+  scripts\drive.ps1 -Test still -Pictures D:\pictures -Steps "wait 500; shot home"
 .EXAMPLE
   scripts\drive.ps1 -Foobar D:\test\foobar2000.exe -Install Release -Pictures D:\pictures -Steps "size 1400 890; click 1346 24; wait 400; shot queue"
 #>
 param(
-    [Parameter(Mandatory)] [string]$Foobar,
+    [string]$Foobar,
     [Parameter(Mandatory)] [string]$Steps,
     [string]$Pictures = '.',
-    [ValidateSet('Debug', 'Release')] [string]$Install, # puts this build into the test copy first
-    [ValidateSet('moving', 'still', 'signed-out')] [string[]]$Test = @() # with or without movements, whatever Windows says; the sign-in page
+    [ValidateSet('Debug', 'Release')] [string]$Install, # puts this build into the test copy first; without -Foobar the build to show, usually Release
+    # With or without movements, whatever Windows says. The others are for the invented music: 3,000 albums, a light cover that plays, an
+    # open queue, answers that come late or fail, and the sign-in page, also after Segno has signed this computer out.
+    [ValidateSet('moving', 'still', 'signed-out', 'refused', 'many', 'light', 'queue', 'slow', 'fails')] [string[]]$Test = @()
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -42,6 +48,15 @@ public static class SegnoDrive {
     [DllImport("user32")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, int flags);
     [DllImport("user32")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, int flags);
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern IntPtr GetProp(IntPtr window, string name);
+    [DllImport("user32")] static extern IntPtr GetFocus();
+    // Keys and letters for the window in the panel that has the keyboard, for example a text field.
+    public static IntPtr Focus(IntPtr window) {
+        int p, to = GetWindowThreadProcessId(window, out p), me = GetCurrentThreadId();
+        AttachThreadInput(me, to, true);
+        IntPtr f = GetFocus();
+        AttachThreadInput(me, to, false);
+        return f == IntPtr.Zero ? window : f;
+    }
     public static IntPtr Panel(int process) {
         IntPtr found = IntPtr.Zero;
         EnumWindows((w, l) => {
@@ -71,14 +86,19 @@ public static class SegnoDrive {
 }
 '@
 
-$Foobar = (Resolve-Path $Foobar).ProviderPath
-$folder = Split-Path -Parent $Foobar
-if (-not (Test-Path "$folder\portable_mode_enabled")) { throw 'Not a portable foobar2000: it would use the settings of the one you listen with' }
-if (Get-Process foobar2000 -ErrorAction SilentlyContinue | Where-Object Path -eq $Foobar) { throw "$Foobar runs already" }
-if ($Install) {
-    $to = "$folder\profile\user-components-x64\foo_segno"
-    New-Item -ItemType Directory -Force $to | Out-Null
-    Copy-Item "$(Split-Path -Parent $PSScriptRoot)\out\$Install\foo_segno.dll" $to
+$out = "$(Split-Path -Parent $PSScriptRoot)\out"
+if ($Foobar) {
+    $program = (Resolve-Path $Foobar).ProviderPath
+    $folder = Split-Path -Parent $program
+    if (-not (Test-Path "$folder\portable_mode_enabled")) { throw 'Not a portable foobar2000: it would use the settings of the one you listen with' }
+    if (Get-Process foobar2000 -ErrorAction SilentlyContinue | Where-Object Path -eq $program) { throw "$program runs already" }
+    if ($Install) {
+        $to = "$folder\profile\user-components-x64\foo_segno"
+        New-Item -ItemType Directory -Force $to | Out-Null
+        Copy-Item "$out\$Install\foo_segno.dll", "$out\$Install\segno_bridge.dll" $to
+    }
+} else {
+    $program = "$out\$(if ($Install) { $Install } else { 'Release' })\foo_segno_tests.exe"
 }
 New-Item -ItemType Directory -Force $Pictures | Out-Null
 $Pictures = (Resolve-Path $Pictures).ProviderPath
@@ -86,7 +106,7 @@ $Pictures = (Resolve-Path $Pictures).ProviderPath
 
 $before = $env:FOO_SEGNO_TEST
 $env:FOO_SEGNO_TEST = (@('steered') + $Test) -join ','
-$process = Start-Process $Foobar -PassThru
+$process = if ($Foobar) { Start-Process $program -PassThru } else { Start-Process $program '--show' -PassThru -WindowStyle Hidden }
 $env:FOO_SEGNO_TEST = $before
 try {
     $panel = [IntPtr]::Zero
@@ -120,8 +140,9 @@ try {
             key {
                 $keys = $a[0] -split '\+'
                 $held = @($keys | Select-Object -SkipLast 1 | ForEach-Object { @{ ctrl = 0x11; alt = 0x12; shift = 0x10 }[$_] })
-                [SegnoDrive]::Key($panel, [int]$keys[-1], [int[]]$held)
+                [SegnoDrive]::Key([SegnoDrive]::Focus($panel), [int]$keys[-1], [int[]]$held)
             }
+            text { foreach ($letter in ($step -replace '^text\s').ToCharArray()) { [void][SegnoDrive]::PostMessage([SegnoDrive]::Focus($panel), 0x102, [IntPtr][int]$letter, [IntPtr]1) } }
             wait { Start-Sleep -Milliseconds ([int]$a[0]) }
             stat {
                 $f = Get-Count frames; $s = Get-Count spent; $n = $f - $frames
@@ -134,8 +155,13 @@ try {
                 $picture = New-Object Drawing.Bitmap ($r.Right - $r.Left), ($r.Bottom - $r.Top)
                 $g = [Drawing.Graphics]::FromImage($picture)
                 $dc = $g.GetHdc(); [void][SegnoDrive]::PrintWindow($window, $dc, 2); $g.ReleaseHdc($dc) # 2: also what Direct3D shows
-                $picture.Save((Join-Path $Pictures "$($a[0]).png"))
-                $g.Dispose(); $picture.Dispose()
+                # Windows leaves out what has exactly the colour 13, 11, 12 and gives black there: a dark ground gets holes.
+                $whole = New-Object Drawing.Bitmap $picture.Width, $picture.Height
+                $w = [Drawing.Graphics]::FromImage($whole)
+                $picture.MakeTransparent([Drawing.Color]::Black)
+                $w.Clear([Drawing.Color]::FromArgb(13, 11, 12)); $w.DrawImageUnscaled($picture, 0, 0)
+                $whole.Save((Join-Path $Pictures "$($a[0]).png"))
+                $w.Dispose(); $whole.Dispose(); $g.Dispose(); $picture.Dispose()
             }
             default { throw "Unknown step: $step" }
         }
@@ -143,6 +169,6 @@ try {
 } finally {
     if (-not $process.HasExited) {
         [void]$process.CloseMainWindow()
-        if (-not $process.WaitForExit(10000)) { Stop-Process -Id $process.Id -Force; Write-Warning 'foobar2000 did not close and was stopped' }
+        if (-not $process.WaitForExit(10000)) { Stop-Process -Id $process.Id -Force; Write-Warning "$program did not close and was stopped" }
     }
 }

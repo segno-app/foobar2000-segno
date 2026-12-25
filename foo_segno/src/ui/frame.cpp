@@ -1,46 +1,116 @@
 #include "ui/frame.h"
 
+#include "look/cover_colours.h"
 #include "look/measures.h"
+#include "ui/albums_page.h"
+#include "ui/artists_page.h"
+#include "ui/home_page.h"
 
 #include <cmath>
 
 namespace segno {
 namespace {
 
-std::unique_ptr<page> make_page(section s) {
+std::unique_ptr<page> make_page(const page_tools& t, section s) {
     switch (s) {
-    case section::home: return std::make_unique<title_page>(L"Home");
-    case section::artists: return std::make_unique<title_page>(L"Artists");
-    default: return std::make_unique<title_page>(L"Albums");
+    case section::home: return std::make_unique<home_page>(t);
+    case section::artists: return std::make_unique<artists_page>(t);
+    default: return std::make_unique<albums_page>(t);
     }
 }
 
 } // namespace
 
-frame::frame(painter& p, std::shared_ptr<post_box> box, frame_memory memory, std::function<void(const frame_memory&)> remember, bool signed_in)
-    : root(p), m_remember(std::move(remember)), m_memory(memory), m_signed_in(signed_in),
-      m_page_colours(page_paints(standard_album)), m_playing_colours(now_playing_paints(standard_now_playing)),
-      m_tools{p, m_covers, std::move(box), [this](std::unique_ptr<page> next) { open(std::move(next)); }},
-      m_pages(make_page(section::home), section::home),
-      m_top_bar(p, {.back = [this] { go(-1); }, .open = [this](section s) { open(s); }, .toggle_queue = [this] { show_queue(!m_memory.queue_open); }}),
-      m_playing_bar({.close = [this] { show_now_playing(false); }, .show_queue = [this] { show_now_playing(false), show_queue(true); }}),
-      m_player_bar([this] { show_now_playing(true); }),
+frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window, frame_memory memory, std::function<void(const frame_memory&)> remember)
+    : root(p), m_remember(std::move(remember)), m_memory(memory), m_signed_in(s.connection() != connection::signed_out),
+      m_album(s.colour() ? colours_of(*s.colour()) : standard_album), m_page_colours(page_paints(m_album)),
+      m_playing_colours(now_playing_paints(standard_now_playing)), m_covers(p, s, box),
+      m_tools{p, m_covers, s, std::move(box), window, m_memory,
+          [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }},
+      m_pages(make_page(m_tools, section::home), section::home),
+      m_now_playing(m_tools, [this] { show_now_playing(false); }), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools[static_cast<size_t>(tool::show_queue)]); },
+          [this](int stop) { set_focus(&m_sign_in, stop); }),
+      m_top_bar(p, {.back = [this] { go(-1); }, .open = [this](section s) { open(s); }, .menu = [this] { open_menu(lay_out_bar(m_top_bar.area(), {}).tools[0]); },
+          .toggle_queue = [this] { show_queue(!m_memory.queue_open); }}),
+      m_playing_bar(m_tools, {.close = [this] { show_now_playing(false); }, .menu = [this] { open_menu(lay_out_bar(m_top_bar.area(), {}).tools[0]); },
+          .show_queue = [this] { show_now_playing(false), show_queue(true); }}),
+      m_player_bar(m_tools, [this] { show_now_playing(true); }), m_queue(m_tools),
       m_edge({.move = [this](float wider_by) { drag_queue(wider_by); }, .begin = [this] { m_drag_width = m_queue_width; },
-          .finish = [this] { m_remember(m_memory); }, .reset = [this] { m_drag_width = 0, drag_queue(0), m_remember(m_memory); }}) {
+          .finish = [this] { m_remember(m_memory); }, .reset = [this] { m_drag_width = 0, drag_queue(0), m_remember(m_memory); }}), m_news(m_tools) {
     m_queue_way.jump(memory.queue_open ? 1.f : 0.f);
+    s.listen(m_alive, m_tools.arrives<change>(m_alive, [this](change c) { changed(c); }));
+    m_sign_in.open(!m_signed_in);
+    take_cover();
     take_up();
+    if (!m_signed_in) m_sign_in.begin();
 }
 
-void frame::take_page_colours() {
-    const album_colours now = m_pages.top().colours();
-    if (now == m_album) return;
-    m_album = now;
-    m_page_colours.go(page_paints(now));
+void frame::changed(change c) {
+    if (c == change::connection) {
+        m_covers.try_again();
+        if (const bool in = m_tools.segno.connection() != connection::signed_out; in != m_signed_in) {
+            let_go();
+            m_signed_in = in;
+            m_playing = false;
+            m_playing_way.jump(0);
+            const auto before = std::exchange(m_pages, page_stack(make_page(m_tools, section::home), section::home)); // of whoever has signed in now
+            m_told = {};
+            take_up(); // while what had the keyboard is still there
+            m_sign_in.open(!in);
+            if (!in) m_sign_in.begin();
+        }
+    }
+    if (c == change::library) m_covers.try_again();
+    if (c == change::colour) take_colours();
+    if (c == change::live) take_cover();
+    m_news.changed(c);
+    m_now_playing.changed(c);
+    m_playing_bar.changed(c);
+    m_player_bar.changed(c);
+    m_queue.changed(c);
+    m_pages.top().changed(c);
+}
+
+void frame::tell_colour() {
+    if (!m_signed_in) return;
+    const page_colour now = m_playing ? page_colour{} : m_pages.top().colour();
+    if (now == m_told) return;
+    m_told = now;
+    if (now.kind == page_colour::own) m_tools.segno.showing(now.cover, now.accent);
+    else if (now.kind == page_colour::loading) m_tools.segno.showing_loading();
+    else m_tools.segno.showing_playing();
+}
+
+void frame::take_colours() {
+    const auto now = m_tools.segno.colour();
+    m_album = now ? colours_of(*now) : standard_album;
+    m_page_colours.go(page_paints(m_album));
+}
+
+void frame::take_cover() {
+    const auto& now = m_tools.segno.live().now;
+    if (!now || now->cover == m_cover) return; // the last ones stay while nothing plays
+    m_cover = now->cover;
+    m_tools.segno.cover(m_cover, cover_colours_side, m_alive, m_tools.answers<std::vector<uint32_t>>(m_alive, [this, of = m_cover](answer<std::vector<uint32_t>> a) {
+        if (of != m_cover) return;
+        m_cover_colours = a.value ? cover_colours(*a.value) : standard_now_playing;
+        m_playing_colours.go(now_playing_paints(m_cover_colours));
+    }));
 }
 
 void frame::windows_colours_changed() {
     m_page_colours.go(page_paints(m_album));
-    m_playing_colours.go(now_playing_paints(standard_now_playing));
+    m_playing_colours.go(now_playing_paints(m_cover_colours));
+}
+
+void frame::open_menu(const rect& button) {
+    // Later, in a message of its own: the menu has a loop that shows it, and this press is not over yet.
+    m_tools.box->post(m_alive, [this, button] {
+        if (!m_tools.window) return m_tools.segno.main_menu(0, 0);
+        POINT p{static_cast<LONG>(button.left * m_painter.scale()), static_cast<LONG>(button.bottom * m_painter.scale())};
+        ClientToScreen(m_tools.window, &p);
+        m_tools.segno.main_menu(p.x, p.y);
+    });
 }
 
 caption_colours frame::caption() const {
@@ -52,12 +122,14 @@ caption_colours frame::caption() const {
 part& frame::front_page() { return !m_signed_in ? m_sign_in : m_playing ? static_cast<part&>(m_now_playing) : m_pages.top(); }
 
 std::vector<part*> frame::parts() {
-    if (!m_signed_in) return {&m_sign_in};
-    if (m_playing) return {&m_playing_bar, &m_now_playing};
-    if (!m_memory.queue_open) return {&m_top_bar, &m_pages.top(), &m_player_bar};
-    return {&m_top_bar, &m_pages.top(), &m_edge, &m_queue, &m_player_bar};
+    std::vector<part*> all;
+    if (!m_signed_in) all = {&m_sign_in};
+    else if (m_playing) all = {&m_playing_bar, &m_now_playing};
+    else if (!m_memory.queue_open) all = {&m_top_bar, &m_pages.top(), &m_player_bar};
+    else all = {&m_top_bar, &m_pages.top(), &m_edge, &m_queue, &m_player_bar};
+    if (m_news.seen()) all.push_back(&m_news);
+    return all;
 }
-
 part* frame::find(point at) {
     // The queue's edge lies over what is at both sides of it.
     return m_signed_in && !m_playing && m_memory.queue_open && inside(m_edge.area(), at) ? &m_edge : root::find(at);
@@ -78,7 +150,7 @@ void frame::come_from(float side) {
 void frame::open(section s) {
     if (s == m_pages.from() && m_pages.at_section()) return;
     let_go();
-    m_pages.open(make_page(s), s);
+    m_pages.open(make_page(m_tools, s), s);
     come_from(1);
     take_up();
 }
@@ -102,6 +174,7 @@ void frame::go(int by) {
     if (!m_signed_in || (by < 0 && close_over_page()) || m_playing || !m_pages.can_go(by)) return;
     let_go();
     m_pages.go(by);
+    m_pages.top().shown();
     come_from(static_cast<float>(by));
     take_up();
 }
@@ -112,6 +185,7 @@ void frame::show_now_playing(bool on) {
     m_playing = on;
     m_playing_way.to = on ? 1.f : 0.f;
     take_up();
+    if (on) m_now_playing.shown();
 }
 
 void frame::show_queue(bool on) {
@@ -149,11 +223,12 @@ void frame::arrange() {
     m_edge.place(l.queue_edge);
     m_player_bar.place(l.player_bar);
     m_now_playing.place(l.overlay);
-    m_sign_in.place(l.overlay);
+    m_sign_in.place({0, 0, m_w, m_h});
+    m_news.lay(m_w / 2, m_signed_in && !m_playing ? l.player_bar.top - measure::news_up : l.top_bar.bottom + measure::news_line);
 }
 
 float frame::step(passed t) {
-    take_page_colours();
+    tell_colour();
     bool moving = m_page_colours.step(t);
     moving |= m_playing_colours.step(t);
     moving |= m_page_way.step(t);
@@ -162,8 +237,12 @@ float frame::step(passed t) {
         moving = true;
         arrange();
     }
-    // Also what is just being covered: its movements end too.
-    return std::min(next_step(moving), step_parts(t, {&m_top_bar, &m_pages.top(), &m_edge, &m_queue, &m_player_bar, &m_playing_bar, &m_now_playing, &m_sign_in}));
+    // Also what is just being covered: its movements end too. What is covered whole does nothing.
+    std::vector<part*> all{&m_news};
+    if (!m_signed_in) all.push_back(&m_sign_in);
+    if (m_signed_in && m_playing_way.x < 1) all.insert(all.end(), {&m_top_bar, &m_pages.top(), &m_edge, &m_queue, &m_player_bar});
+    if (m_playing_way.x > 0) all.insert(all.end(), {&m_playing_bar, &m_now_playing});
+    return std::min({next_step(moving), m_covers.step(t), step_parts(t, all)});
 }
 
 // ---- Keyboard ---------------------------------------------------------------------------------------------------------
@@ -190,12 +269,14 @@ void frame::draw() {
     if (m_playing_way.x < 1) draw_pages();
     if (m_playing_way.x > 0) draw_now_playing();
     else m_playing_ground = {}; // a picture of the whole panel is not kept for nothing
+    m_news.draw(m_painter, (m_playing_way.x > 0.5f ? m_playing_colours : m_page_colours).now());
+    m_covers.drawn();
 }
 
 void frame::draw_pages() {
     auto& p = m_painter;
     const paints& c = m_page_colours.now();
-    m_page_ground.lay(p, c, m_w, m_h);
+    m_page_ground.lay(p, c, m_w, m_h, m_signed_in ? page_light(m_w, m_h) : m_sign_in.light());
     p.ground({0, 0, m_w, m_h});
     if (!m_signed_in) return m_sign_in.draw(p, c);
     {
@@ -212,7 +293,7 @@ void frame::draw_pages() {
 void frame::draw_now_playing() {
     auto& p = m_painter;
     const paints& c = m_playing_colours.now();
-    m_playing_ground.lay(p, c, m_w, m_h);
+    m_playing_ground.lay(p, c, m_w, m_h, m_now_playing.light());
     const float t = m_playing_way.x;
     if (t < 1) {
         const point from = m_player_bar.cover();

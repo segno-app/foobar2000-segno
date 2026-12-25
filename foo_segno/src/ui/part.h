@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 namespace segno {
 
@@ -11,6 +12,12 @@ struct key_press {
     unsigned code; // VK_…
     bool ctrl = false, alt = false, shift = false;
     bool plain() const { return !ctrl && !alt && !shift; }
+};
+
+// What Windows' tooltip says, and for which place. Without words there is none.
+struct hint {
+    std::wstring words;
+    rect of{};
 };
 
 // One piece of the panel: a bar, the queue, a whole page. It knows its own place and nothing of what is around it, neither the
@@ -36,19 +43,26 @@ public:
     virtual void wheel(float /*notches, up is positive*/) {}
 
     virtual bool resizing() const { return false; } // the mouse on it needs the shape for changing a width
+    // For what the mouse is on: the name of a button with only a sign, or what a click does. A text that is cut has its own already
+    // (painter::cut_text).
+    virtual hint tip() const { return {}; }
 
     // The keyboard. A part has a number of stops for the Tab key; focus() says which one has the keyboard, or -1. A list overrides
-    // it to scroll that one into view, and calls this one too.
+    // it to scroll that one into view, and calls this one too. A click takes the keyboard from all stops; a part that wants it then,
+    // like a list of songs, sets its stop in press(). When the stops get fewer, the last one that is left has the keyboard.
     virtual int stops() const { return 0; }
+    virtual int first_stop() const { return 0; } // the one for the keyboard when a page has been opened with it
     virtual void focus(int stop) { m_stop = stop; }
-    void show_ring(bool on) { m_ring = on; } // off while the window does not have the keyboard
+    virtual int focused() const { return std::min(m_stop, stops() - 1); }
+    virtual rect focus_place() const { return m_area; } // what has to be in sight for it
+    virtual void show_ring(bool on) { m_ring = on; } // off while the window does not have the keyboard
     virtual bool key(const key_press&) { return false; } // true: used
 
     // For post_box::post(): what arrives for a part that is gone by then is dropped.
     std::weak_ptr<const void> alive() const { return m_alive; }
 
 protected:
-    int stop() const { return m_ring ? m_stop : -1; } // the one to draw the ring round
+    int stop() const { return m_ring ? part::focused() : -1; } // the one to draw the ring round
 
 private:
     rect m_area{};

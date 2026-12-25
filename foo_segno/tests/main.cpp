@@ -12,7 +12,10 @@ void check(bool ok, const char* what, std::source_location at) {
     std::printf("  failed: %s (%s:%u)\n", what, file ? file + 1 : at.file_name(), static_cast<unsigned>(at.line()));
 }
 
-int main() {
+int show_window(); // show.cpp
+
+int main(int count, char** words) {
+    if (count == 2 && std::strcmp(words[1], "--show") == 0) return show_window();
     int bad = 0;
     for (const auto& t : test::all()) {
         const int before = failed;

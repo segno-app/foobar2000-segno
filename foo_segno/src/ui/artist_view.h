@@ -1,0 +1,32 @@
+#pragma once
+
+#include "ui/steady_cover.h"
+#include "ui/tiles.h"
+#include "ui/trouble.h"
+
+namespace segno {
+
+// An artist's page: the picture, the name, and the albums, the oldest first (REQ-BRW-05).
+class artist_view : public page {
+public:
+    artist_view(const page_tools& t, std::string id, std::wstring name);
+
+    page_colour colour() const override;
+    void shown() override { load(); }
+    void changed(change c) override;
+    void place(const rect& area) override;
+    void draw_words(painter& p, const paints& c) override;
+
+private:
+    void load();
+    void lay();
+    const page_tools& m_tools;
+    artist m_artist;
+    std::vector<album> m_albums;
+    bool m_loaded = false, m_failed = false;
+    rect m_picture{};
+    tiles m_covers;
+    trouble m_trouble;
+};
+
+} // namespace segno

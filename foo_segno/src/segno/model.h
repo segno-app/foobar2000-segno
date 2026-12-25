@@ -1,0 +1,156 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+// What the pages know of Segno: the parts of the bridge's JSON (bridge/include/segno_bridge.h) that something shows, under the same
+// names. Texts are UTF-16, ready for drawing; ids stay as they come. Times are milliseconds.
+namespace segno {
+
+struct cover_id {
+    std::string id; // empty: none
+    bool generated = false;
+    bool operator==(const cover_id&) const = default;
+};
+
+// 0xRRGGBB, as Segno gives them (§6.7). look/colours.h makes paints of them.
+struct accent {
+    uint32_t raw, text, on_accent, backdrop;
+    double strength = 0; // of the backdrop
+    bool operator==(const accent&) const = default;
+};
+
+// Artist names with the way to each artist: the texts in a row make the whole line.
+struct credit_part {
+    std::wstring text;
+    std::string artist_id; // empty: no link
+};
+using credit = std::vector<credit_part>;
+
+enum class progress { other, playing, unfinished, finished };
+
+struct album {
+    std::string id;
+    std::wstring name, artist_name;
+    credit by;
+    int year = 0, original_year = 0; // 0: unknown
+    int song_count = 0;
+    int64_t duration = 0;
+    cover_id cover;
+    std::optional<segno::accent> accent;
+    int rating = 0; // 0: none
+    segno::progress progress = progress::other;
+    float heard = 0; // of an unfinished one, 0 to 1
+    struct resume_at {
+        int index;
+        int64_t ms;
+        std::wstring device;
+    };
+    std::optional<resume_at> resume;
+    // Only on the album's own page
+    std::vector<std::wstring> genres;
+    std::wstring label, catalogue, edition, media, format;
+    int play_count = 0;
+    int64_t created = 0, last_heard = 0; // since 1970, 0: unknown
+    struct disc {
+        int number;
+        std::wstring title;
+    };
+    std::vector<disc> discs;
+};
+
+struct song {
+    std::string id, album_id;
+    std::wstring title, album_name, artist_name, album_artist;
+    credit by;
+    int track = 0, disc = 0, year = 0;
+    int64_t duration = 0;
+    cover_id cover;
+};
+
+struct artist {
+    std::string id;
+    std::wstring name;
+    std::wstring letter;
+    int album_count = 0;
+    cover_id cover;
+};
+
+struct playlist {
+    std::string id;
+    std::wstring name, owner;
+    int song_count = 0;
+    int64_t duration = 0;
+    cover_id cover;
+    std::vector<cover_id> mosaic;
+};
+
+struct heading {
+    size_t start; // the index of its first album
+    std::wstring text;
+};
+
+enum class album_order { added, released, best_new, played, title };
+
+struct album_list {
+    std::vector<album> albums;
+    std::vector<heading> headings;
+};
+struct album_page {
+    segno::album album;
+    std::vector<song> songs;
+};
+struct artist_page {
+    segno::artist artist;
+    std::vector<album> albums;
+};
+struct search_results {
+    std::vector<artist> artists;
+    std::vector<album> albums;
+    std::vector<song> songs;
+};
+
+enum class connection { signed_out, connecting, online, reconnecting, no_answer, server_error };
+
+// The live queue and what this computer plays, whole and consistent: the songs belong to the ids, the place is now's.
+struct live {
+    struct entry {
+        std::string song_id, album_id;
+        const segno::song* song = nullptr; // null: not known yet. Valid as long as this live
+        bool missing = false;              // gone from the library
+    };
+    std::string queue_id; // empty: no queue
+    std::wstring name;
+    std::vector<entry> entries;
+    int current = -1; // the row that plays, or -1
+    enum class state { stopped, paused, playing } state = state::stopped;
+    bool shuffle = false;
+    enum class repeat { off, all, one } repeat = repeat::off;
+    bool can_go_next = false, can_go_back = false;
+
+    // The song that plays or is paused, also when the list does not have it yet.
+    struct playing {
+        std::string song_id, album_id, artist_id;
+        std::wstring title, artist, album;
+        int year = 0;
+        cover_id cover;
+        int album_rating = 0;
+        int64_t duration = 0;
+    };
+    std::optional<playing> now;
+
+    struct device {
+        std::string id;
+        std::wstring name, app;
+        bool plays = false;
+    };
+    std::vector<device> devices; // the choices of Play On
+    std::wstring elsewhere;      // the device that plays, when it is not this one
+    bool here = false;           // this computer plays it
+};
+
+enum class sign_in_fault { none, no_answer, bad_address, not_segno, wrong_credentials, too_many_attempts, other };
+
+} // namespace segno

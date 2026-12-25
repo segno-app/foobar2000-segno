@@ -1,25 +1,63 @@
 #pragma once
 
-#include "draw/cover_cache.h"
-#include "ui/part.h"
+#include "segno/service.h"
+#include "ui/composite.h"
+#include "ui/pictures.h"
 #include "ui/post_box.h"
+
+#include <functional>
+#include <tuple>
 
 namespace segno {
 
+// Which colour a page wants while it is in front. Segno Core works out from it what the whole window gets (REQ-COL-01).
+struct page_colour {
+    enum { of_what_plays, loading, own } kind = of_what_plays;
+    cover_id cover;
+    std::optional<segno::accent> accent;
+    bool operator==(const page_colour&) const = default;
+};
+
 // A page of the frame. UI thread only; the page stack owns it.
-class page : public part {
+class page : public composite {
 public:
-    // The colours of the frame while this page is shown. May change at any time, for example when an album's have arrived.
-    virtual album_colours colours() const { return standard_album; }
+    virtual page_colour colour() const { return {}; } // may change at any time
+    // The page is in front again, after another one. What it shows may have changed meanwhile.
+    virtual void shown() {}
+    virtual void changed(change) {} // while it is in front
+};
+
+// What is remembered between two starts.
+struct frame_memory {
+    bool queue_open = false; // FB-UI-04
+    float queue_width = 0;   // 0: the usual width
+    bool details_folded = false;                       // on every album's page
+    segno::album_order order = album_order::added;     // of all albums (REQ-BRW-03)
+    bool operator==(const frame_memory&) const = default;
 };
 
 // What a page can be made with. It is valid as long as the frame, so as long as any page; only the box may be passed on to other
 // threads.
 struct page_tools {
-    painter& paint; // for uploads to the covers
-    cover_cache& covers;
+    painter& paint; // for the widths of words
+    pictures& covers;
+    service& segno;
     std::shared_ptr<post_box> box;
+    HWND window; // for Windows' own controls and menus; null in tests without one
+    const frame_memory& memory;
+    std::function<void(const frame_memory&)> remember;
     std::function<void(std::unique_ptr<page>)> open; // another page, on top of the one that is shown
+
+    // For the functions that the service calls: it does so outside of the window's messages. The box brings them in, so that the
+    // time before them has passed for all that moves, and a frame comes after them.
+    template <class... A>
+    std::function<void(A...)> arrives(service::life to, std::function<void(A...)> f) const {
+        return [box = box, to = std::move(to), f = std::move(f)](A... a) {
+            box->post(to, [f, got = std::make_tuple(std::move(a)...)]() mutable { std::apply(f, std::move(got)); });
+        };
+    }
+    template <class T>
+    done<T> answers(service::life to, std::function<void(answer<T>)> f) const { return arrives<answer<T>>(std::move(to), std::move(f)); }
 };
 
 } // namespace segno

@@ -7,12 +7,16 @@
   </PropertyGroup>
   <Import Project="..\build\segno.props" />
   <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(JsonDir);$(SegnoRoot)bridge\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
+      <AdditionalDependencies>crypt32.lib;windowscodecs.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="tests\*.cpp" />
+    <ClCompile Include="tests\*.cpp;src\segno\*.cpp" />
     <ClInclude Include="tests\*.h" />
   </ItemGroup>
   <ItemGroup>

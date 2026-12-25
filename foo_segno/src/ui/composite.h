@@ -1,0 +1,52 @@
+#pragma once
+
+#include "draw/scroller.h"
+#include "ui/part.h"
+
+#include <vector>
+
+namespace segno {
+
+// A part made of parts: it passes on mouse, keyboard and time, draws them, and can scroll them. Its heir owns them and places them
+// where they stand while nothing is scrolled.
+class composite : public part {
+public:
+    float step(passed t) override;
+    void draw(painter& p, const paints& c) override;
+    void hover(std::optional<point> at) override;
+    bool press(point at, bool twice) override;
+    void drag(point at) override;
+    void release(point at) override;
+    void cancel() override;
+    void wheel(float notches) override;
+    bool resizing() const override;
+    hint tip() const override;
+
+    int stops() const override;
+    void focus(int stop) override;
+    int focused() const override;
+    rect focus_place() const override;
+    void show_ring(bool on) override;
+    bool key(const key_press& k) override; // the part that has the keyboard first, then the keys that scroll
+
+protected:
+    // In reading order. Not while one of them is being pressed: what replaces them comes with an answer or a change.
+    void consist_of(std::vector<part*> parts);
+    const std::vector<part*>& parts() const { return m_parts; }
+    // What moves with the parts but is none: words, plates. Under them.
+    virtual void draw_words(painter&, const paints&) {}
+    // Everything scrolls within the area once the content is higher than it.
+    scroller m_scroll;
+
+private:
+    point inside_point(point at) const { return {at.x, at.y + m_scroll.y()}; }
+    void show_focus();
+
+    std::vector<part*> m_parts;
+    part* m_hovered = nullptr;
+    part* m_pressed = nullptr;
+    part* m_focused = nullptr;
+    bool m_on_bar = false, m_ring = true;
+};
+
+} // namespace segno

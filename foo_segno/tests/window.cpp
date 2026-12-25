@@ -4,6 +4,7 @@
 #include "ui/root.h"
 #include "window/panel_window.h"
 
+#include <commctrl.h>
 #include <dwmapi.h>
 
 #include <stdexcept>
@@ -18,9 +19,9 @@ struct lone_part : root {
     paints c = page_paints(standard_album);
     lone_part(painter& p, list_page& l) : root(p), list(l) {}
     void resize(float w, float h) override { list.place({0, 0, w, h}); }
-    float step(passed t) override { return step_parts(t, {&list}); }
+    float step(passed t) override { return step_parts(t, parts()); }
     void draw() override {
-        under.lay(m_painter, c, list.area().right, list.area().bottom);
+        under.lay(m_painter, c, list.area().right, list.area().bottom, page_light(list.area().right, list.area().bottom));
         m_painter.ground(list.area());
         list.draw(m_painter, c);
     }
@@ -151,6 +152,33 @@ TEST(panel_post, "Something that arrives from another thread brings a frame, als
     for (int i = 0; i < 100 && p.list.scroll.y() == 0; ++i) pump(5);
     CHECK(p.list.scroll.y() > 0 && p.list.scroll.y() < 390); // the rest before it is not its first step
     CHECK(p.frames(1000) > 5 && near_to(p.list.scroll.y(), 400, 0.2f));
+}
+
+TEST(tooltip_one, "Design guide §8: Windows' tooltip has the words of the place under the mouse, and none where there are none") {
+    const main_window w;
+    tooltip t(w.window);
+    t.mouse(WM_MOUSEMOVE, 0, MAKELPARAM(20, 20));
+    const auto of_tip = [&](UINT message, LPARAM l = 0) {
+        HWND found = nullptr;
+        EnumThreadWindows(GetCurrentThreadId(), [](HWND one, LPARAM out) {
+            wchar_t name[32]{};
+            GetClassNameW(one, name, 32);
+            if (std::wstring_view(name) == TOOLTIPS_CLASSW) *reinterpret_cast<HWND*>(out) = one;
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&found));
+        return found ? SendMessageW(found, message, 0, l) : -1;
+    };
+    CHECK(of_tip(TTM_GETTOOLCOUNT) == -1);
+    for (const wchar_t* words : {L"Back", L"Menu"}) {
+        t.show({words, {10, 10, 40, 40}}, 2);
+        wchar_t seen[80]{};
+        TTTOOLINFOW tool{.cbSize = TTTOOLINFOW_V1_SIZE, .hwnd = w.window, .lpszText = seen};
+        of_tip(TTM_GETTOOLINFOW, reinterpret_cast<LPARAM>(&tool));
+        of_tip(TTM_GETTEXTW, reinterpret_cast<LPARAM>(&tool));
+        CHECK(of_tip(TTM_GETTOOLCOUNT) == 1 && std::wstring_view(seen) == words && tool.rect.right == 80);
+    }
+    t.show({}, 2);
+    CHECK(of_tip(TTM_GETTOOLCOUNT) == 0);
 }
 
 static bool dark(const main_window& w) {

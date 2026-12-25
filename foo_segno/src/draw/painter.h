@@ -4,12 +4,20 @@
 #include "look/colours.h"
 
 #include <array>
+#include <optional>
+#include <span>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace segno {
 
 // The kinds of text in use. Sizes are in painter.cpp.
-enum class type { body, strong, queue_title, page_title, count };
+enum class type {
+    mark, mark_large, minor, facts, body, strong, row, row_strong, shelf_title, title, heading, welcome, album_title,
+    song_title_low, song_title, count
+};
+enum class side { left, middle, right };
 
 // Draws text, icons and shapes into whatever Direct2D context it is given: the window's, or a picture in memory in the tests.
 //
@@ -46,16 +54,32 @@ public:
     void edge(const rect& r, float corner, float thick, const colour& c);
     // One device pixel, but at least half a logical one.
     float hairline() const { return std::max(0.5f, 1 / scale()); }
+    // A line that runs clockwise along a circle, part of the way round (0 to 1), from the top or from another part of the way.
+    void ring(point middle, float radius, float thick, float part, const colour& c, float from = 0);
+    void disc(point middle, float radius, const colour& c);
+    // Boxes in one colour that changes from top to foot.
+    void boxes(std::span<const rect> all, float corner, const colour& top, const colour& foot);
     // One line of text, cut with dots, in the vertical middle.
-    void text(type t, std::wstring_view s, const rect& r, const colour& c, bool centred = false);
+    void text(type t, std::wstring_view s, const rect& r, const colour& c, side at = side::left);
     float text_width(type t, std::wstring_view s) const;
+    // Which text at this place of the panel does not fit and is cut, for its tooltip: known after the next drawing, else empty.
+    void look_at(std::optional<point> place) { m_look_at = place, m_cut_text.clear(); }
+    const std::wstring& cut_text() const { return m_cut_text; }
+    const rect& cut_place() const { return m_cut_place; }
     void icon(wchar_t sign, point middle, float size, const colour& c);
     // A square picture that fills the box, with round corners.
     void picture(ID2D1Bitmap1* bits, const rect& r, float corner);
 
+    // Between the two only what lies in the area shows. in_sight() is that area at the place where things are drawn now, so that a
+    // long list can leave out the rest.
+    void cut(const rect& area);
+    void uncut();
+    rect in_sight() const;
+    rect on_panel(const rect& r) const; // where this is on the panel, without what is cut off
+
     // The picture of the ground (ground.h) that everything after this stands on.
     void stand_on(ID2D1Bitmap1* ground);
-    void ground(const rect& r);
+    void ground(const rect& r, float corner = 0);
     void ground_circle(point middle, float radius);
     // Paints the ground over the content, full at `full` and clear at `clear`: so a list fades at its end. An opacity layer over
     // the whole list looks the same and costs twice the frame on a small graphics chip (FB-Q-02).
@@ -64,6 +88,7 @@ public:
 private:
     ID2D1SolidColorBrush* ink(const colour& c);
     IDWriteTextFormat* sign_format(float size);
+    ComPtr<IDWriteTextLayout> layout_of(type t, std::wstring_view s, float w, float h) const;
 
     ComPtr<ID2D1Factory1> m_factory; // the context's own
     ComPtr<IDWriteFactory3> m_write;
@@ -75,6 +100,10 @@ private:
     ComPtr<ID2D1DeviceContext> m_dc;
     ComPtr<ID2D1SolidColorBrush> m_ink;
     ComPtr<ID2D1BitmapBrush1> m_picture, m_ground;
+    std::vector<rect> m_cuts;
+    std::optional<point> m_look_at;
+    std::wstring m_cut_text;
+    rect m_cut_place{};
     unsigned m_device = 0;
     float m_opacity = 1;
 };

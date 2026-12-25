@@ -10,7 +10,8 @@ use std::{
 };
 
 use segno_client::{
-    api, device, http,
+    api, device,
+    http::{self, Http},
     library::{self, Library, LocalClock},
     secret::Secret,
     session::{self, SignInError, SignedOut},
@@ -133,6 +134,11 @@ pub enum Request {
     },
     // With braces, serde refuses unknown members here too.
     SignOut {},
+    /// For a sign-in that was given up while it was on its way.
+    Revoke {
+        address: String,
+        token: String,
+    },
     AlbumsStart {
         order: Order,
     },
@@ -205,7 +211,7 @@ impl Request {
     fn kind(&self) -> Kind {
         match self {
             Self::SignIn { .. } => Kind::SignIn,
-            Self::SignOut {} => Kind::SignOut,
+            Self::SignOut {} | Self::Revoke { .. } => Kind::SignOut,
             _ => Kind::Read,
         }
     }
@@ -219,6 +225,10 @@ impl Request {
         if let Self::SignIn { address, user, password } = self {
             return sign_in(&address, &user, Secret::new(password), &device).await;
         }
+        if let Self::Revoke { address, token } = self {
+            let http = Http::new(&address, &device).map_err(|_| Failure::BadAddress)?;
+            return revoke(&http.with_token(Secret::new(token))).await;
+        }
         let session = lock(&sessions).current.clone().ok_or(Failure::Cancelled)?;
         if let Self::SignOut {} = self {
             return sign_out(session, sessions, requests).await;
@@ -229,7 +239,7 @@ impl Request {
     async fn read(self, library: &Library) -> Outcome {
         match self {
             // Carried out above.
-            Self::SignIn { .. } | Self::SignOut {} => Err(Failure::Failed),
+            Self::SignIn { .. } | Self::SignOut {} | Self::Revoke { .. } => Err(Failure::Failed),
             Self::AlbumsStart { order } => {
                 let start = library.albums_start(order.into()).await?;
                 albums(&start.items, start.total, order)
@@ -309,6 +319,10 @@ async fn sign_in(address: &str, user: &str, password: Secret, device: &device::D
 }
 
 /// Also when Segno has refused the token before: then it counts as revoked (REQ-SES-03).
+async fn revoke(http: &Http) -> Outcome {
+    json(&serde_json::json!({ "revoked": session::sign_out(http).await == SignedOut::Revoked }))
+}
+
 async fn sign_out(session: Arc<Session>, sessions: Arc<Mutex<Sessions>>, requests: Arc<Requests>) -> Outcome {
     requests.cancel_reads();
     let ending = session.clone();
@@ -318,8 +332,7 @@ async fn sign_out(session: Arc<Session>, sessions: Arc<Mutex<Sessions>>, request
         lock(&sessions).remove(&ending, is_quiet);
     });
     let _ = stopped.await;
-    let revoked = session::sign_out(&session.http).await == SignedOut::Revoked;
-    json(&serde_json::json!({ "revoked": revoked }))
+    revoke(&session.http).await
 }
 
 type Job = Pin<Box<dyn Future<Output = ()> + Send>>;

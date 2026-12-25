@@ -1,5 +1,8 @@
 #include "draw/painter.h"
 
+#include <cmath>
+#include <numbers>
+
 namespace segno {
 
 painter::painter() {
@@ -14,6 +17,7 @@ painter::painter() {
         return there ? first : second;
     };
     const wchar_t* const words = pick(L"Segoe UI Variable Text", L"Segoe UI");
+    const wchar_t* const fine = pick(L"Segoe UI Variable Small", L"Segoe UI");
     const wchar_t* const titles = pick(L"Segoe UI Variable Display", L"Segoe UI");
     m_signs = pick(L"Segoe Fluent Icons", L"Segoe MDL2 Assets");
 
@@ -27,10 +31,21 @@ painter::painter() {
         m_write->CreateEllipsisTrimmingSign(f.Get(), dots.ReleaseAndGetAddressOf());
         f->SetTrimming(&trimming, dots.Get());
     };
+    make(type::mark, fine, 10, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    make(type::mark_large, fine, 12, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    make(type::minor, words, 12, DWRITE_FONT_WEIGHT_NORMAL);
+    make(type::facts, words, 13, DWRITE_FONT_WEIGHT_NORMAL);
     make(type::body, words, 14, DWRITE_FONT_WEIGHT_NORMAL);
     make(type::strong, words, 14, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    make(type::queue_title, titles, 20, DWRITE_FONT_WEIGHT_SEMI_BOLD);
-    make(type::page_title, titles, 28, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    make(type::row, words, 15, DWRITE_FONT_WEIGHT_NORMAL);
+    make(type::row_strong, words, 15, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    make(type::shelf_title, titles, 16, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    make(type::title, titles, 20, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    make(type::heading, titles, 22, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    make(type::welcome, titles, 32, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    make(type::album_title, titles, 40, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+    make(type::song_title_low, titles, 44, DWRITE_FONT_WEIGHT_BOLD);
+    make(type::song_title, titles, 60, DWRITE_FONT_WEIGHT_BOLD);
 }
 
 void painter::use(ID2D1DeviceContext* dc) {
@@ -82,19 +97,69 @@ void painter::edge(const rect& r, float corner, float thick, const colour& c) {
     m_dc->DrawRoundedRectangle({grown(r, -thick / 2), in, in}, ink(c), thick);
 }
 
-void painter::text(type t, std::wstring_view s, const rect& r, const colour& c, bool centred) {
+void painter::ring(point middle, float radius, float thick, float part, const colour& c, float from) {
+    if (part <= 0) return;
+    if (part >= 1) return m_dc->DrawEllipse({middle, radius, radius}, ink(c), thick);
+    ComPtr<ID2D1PathGeometry> path;
+    ComPtr<ID2D1GeometrySink> sink;
+    if (FAILED(m_factory->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return;
+    const auto on_circle = [&](float turn) {
+        const float angle = turn * 2 * std::numbers::pi_v<float>;
+        return point{middle.x + radius * std::sin(angle), middle.y - radius * std::cos(angle)};
+    };
+    sink->BeginFigure(on_circle(from), D2D1_FIGURE_BEGIN_HOLLOW);
+    sink->AddArc({on_circle(from + part), {radius, radius}, 0,
+        D2D1_SWEEP_DIRECTION_CLOCKWISE, part > 0.5f ? D2D1_ARC_SIZE_LARGE : D2D1_ARC_SIZE_SMALL});
+    sink->EndFigure(D2D1_FIGURE_END_OPEN);
+    sink->Close();
+    m_dc->DrawGeometry(path.Get(), ink(c), thick);
+}
+
+void painter::disc(point middle, float radius, const colour& c) { m_dc->FillEllipse({middle, radius, radius}, ink(c)); }
+
+void painter::boxes(std::span<const rect> all, float corner, const colour& top, const colour& foot) {
+    if (all.empty()) return;
+    const auto stops = std::to_array<D2D1_GRADIENT_STOP>({{0, top.d2d(m_opacity)}, {1, foot.d2d(m_opacity)}});
+    float from = never, to = -never;
+    for (const rect& r : all) from = std::min(from, r.top), to = std::max(to, r.bottom);
+    ComPtr<ID2D1GradientStopCollection> collection;
+    ComPtr<ID2D1LinearGradientBrush> brush;
+    m_dc->CreateGradientStopCollection(stops.data(), 2, &collection);
+    if (FAILED(m_dc->CreateLinearGradientBrush({{0, from}, {0, to}}, collection.Get(), &brush))) return;
+    for (const rect& r : all) m_dc->FillRoundedRectangle({r, corner, corner}, brush.Get());
+}
+
+// Large letters stand a little closer.
+static float spacing_of(type t) { return t == type::song_title || t == type::song_title_low ? -1.2f : t == type::album_title ? -0.3f : 0.f; }
+
+void painter::text(type t, std::wstring_view s, const rect& r, const colour& c, side at) {
+    if (m_look_at)
+        if (const rect here = on_panel(r); inside(here, *m_look_at) && text_width(t, s) > width(r) + 0.5f) {
+            m_cut_text = s;
+            m_cut_place = here;
+        }
     auto* const f = m_formats[static_cast<size_t>(t)].Get();
-    f->SetTextAlignment(centred ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING);
+    if (spacing_of(t) != 0) { // only the largest titles, which stand at the left
+        if (const auto l = layout_of(t, s, width(r), height(r))) m_dc->DrawTextLayout({r.left, r.top}, l.Get(), ink(c), D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        return;
+    }
+    f->SetTextAlignment(at == side::left ? DWRITE_TEXT_ALIGNMENT_LEADING : at == side::right ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_CENTER);
     m_dc->DrawText(s.data(), static_cast<UINT32>(s.size()), f, r, ink(c), D2D1_DRAW_TEXT_OPTIONS_CLIP);
 }
 
 float painter::text_width(type t, std::wstring_view s) const {
-    ComPtr<IDWriteTextLayout> layout;
     DWRITE_TEXT_METRICS m{};
-    auto* const f = m_formats[static_cast<size_t>(t)].Get();
     constexpr float room = 10000; // more than any window has
-    if (SUCCEEDED(m_write->CreateTextLayout(s.data(), static_cast<UINT32>(s.size()), f, room, room, &layout))) layout->GetMetrics(&m);
+    if (const auto l = layout_of(t, s, room, room)) l->GetMetrics(&m);
     return m.widthIncludingTrailingWhitespace;
+}
+
+ComPtr<IDWriteTextLayout> painter::layout_of(type t, std::wstring_view s, float w, float h) const {
+    ComPtr<IDWriteTextLayout> layout;
+    ComPtr<IDWriteTextLayout1> spaced;
+    m_write->CreateTextLayout(s.data(), static_cast<UINT32>(s.size()), m_formats[static_cast<size_t>(t)].Get(), w, h, &layout);
+    if (layout && spacing_of(t) != 0 && SUCCEEDED(layout.As(&spaced))) spaced->SetCharacterSpacing(0, spacing_of(t), 0, {0, static_cast<UINT32>(s.size())});
+    return layout;
 }
 
 IDWriteTextFormat* painter::sign_format(float size) {
@@ -124,9 +189,41 @@ void painter::picture(ID2D1Bitmap1* bits, const rect& r, float corner) {
     m_dc->FillRoundedRectangle({r, corner, corner}, m_picture.Get());
 }
 
+void painter::cut(const rect& area) {
+    m_dc->PushAxisAlignedClip(area, D2D1_ANTIALIAS_MODE_ALIASED);
+    m_cuts.push_back(on_panel(area));
+}
+
+rect painter::on_panel(const rect& r) const {
+    D2D1_MATRIX_3X2_F now;
+    m_dc->GetTransform(&now);
+    rect there{r.left + now.dx, r.top + now.dy, r.right + now.dx, r.bottom + now.dy};
+    if (!m_cuts.empty()) {
+        there.top = std::max(there.top, m_cuts.back().top);
+        there.bottom = std::min(there.bottom, m_cuts.back().bottom);
+    }
+    return there;
+}
+
+void painter::uncut() {
+    m_dc->PopAxisAlignedClip();
+    m_cuts.pop_back();
+}
+
+rect painter::in_sight() const {
+    const D2D1_SIZE_F all = m_dc->GetSize();
+    const rect on_panel = m_cuts.empty() ? rect{0, 0, all.width, all.height} : m_cuts.back();
+    D2D1_MATRIX_3X2_F now;
+    m_dc->GetTransform(&now);
+    return {on_panel.left - now.dx, on_panel.top - now.dy, on_panel.right - now.dx, on_panel.bottom - now.dy};
+}
+
 void painter::stand_on(ID2D1Bitmap1* ground) { m_ground->SetBitmap(ground); }
 
-void painter::ground(const rect& r) { m_dc->FillRectangle(r, m_ground.Get()); }
+void painter::ground(const rect& r, float corner) {
+    if (m_look_at && inside(on_panel(r), *m_look_at)) m_cut_text.clear(); // it is covered
+    m_dc->FillRoundedRectangle({r, corner, corner}, m_ground.Get());
+}
 
 void painter::ground_circle(point middle, float radius) { m_dc->FillEllipse({middle, radius, radius}, m_ground.Get()); }
 

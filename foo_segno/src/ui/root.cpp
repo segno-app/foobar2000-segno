@@ -16,18 +16,24 @@ void root::let_go() {
 
 void root::take_up(part& front) {
     if (const auto now = parts(); std::ranges::find(now, m_focused) == now.end()) {
-        const bool had = m_stop >= 0;
+        const bool had = has_keyboard() || m_waits;
         set_focus(nullptr, -1);
         if (had) {
             set_focus(&front, -1);
-            if (!tab(false)) tab(false); // no stop from there on: the first of all
+            m_waits = true;
+            go_to_first();
         }
     }
     pointer(m_pointer);
 }
 
-float root::step_parts(passed t, std::initializer_list<part*> all) {
+void root::go_to_first() {
+    if (m_waits && m_focused->stops() > 0) set_focus(m_focused, m_focused->first_stop());
+}
+
+float root::step_parts(passed t, std::span<part* const> all) {
     for (part* p : all) p->step(t);
+    go_to_first();
     if (!m_pressed) pointer(m_pointer);
     float next = never;
     for (part* p : all) next = std::min(next, p->step({0, t.at_once})); // no time, only the answer
@@ -45,6 +51,7 @@ part* root::find(point at) {
 
 void root::pointer(std::optional<point> at) {
     m_pointer = at;
+    m_painter.look_at(at);
     if (m_pressed) {
         if (at) m_pressed->drag(*at);
         return;
@@ -84,12 +91,18 @@ bool root::resizing() const {
     return p && p->resizing();
 }
 
+hint root::tip() const {
+    if (m_pressed || !m_pointer) return {};
+    if (hint now = m_hovered ? m_hovered->tip() : hint{}; !now.words.empty()) return now;
+    return {m_painter.cut_text(), m_painter.cut_place()};
+}
+
 // ---- Keyboard ---------------------------------------------------------------------------------------------------------
 
 void root::set_focus(part* to, int stop) {
+    m_waits = false;
     if (m_focused) m_focused->focus(-1);
     m_focused = to;
-    m_stop = stop;
     if (!to) return;
     to->show_ring(m_keyboard);
     to->focus(stop);
@@ -110,12 +123,12 @@ bool root::tab(bool back) {
     std::vector<int> stops;
     for (const part* p : all) stops.push_back(p->stops());
     std::optional<focus_place> from;
-    if (const auto at = std::ranges::find(all, m_focused); at != all.end()) from = focus_place{static_cast<int>(at - all.begin()), m_stop};
+    if (const auto at = std::ranges::find(all, m_focused); at != all.end()) from = focus_place{static_cast<int>(at - all.begin()), m_focused->focused()};
     const auto next = next_focus(stops, from, back);
     set_focus(next ? all[next->part] : nullptr, next ? next->stop : -1);
     return next.has_value();
 }
 
-bool root::key(const key_press& k) { return m_stop >= 0 && m_focused->key(k); }
+bool root::key(const key_press& k) { return has_keyboard() && m_focused->key(k); }
 
 } // namespace segno

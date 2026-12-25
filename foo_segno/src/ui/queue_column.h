@@ -1,18 +1,24 @@
 #pragma once
 
-#include "ui/part.h"
+#include "ui/song_list.h"
 
 #include <functional>
 
 namespace segno {
 
 // The queue, beside the page or over it (REQ-QUE-01).
-class queue_column : public part {
+class queue_column : public composite {
 public:
+    explicit queue_column(const page_tools& t);
+    void changed(change c);
     void lie_over_page(bool over) { m_over = over; }
+    void place(const rect& area) override;
     void draw(painter& p, const paints& c) override;
 
 private:
+    const page_tools& m_tools;
+    song_scroll m_list;
+    std::string m_queue; // whose songs are shown
     bool m_over = false;
 };
 

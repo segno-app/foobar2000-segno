@@ -5,6 +5,7 @@
 #include "window/caption.h"
 #include "window/screen_clock.h"
 #include "window/surface.h"
+#include "window/tooltip.h"
 
 namespace segno {
 
@@ -51,6 +52,7 @@ private:
     surface m_surface;
     const std::unique_ptr<root> m_root;
     caption m_caption;
+    tooltip m_tooltip;
     LARGE_INTEGER m_last{};
     bool m_still = false; // Windows' animations are off (FB-UI-07)
     bool m_showing = false, m_tracking = false;

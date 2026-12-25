@@ -1,0 +1,177 @@
+#pragma once
+
+#include "segno/bridge.h"
+#include "segno/covers.h"
+#include "segno/kept_sign_in.h"
+#include "segno/player.h"
+#include "segno/service.h"
+
+#include <nlohmann/json_fwd.hpp>
+
+#include <tuple>
+
+namespace segno {
+
+// What the service needs of foobar2000. UI thread, except where it says otherwise.
+class host {
+public:
+    virtual void later(std::function<void()>) = 0;       // any thread: runs it on the UI thread, in order, never at once
+    virtual void problem(const std::string& text) = 0;   // any thread: a line for the console
+    virtual float volume() const = 0;                    // as service has them
+    virtual void set_volume(float) = 0;
+    virtual void preferences() = 0;
+    // foobar2000's, with an entry of ours above it unless it has no name
+    virtual void main_menu(int x, int y, const std::wstring& ours, std::function<void()> chosen) = 0;
+
+protected:
+    ~host() = default;
+};
+
+struct component_facts {
+    std::string version, computer, model;
+    bool laptop = false;
+    std::filesystem::path folder; // for all that is kept: the sign-in, the core's files, the log
+};
+
+// The service of the pages on top of Segno Core, and the player's way to it. One for the whole component, from its first use until
+// quit(), whatever panels come and go.
+//
+// UI thread, except for songs() and open_song().
+class bridge_service final : public service {
+public:
+    // Without functions there is no bridge: it stays signed out, and signing in fails.
+    bridge_service(host& h, sound& s, const std::optional<bridge_functions>& f, const component_facts& facts);
+    ~bridge_service() override;
+
+    // Gives the music back to Segno and waits for that, longest_ms at most (FB-Q-03). After it nothing is called any more. False: a
+    // thread of the bridge still runs, and this object must stay.
+    bool quit(uint32_t longest_ms);
+
+    segno::player& player() { return m_player; }
+    starts& songs() { return m_starts; } // any thread
+    segno_stream* open_song(uint64_t start) { return m_bridge.open_song(start); } // any thread
+    const bridge_functions& streams() const { return m_bridge.functions(); }      // any thread
+    void volume_changed() { tell(change::volume); }
+    void sleeps(); // the computer is about to
+    void woke();   // it is back, or its network is
+
+    segno::connection connection() const override { return m_connection; }
+    const segno::live& live() const override { return m_live; }
+    int64_t place() const override { return m_place.now(); }
+    std::optional<accent> colour() const override { return m_colour; }
+    std::wstring notice() const override { return m_notice; }
+    rated_album rated() const override { return m_rated; }
+    void listen(life l, std::function<void(change)> f) override;
+
+    void sign_in(std::wstring address, std::wstring user, std::wstring password, life, std::function<void(sign_in_fault)>) override;
+    void cancel_sign_in() override;
+    void sign_out() override;
+    bool signed_out_there() const override { return m_refused_there; }
+    void try_again() override;
+
+    void albums(album_order, life, done<album_list>) override;
+    void shelf(album_order, int count, life, done<album_list>) override;
+    void artists(life, done<std::vector<segno::artist>>) override;
+    void playlists(life, done<std::vector<playlist>>) override;
+    void album(std::string id, life, done<album_page>) override;
+    void artist(std::string id, life, done<artist_page>) override;
+    void search(std::wstring text, life, done<search_results>) override;
+    void cover(const cover_id&, int side, life, done<std::vector<uint32_t>>) override;
+    void waveform(std::string song_id, life, done<std::vector<float>>) override;
+
+    void press(button) override;
+    void play_here() override;
+    void seek(int64_t ms) override;
+    void jump(size_t index) override;
+    void play(music, size_t index, int64_t ms) override;
+    void play_next(music) override;
+    void append(music) override;
+    void insert(music, size_t at) override;
+    void remove(std::vector<size_t> rows) override;
+    void move(std::vector<size_t> rows, size_t to) override;
+    void shuffle(bool) override;
+    void repeat(enum live::repeat) override;
+    void play_on(std::string device_id) override;
+    void rate(std::string album_id, int rating, int was) override;
+
+    void showing(const cover_id&, std::optional<accent>) override;
+    void showing_playing() override;
+    void showing_loading() override;
+
+    float volume() const override { return m_host.volume(); }
+    void set_volume(float v) override { m_host.set_volume(v); }
+    void preferences() override { m_host.preferences(); }
+    void main_menu(int x, int y) override;
+
+private:
+    using json = nlohmann::json;
+    void later(std::function<void()> f); // any thread; nothing runs after quit()
+    void tell(change c);
+    void tell_later(change c);
+    void say(std::wstring notice);
+
+    void take(update u);
+    void take_live(live_update u);
+    void take_songs(songs_update u);
+    void join(); // the songs into the live queue
+    void start(const json& sign_in);
+    void forget(); // everything of the account
+    void revoke(const std::string& sign_in); // one that nobody wants any more (REQ-SES-03)
+    void end_session(bool refused); // refused: by Segno, so there is nothing left to revoke
+
+    // The answer in read()'s form on the UI thread. read runs on the bridge's thread, so that a long list never stops the window
+    // (REQ-SPD-03). Nothing is called when another sign-in has come meanwhile.
+    template <class T>
+    void ask(const json& request, T (*read)(std::string_view), std::function<void(answer<T>, size_t mark)> then);
+    template <class T>
+    void page(const json& request, T (*read)(std::string_view), life, done<T>);
+    template <class T>
+    void list(const json& whole, const json& beginning, T (*read)(std::string_view), life, done<T>);
+    void with_songs(music m, std::function<void(std::vector<std::string> ids)> then);
+    std::pair<json, json> rows_and_songs(std::vector<size_t>& rows) const;
+
+    // What the long lists were last, to be there at once
+    template <class T>
+    struct known {
+        size_t mark; // of its JSON: tells whether it has changed
+        std::shared_ptr<const T> value;
+    };
+    template <class T>
+    using known_lists = std::map<std::string, known<T>>;
+    std::tuple<known_lists<album_list>, known_lists<std::vector<segno::artist>>, known_lists<std::vector<playlist>>> m_known;
+
+    host& m_host;
+    const std::shared_ptr<std::atomic<bool>> m_open = std::make_shared<std::atomic<bool>>(true); // until quit()
+    kept_sign_in m_kept;
+    starts m_starts;
+    bridge m_bridge;
+    segno::player m_player;
+    covers m_covers;
+
+    segno::connection m_connection = segno::connection::signed_out;
+    std::string m_own_id; // this computer, for Segno. Empty: nobody is signed in
+    uint64_t m_session = 0;
+    std::wstring m_account;       // who that is, for the menu
+    bool m_refused_there = false; // Segno ended the last session
+    bool m_signing_out = false;
+    struct waiting {
+        std::string sign_in;
+        std::function<void()> start;
+    };
+    waiting m_after_sign_out; // a new sign-in that waits for it
+
+    segno::live m_live;
+    running_place m_place;
+    std::unordered_map<std::string, song> m_songs;
+    std::vector<std::string> m_missing;
+    std::optional<accent> m_colour;
+    std::wstring m_notice;
+    rated_album m_rated{};
+    struct listener {
+        life whose;
+        std::shared_ptr<std::function<void(change)>> hears;
+    };
+    std::vector<listener> m_listeners;
+};
+
+} // namespace segno

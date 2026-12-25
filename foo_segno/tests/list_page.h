@@ -10,14 +10,14 @@ struct list_page : segno::page {
     static constexpr float row = 40;
     static constexpr int rows = 30;
     segno::scroller scroll;
-    segno::album_colours own = segno::standard_album;
+    segno::page_colour own;
     segno::colour painted; // the accent of the last drawing
     int pointed = -1;
     std::function<void()> on_press; // a page that uses its presses
     int after_press = 0;            // drags and releases that came
     using part::stop;
 
-    segno::album_colours colours() const override { return own; }
+    segno::page_colour colour() const override { return own; }
     void place(const segno::rect& r) override {
         part::place(r);
         scroll.place(r, row * rows);
@@ -32,7 +32,9 @@ struct list_page : segno::page {
     void drag(segno::point) override { ++after_press; }
     void release(segno::point) override { ++after_press; }
     void wheel(float notches) override { scroll.by(-notches * row * 3); }
-    int stops() const override { return rows; }
+    int stops() const override { return rows; } // its rows are no parts, so the keyboard is its own matter
+    int focused() const override { return part::focused(); }
+    void show_ring(bool on) override { part::show_ring(on); }
     void focus(int stop) override {
         part::focus(stop);
         if (stop >= 0) scroll.show(static_cast<float>(stop) * row, static_cast<float>(stop + 1) * row);

@@ -17,7 +17,10 @@ void scroller::go(float y) {
     if (most() > 0) show_bar();
 }
 
+void scroller::jump(float y) { m_y.jump(std::clamp(y, 0.f, most())); }
+
 void scroller::show(float top, float bottom) {
+    if (most() <= 0) return;
     if (top < m_y.to) go(top);
     else if (bottom > m_y.to + height(m_area)) go(bottom - height(m_area));
 }
@@ -55,7 +58,7 @@ float scroller::step(passed t) {
 
 void scroller::begin(painter& p) const {
     // The bar and what stands out to the sides belong to it too: only top and bottom are cut.
-    p.dc()->PushAxisAlignedClip({0, m_area.top, p.dc()->GetSize().width, m_area.bottom}, D2D1_ANTIALIAS_MODE_ALIASED);
+    p.cut({m_area.left - scroll_bar_reach, m_area.top, m_area.right + scroll_bar_reach, m_area.bottom});
 }
 
 rect scroller::bar() const {
@@ -73,7 +76,7 @@ void scroller::end(painter& p, const paints& c) const {
         const painter::moved faint(p, m_bar.x, 0, 0);
         p.box(bar(), scroll_bar_width / 2, c.scroll_bar);
     }
-    p.dc()->PopAxisAlignedClip();
+    p.uncut();
 }
 
 } // namespace segno

@@ -7,6 +7,7 @@
     <DepsDir Condition="'$(DepsDir)' == ''">$(SegnoRoot)out\deps</DepsDir>
     <Fb2kSdkDir>$(DepsDir)\SDK-2026-12-03</Fb2kSdkDir>
     <CuiSdkDir>$(Fb2kSdkDir)\columns_ui-sdk</CuiSdkDir>
+    <JsonDir>$(DepsDir)\json-3.12.0\single_include</JsonDir>
     <OutDir>$(SegnoRoot)out\$(Configuration)\</OutDir>
     <IntDir>$(SegnoRoot)out\obj\$(Configuration)\$(MSBuildProjectName)\</IntDir>
   </PropertyGroup>

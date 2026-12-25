@@ -1,0 +1,77 @@
+#pragma once
+
+#include "draw/scroller.h"
+#include "ui/page.h"
+
+namespace segno {
+
+// One line of a list of songs, ready to be drawn.
+struct song_line {
+    enum class kind { song, single, album, disc } of = kind::song; // single: with cover and artist, outside of an album; disc: a heading
+    std::wstring number, title, line, length;
+    cover_id cover;
+    size_t index = 0; // what a start gets: the song's place in the queue or on the album; for an album its first song's
+    bool missing = false;
+    bool operator==(const song_line&) const = default;
+};
+
+// Rows of songs. A click selects, a double click or Enter plays; the arrow keys go from row to row (REQ-P-05). It stands in something
+// that scrolls and draws only what is in sight. UI thread only.
+class song_list : public part {
+public:
+    struct look {
+        float row;                      // height
+        type title, title_now, fine;    // fine: number and length
+        float number, length;           // widths of their columns
+        float played = 1;               // how strong the songs before the playing one are
+    };
+    song_list(const page_tools& t, look l, std::function<void(size_t index)> play) : m_tools(t), m_look(l), m_play(std::move(play)) {}
+
+    void show(std::vector<song_line> lines);
+    void playing(std::optional<size_t> index, wchar_t sign); // which song has the mark
+    float lay(float left, float top, float width);           // gives its height. Plates stand out on both sides
+    std::optional<rect> playing_place() const;
+
+    void draw(painter& p, const paints& c) override;
+    void hover(std::optional<point> at) override { m_pointed = at ? find(*at) : -1; }
+    bool press(point at, bool twice) override;
+    int stops() const override { return m_lines.empty() ? 0 : 1; }
+    rect focus_place() const override { return place_of(m_chosen < 0 ? 0 : static_cast<size_t>(m_chosen)); }
+    void focus(int stop) override;
+    bool key(const key_press& k) override;
+
+private:
+    float height_of(const song_line& l) const;
+    rect place_of(size_t line) const;
+    int find(point at) const;
+    void choose(int from, int by); // the next that can be chosen
+    void draw_line(painter& p, const paints& c, size_t i) const;
+
+    const page_tools& m_tools;
+    const look m_look;
+    const std::function<void(size_t)> m_play;
+    std::vector<song_line> m_lines;
+    std::vector<float> m_tops; // of each line, from the top; one more for the end
+    std::optional<size_t> m_now;
+    wchar_t m_sign = 0;
+    int m_pointed = -1, m_chosen = -1;
+    std::optional<song_line> m_clicked; // a double click has to be on one song, not on what has come into its place
+    bool m_keys = false;                // the keyboard chose the row: only then it has a ring
+};
+
+// The same in a place of its own that scrolls and follows the playing song: it stands a third down at first, and goes along later only
+// if the song before was in sight (design guide §6).
+class song_scroll : public composite {
+public:
+    song_scroll(const page_tools& t, song_list::look l, std::function<void(size_t)> play) : m_rows(t, l, std::move(play)) { consist_of({&m_rows}); }
+    void show(std::vector<song_line> lines, std::optional<size_t> now, wchar_t sign, bool other_music);
+    void place(const rect& area) override;
+
+private:
+    void lay();
+    bool in_sight(const rect& r) const;
+    song_list m_rows;
+    bool m_go_to_playing = false; // as soon as the place is known
+};
+
+} // namespace segno

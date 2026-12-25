@@ -1,0 +1,306 @@
+#include "stand_in.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+using namespace segno;
+
+stand_in::stand_in(int album_count, bool signed_in) : state(signed_in ? connection::online : connection::signed_out) {
+    const auto& few = invented_albums();
+    for (int i = 0; i < album_count; ++i) {
+        segno::album a = few[static_cast<size_t>(i) % few.size()];
+        if (const auto round = static_cast<size_t>(i) / few.size()) {
+            const auto n = "." + std::to_string(round + 1);
+            a.id += n;
+            a.cover.id += n; // a picture of its own, so that the load is as with real ones
+            a.name += L" " + std::to_wstring(round + 1);
+            a.year = a.original_year = 1960 + (i * 7) % 65;
+        }
+        all.push_back(std::move(a));
+    }
+    // The song that the player bar of the designs shows.
+    if (auto* const red = find("a-red")) start(static_cast<size_t>(red - all.data()), 3, 112000, true);
+}
+
+int stand_in::count(std::string_view start) const {
+    return static_cast<int>(std::ranges::count_if(done, [&](const std::string& d) { return d.starts_with(start); }));
+}
+
+void stand_in::later(life to, std::function<void()> f) { m_letters.push_back({m_time + delay, std::move(to), std::move(f)}); }
+
+void stand_in::tell(change c) {
+    for (const auto& l : m_listeners)
+        later(l.of, [f = l.f, c] { f(c); });
+}
+
+void stand_in::pass(double seconds) {
+    m_time += seconds;
+    if (now.state == live::state::playing && now.now) {
+        m_place += seconds * 1000;
+        if (m_place >= static_cast<double>(now.now->duration)) {
+            if (now.can_go_next) set_song(now.current + 1, 0);
+            else now.state = live::state::paused;
+            tell(change::live);
+        }
+    }
+    // What is asked while they are given waits for the next call.
+    std::vector<letter> due;
+    for (auto l = m_letters.begin(); l != m_letters.end();) {
+        if (l->at > m_time) {
+            ++l;
+            continue;
+        }
+        due.push_back(std::move(*l));
+        l = m_letters.erase(l);
+    }
+    for (const letter& l : due)
+        if (!l.to.expired()) l.give();
+}
+
+template <class T, class F>
+void stand_in::give(mood m, life to, segno::done<T> f, F make) {
+    later(std::move(to), [m, f = std::move(f), make = std::move(make)] {
+        if (m == mood::answers) f({make(), false});
+        else f({std::nullopt, m == mood::gone});
+    });
+}
+
+segno::album* stand_in::find(std::string_view id) {
+    const auto a = std::ranges::find(all, id, &album::id);
+    return a == all.end() ? nullptr : &*a;
+}
+
+// ---- What plays -------------------------------------------------------------------------------------------------------
+
+void stand_in::start(size_t which, int row, int64_t ms, bool playing) {
+    m_queue = invented_songs(all[which]);
+    // Another album after it, as in the design of the queue.
+    if (const auto* const next = find("a-23"); next && next != &all[which])
+        for (auto& s : invented_songs(*next)) m_queue.push_back(std::move(s));
+    now.queue_id = "q";
+    now.entries.clear();
+    for (const auto& s : m_queue) now.entries.push_back({s.id, s.album_id, &s});
+    now.state = playing ? live::state::playing : live::state::paused;
+    now.here = true;
+    set_song(row, ms);
+}
+
+void stand_in::set_song(int row, int64_t ms) {
+    const segno::song& s = m_queue[static_cast<size_t>(row)];
+    const segno::album* const a = find(s.album_id);
+    now.current = row;
+    now.can_go_back = true;
+    now.can_go_next = row + 1 < static_cast<int>(m_queue.size());
+    now.now = live::playing{s.id, s.album_id, a->by.front().artist_id, s.title, s.artist_name, s.album_name, s.year, s.cover, a->rating, s.duration};
+    m_place = static_cast<double>(ms);
+    if (!m_colour_of_page) showing_playing();
+}
+
+void stand_in::press(button b) {
+    done.push_back("press " + std::to_string(static_cast<int>(b)));
+    if (b == button::play && now.now) now.state = live::state::playing;
+    if (b == button::pause) now.state = live::state::paused;
+    if (b == button::next && now.can_go_next) set_song(now.current + 1, 0);
+    if (b == button::previous) set_song(std::max(0, now.current - (m_place < 3000)), 0);
+    tell(change::live);
+}
+
+void stand_in::seek(int64_t ms) {
+    done.push_back("seek " + std::to_string(ms));
+    m_place = static_cast<double>(ms);
+    tell(change::live);
+}
+
+void stand_in::jump(size_t index) {
+    done.push_back("jump " + std::to_string(index));
+    set_song(static_cast<int>(index), 0);
+    now.state = live::state::playing;
+    tell(change::live);
+}
+
+void stand_in::play(music m, size_t index, int64_t ms) {
+    const auto* const a = std::get_if<album_id>(&m);
+    done.push_back("play " + (a ? a->id : std::string("other")) + " " + std::to_string(index) + " " + std::to_string(ms));
+    if (const auto* const found = a ? find(a->id) : nullptr) start(static_cast<size_t>(found - all.data()), static_cast<int>(index), ms, true);
+    tell(change::live);
+}
+
+void stand_in::shuffle(bool on) {
+    done.push_back(on ? "shuffle on" : "shuffle off");
+    now.shuffle = on;
+    tell(change::live);
+}
+
+void stand_in::repeat(enum live::repeat r) {
+    done.push_back("repeat " + std::to_string(static_cast<int>(r)));
+    now.repeat = r;
+    tell(change::live);
+}
+
+void stand_in::rate(std::string id, int rating, int was) {
+    done.push_back("rate " + id + " " + std::to_string(rating) + " " + std::to_string(was));
+    m_rated = {id, library == mood::answers ? rating : was};
+    if (auto* const a = find(id)) a->rating = m_rated.rating;
+    if (now.now && now.now->album_id == id) now.now->album_rating = m_rated.rating;
+    tell(change::rating);
+}
+
+// ---- The colour of the window -----------------------------------------------------------------------------------------
+
+void stand_in::showing(const cover_id&, std::optional<accent> a) {
+    m_colour_of_page = true;
+    if (!a || a == m_colour) return;
+    m_colour = a;
+    tell(change::colour);
+}
+
+void stand_in::showing_playing() {
+    m_colour_of_page = false;
+    const auto* const a = now.now ? find(now.now->album_id) : nullptr;
+    const auto to = a ? a->accent : std::nullopt;
+    if (to == m_colour) return;
+    m_colour = to;
+    tell(change::colour);
+}
+
+// ---- The library ------------------------------------------------------------------------------------------------------
+
+std::vector<segno::album> stand_in::sorted(album_order o) const {
+    auto list = all;
+    if (o == album_order::title) std::ranges::stable_sort(list, {}, &album::name);
+    if (o == album_order::released || o == album_order::best_new) std::ranges::stable_sort(list, std::greater{}, &album::original_year);
+    if (o == album_order::best_new) std::erase_if(list, [](const auto& a) { return a.rating < 4; });
+    if (o == album_order::added) std::ranges::reverse(list); // recently played is in the order of the designs
+    return list;
+}
+
+void stand_in::albums(album_order o, life to, segno::done<album_list> f) {
+    done.push_back("albums " + std::to_string(static_cast<int>(o)));
+    give(library, std::move(to), std::move(f), [this, o] {
+        album_list l{sorted(o), {}};
+        for (size_t i = 0; i < l.albums.size(); ++i) {
+            const auto& a = l.albums[i];
+            const std::wstring text = o == album_order::title ? a.name.substr(0, 1)
+                : o == album_order::released || o == album_order::best_new ? std::to_wstring(a.original_year)
+                : i < 9 ? L"This Week" : i < 40 ? L"Earlier in December" : L"November";
+            if (l.headings.empty() || l.headings.back().text != text) l.headings.push_back({i, text});
+        }
+        return l;
+    });
+}
+
+void stand_in::shelf(album_order o, int most, life to, segno::done<album_list> f) {
+    done.push_back("shelf " + std::to_string(static_cast<int>(o)));
+    give(library, std::move(to), std::move(f), [this, o, most] {
+        album_list l{sorted(o), {}};
+        if (l.albums.size() > static_cast<size_t>(most)) l.albums.resize(static_cast<size_t>(most));
+        return l;
+    });
+}
+
+void stand_in::artists(life to, segno::done<std::vector<segno::artist>> f) {
+    give(library, std::move(to), std::move(f), [this] {
+        std::map<std::wstring, segno::artist> found;
+        for (const auto& a : all) {
+            auto& r = found[a.artist_name];
+            if (r.album_count++) continue;
+            r.id = a.by.front().artist_id;
+            r.name = a.artist_name;
+            r.letter = a.artist_name.substr(0, 1);
+            if (found.size() % 4) r.cover = a.cover; // some have no picture
+        }
+        std::vector<segno::artist> list;
+        for (auto& [name, r] : found) list.push_back(std::move(r));
+        return list;
+    });
+}
+
+void stand_in::playlists(life to, segno::done<std::vector<playlist>> f) {
+    give(library, std::move(to), std::move(f), [] {
+        return std::vector<playlist>{{"p1", L"Road Trip", L"", 42, 9900000, {"17"}, {}}, {"p2", L"Quiet Mornings", L"", 9, 2820000, {"06"}, {}}};
+    });
+}
+
+void stand_in::album(std::string id, life to, segno::done<album_page> f) {
+    done.push_back("album " + id);
+    give(library, std::move(to), std::move(f), [this, id] {
+        album_page p{*find(id), {}};
+        p.songs = invented_songs(p.album);
+        p.album.genres = {L"Ambient", L"Folk", L"Electronic"};
+        p.album.created = 1794600000000; // November 2026
+        p.album.label = L"Low Orchard";
+        p.album.catalogue = L"LOR 014";
+        p.album.format = L"FLAC 24/96";
+        p.album.play_count = 6;
+        return p;
+    });
+}
+
+void stand_in::artist(std::string id, life to, segno::done<artist_page> f) {
+    done.push_back("artist " + id);
+    give(library, std::move(to), std::move(f), [this, id] {
+        artist_page p;
+        p.artist.id = id;
+        for (const auto& a : all)
+            if (a.by.front().artist_id == id) p.albums.push_back(a), p.artist.name = a.artist_name, p.artist.cover = a.cover;
+        std::ranges::stable_sort(p.albums, {}, &album::original_year);
+        p.artist.album_count = static_cast<int>(p.albums.size());
+        return p;
+    });
+}
+
+void stand_in::cover(const cover_id& id, int side, life to, segno::done<std::vector<uint32_t>> f) {
+    done.push_back("cover " + id.id + " " + std::to_string(side));
+    give(pictures, std::move(to), std::move(f), [name = id.id.substr(0, id.id.find('.')), side] {
+        static std::map<std::pair<std::string, int>, std::vector<uint32_t>> drawn;
+        auto& pixels = drawn[{name, side}];
+        if (pixels.empty()) pixels = invented_cover(name, side);
+        return pixels;
+    });
+}
+
+void stand_in::waveform(std::string song_id, life to, segno::done<std::vector<float>> f) {
+    done.push_back("waveform " + song_id);
+    give(waveforms, std::move(to), std::move(f), [song_id] {
+        // Parts of different strength, beats and noise, as the designs have them.
+        constexpr double parts[][2] = {{0, .52}, {.07, .74}, {.2, .84}, {.31, .95}, {.44, .76}, {.55, .87}, {.63, .97}, {.78, .7}, {.84, .98}, {.95, .62}, {1.01, 0}};
+        long long seed = song_id == "a-red-4" ? 71 : song_id == "a-light-2" ? 33 : static_cast<long long>(std::hash<std::string>{}(song_id) % 9999 + 1);
+        std::vector<float> values;
+        for (int k = 0; k < 200; ++k) {
+            const double t = k / 200.0;
+            size_t i = 0;
+            while (parts[i + 1][0] <= t) ++i;
+            const double from = parts[i][0], strength = parts[i][1];
+            seed = seed * 16807 % 2147483647;
+            const double swell = strength + (parts[i + 1][1] - strength) * .25 * (t - from) / (parts[i + 1][0] - from);
+            const double beat = k % 4 == 0 ? 1.03 : k % 2 ? .91 : .96;
+            const double v = swell * beat * (.88 + .16 * static_cast<double>(seed) / 2147483647) * (.93 + .07 * std::min(1.0, (t - from) / .02))
+                * std::min({1.0, (1 - t) / .06, .45 + t / .03});
+            values.push_back(static_cast<float>(std::clamp(v, .2, 1.0)));
+        }
+        return values;
+    });
+}
+
+// ---- Sign-in ----------------------------------------------------------------------------------------------------------
+
+void stand_in::sign_in(std::wstring address, std::wstring user, std::wstring password, life to, std::function<void(sign_in_fault)> f) {
+    done.push_back("sign in");
+    const auto found = fault != sign_in_fault::none ? fault
+        : address.find(L"://") == std::wstring::npos ? sign_in_fault::bad_address
+        : address.find(L"music.example") == std::wstring::npos ? sign_in_fault::no_answer
+        : password == L"wrong" || user.empty() ? sign_in_fault::wrong_credentials : sign_in_fault::none;
+    later(std::move(to), [this, f = std::move(f), found] {
+        if (found == sign_in_fault::none) {
+            state = connection::online;
+            tell(change::connection);
+        }
+        f(found);
+    });
+}
+
+void stand_in::sign_out() {
+    state = connection::signed_out;
+    tell(change::connection);
+}

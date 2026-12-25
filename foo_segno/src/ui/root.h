@@ -2,6 +2,7 @@
 
 #include "ui/part.h"
 
+#include <span>
 #include <vector>
 
 namespace segno {
@@ -31,6 +32,7 @@ public:
     void cancel_press();
     void wheel(float notches);
     bool resizing() const; // the mouse needs the shape for changing a width
+    hint tip() const;      // for where the mouse is, after draw()
 
     void keyboard(bool here); // the window has it, or not: the place stays, only its ring goes
     void enter(bool back);    // Tab brings the keyboard in from outside
@@ -45,22 +47,23 @@ protected:
     virtual part* find(point at);
 
     // Around everything that changes which parts there are: nothing is told to a part that is not shown any more. If that
-    // one has the keyboard, it goes to the first stop from `front` on. What was shown must still exist then.
+    // one has the keyboard, it goes to the first stop of `front`, as soon as that has any. What was shown must still exist then.
     void let_go();
     void take_up(part& front);
+    void set_focus(part* to, int stop);
 
     // Time for all of these. A part can move under a mouse that rests, so what the mouse is on is worked out again.
-    float step_parts(passed t, std::initializer_list<part*> all);
+    float step_parts(passed t, std::span<part* const> all);
 
     painter& m_painter;
 
 private:
-    void set_focus(part* to, int stop);
-
     part *m_hovered = nullptr, *m_pressed = nullptr;
     std::optional<point> m_pointer;
+    void go_to_first();
+    bool has_keyboard() const { return m_focused && m_focused->focused() >= 0; }
     part* m_focused = nullptr; // after a click its stop is -1: Tab goes on from there, but Space stays foobar2000's
-    int m_stop = -1;
+    bool m_waits = false;      // for the first stop of m_focused, which has none yet
     bool m_keyboard = true;
 };
 
