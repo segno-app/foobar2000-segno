@@ -1,5 +1,6 @@
 #include "frame_window.h"
 #include "ui/album_view.h"
+#include "ui/facts.h"
 
 #include <initguid.h>
 
@@ -41,6 +42,10 @@ public:
     bool has(const std::wstring& what) {
         const std::lock_guard lock(m_lock);
         return std::ranges::find(m_all, what) != m_all.end();
+    }
+    int count(const std::wstring& what) {
+        const std::lock_guard lock(m_lock);
+        return static_cast<int>(std::ranges::count(m_all, what));
     }
     void print() {
         const std::lock_guard lock(m_lock);
@@ -140,7 +145,7 @@ struct heard_window {
     ComPtr<IUIAutomationElement> find(std::wstring_view words) {
         for (const auto& e : all(panel().Get()))
             if (name(e.Get()).starts_with(words)) return e;
-        std::printf("  not found: %ls\n", std::wstring(words).c_str()); for (const auto& e : all(panel().Get())) std::printf("    %d %ls\n", kind(e.Get()), name(e.Get()).c_str());
+        std::printf("  not found: %ls\n", std::wstring(words).c_str());
         CHECK(!"found");
         return panel();
     }
@@ -160,7 +165,7 @@ TEST(client_tree, "FB-UI-06: UI Automation finds the parts, their buttons and th
     h.w.f->open(section::albums), h.w.settle();
     h.ask([&] {
         const auto all = h.all(h.panel().Get());
-        CHECK(all.size() > 40); for (const auto& e : all) if (h.name(e.Get()).empty()) { BSTR c = nullptr; e->get_CurrentClassName(&c); std::printf("nameless %d %ls\n", h.kind(e.Get()), c ? c : L"-"); }
+        CHECK(all.size() > 40);
         int edits = 0, rows = 0;
         for (const auto& e : all) {
             const int kind = h.kind(e.Get());
@@ -274,4 +279,91 @@ TEST(client_outlives, "FB-UI-06: what a screen reader still holds of a panel tha
         SysFreeString(name);
         kept.Reset();
     });
+}
+TEST(client_keeps, "FB-UI-06: what a screen reader still holds does nothing once another song, device, album or button stands there") {
+    heard_window h;
+    auto& segno = h.w.segno;
+    ComPtr<IUIAutomationElement> kept;
+    const auto keep = [&](std::wstring_view name, int kind) {
+        h.ask([&] {
+            kept.Reset();
+            for (const auto& e : h.all(h.panel().Get()))
+                if (h.kind(e.Get()) == kind && h.name(e.Get()).starts_with(name)) kept = e;
+            CHECK(kept);
+        });
+    };
+    const auto gone = [&](auto act) { h.ask([&] { CHECK(act() == static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE)); }); };
+    ComPtr<IUIAutomationInvokePattern> invoke;
+    ComPtr<IUIAutomationTogglePattern> toggle;
+    ComPtr<IUIAutomationRangeValuePattern> value;
+
+    h.w.f->show_queue(true), h.w.settle();
+    keep(segno.now.entries[5].song->title, UIA_ListItemControlTypeId);
+    h.ask([&] { invoke = h.pattern<IUIAutomationInvokePattern>(kept.Get(), UIA_InvokePatternId); });
+    segno.remove({2}), h.w.settle();
+    gone([&] { return invoke->Invoke(); });
+
+    keep(L"Shuffle", UIA_ButtonControlTypeId);
+    h.ask([&] { toggle = h.pattern<IUIAutomationTogglePattern>(kept.Get(), UIA_TogglePatternId); });
+    segno.play_dj("liked"), h.w.settle();
+    gone([&] { return toggle->Toggle(); });
+
+    h.w.f->show_now_playing(true), h.w.settle();
+    keep(L"Album rating", UIA_SliderControlTypeId);
+    h.ask([&] { value = h.pattern<IUIAutomationRangeValuePattern>(kept.Get(), UIA_RangeValuePatternId); });
+    const std::string album = segno.now.now->album_id;
+    segno.start(0, 1, 0, true), segno.tell(change::live), h.w.settle();
+    CHECK(segno.now.now->album_id != album);
+    h.ask([&] { CHECK(FAILED(value->SetValue(1))); }); // UI Automation has a word of its own for it
+    h.w.f->show_now_playing(false), h.w.settle();
+
+    const auto open = [&](std::wstring_view name) {
+        keep(name, UIA_ButtonControlTypeId);
+        h.ask([&] { h.pattern<IUIAutomationInvokePattern>(kept.Get(), UIA_InvokePatternId)->Invoke(); });
+    };
+    open(L"Play on");
+    CHECK(segno.now.devices.size() > 2);
+    keep(segno.now.devices[1].name, UIA_ListItemControlTypeId);
+    h.ask([&] { invoke = h.pattern<IUIAutomationInvokePattern>(kept.Get(), UIA_InvokePatternId); });
+    segno.now.devices.erase(segno.now.devices.begin() + 1), segno.tell(change::live), h.w.settle();
+    gone([&] { return invoke->Invoke(); });
+    keep(segno.now.devices[1].name, UIA_ListItemControlTypeId); // and from one flyout to the next
+    h.ask([&] { invoke = h.pattern<IUIAutomationInvokePattern>(kept.Get(), UIA_InvokePatternId); });
+    h.w.key(VK_ESCAPE);
+    open(L"Queues");
+    keep(L"Sunday walk", UIA_ListItemControlTypeId);
+    gone([&] { return invoke->Invoke(); });
+    for (const char* what : {"jump", "shuffle", "dislike", "rate", "on ", "go on"}) CHECK(segno.count(what) == 0);
+    h.ask([&] { kept.Reset(), invoke.Reset(), toggle.Reset(), value.Reset(); });
+}
+
+TEST(client_hears_anew, "FB-UI-06: a row with the keyboard that becomes another song is told anew, and the same notice is said each time, but only then") {
+    heard_window h;
+    auto& segno = h.w.segno;
+    SetFocus(h.w.window);
+    h.w.f->show_queue(true), h.w.settle();
+    const auto parts = h.w.f->parts();
+    part* const queue = *std::ranges::find(parts, std::wstring(L"Queue"), &part::name);
+    h.w.f->go_to(*queue, 0, 5), h.w.settle();
+    const int row = queue->told(0).row;
+    const auto words = [&] { return L"focus " + aloud(queue->told(0, row).name); };
+    const std::wstring was = words();
+    h.hears(was);
+    segno.remove({static_cast<size_t>(4)}), h.w.settle(); // the heading of its album is a row too: this is the song with the keyboard
+    CHECK(queue->told(0).row == row && words() != was);
+    h.hears(words());
+
+    // How often it has been said. A client in the panel's own process can get an event twice, so only more or no more counts.
+    const auto heard = [&] {
+        for (int i = 0; i < 40; ++i) MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT), h.w.settle();
+        return h.heard->count(L"said Added to the queue");
+    };
+    const auto notice = [&] { segno.said = L"Added to the queue", segno.tell(change::notice), h.w.settle(); };
+    notice();
+    const int once = heard();
+    h.w.f->tools().ask({.title = L"Delete playlist", .button = L"Delete", .run = [](std::wstring, service::life, told) {}}), h.w.settle();
+    h.w.key(VK_ESCAPE);
+    CHECK(once > 0 && heard() == once);
+    notice();
+    CHECK(heard() > once);
 }

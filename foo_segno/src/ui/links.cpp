@@ -51,7 +51,10 @@ rect links::place_of(int link) const {
     return {r.left + n.left, r.top, std::min(r.right, r.left + n.right), r.bottom};
 }
 
-spoken links::told(int stop, int) const { return {.is = spoken::role::link, .name = m_names[m_links[static_cast<size_t>(stop)]].of.text, .at = place_of(stop)}; }
+spoken links::told(int stop, int) const {
+    const credit_part& of = m_names[m_links[static_cast<size_t>(stop)]].of;
+    return {.is = spoken::role::link, .id = of.artist_id, .name = of.text, .at = place_of(stop)};
+}
 
 void links::draw(painter& p, const paints& c) {
     const rect& r = area();

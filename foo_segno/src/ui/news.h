@@ -17,7 +17,8 @@ public:
     int stops() const override { return m_button ? 1 : 0; }
     float step(passed t) override;
     void draw(painter& p, const paints& c) override;
-    void said(std::vector<std::wstring>& all) const override { all.push_back(m_words); }
+    void said(std::vector<said_words>& all) const override { all.push_back({m_state}), all.push_back({m_notice, m_notices}); } // the state also under a notice
+    spoken told(int stop, int row = -1) const override;
 
 private:
     void pressed(int) override;
@@ -28,7 +29,8 @@ private:
     float m_button_width = 0;
     std::optional<service::dislike> m_undo;
     std::wstring m_words;
-    std::wstring m_notice;
+    std::wstring m_state, m_notice; // one of them is shown: of the connection, or a notice
+    int m_notices = 0;              // how many there were
     float m_leaves = never; // seconds until the notice goes
     point m_at{};
 };

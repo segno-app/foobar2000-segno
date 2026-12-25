@@ -83,7 +83,8 @@ bool waveform::key(const key_press& k) {
 
 spoken waveform::told(int, int) const {
     const auto seconds = [](int64_t ms) { return static_cast<double>(ms) / 1000; };
-    return {.is = spoken::role::slider, .name = L"Seek", .at = area(), .value = place_in_song(shown_place()) + L" of " + song_length(duration()),
+    const auto& now = m_tools.segno.live().now;
+    return {.is = spoken::role::slider, .id = now ? now->song_id : "", .name = L"Seek", .at = area(), .value = place_in_song(shown_place()) + L" of " + song_length(duration()),
         .now = seconds(shown_place()), .most = seconds(duration()), .step = seconds(seek_step)};
 }
 

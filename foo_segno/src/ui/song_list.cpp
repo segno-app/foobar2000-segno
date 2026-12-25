@@ -230,7 +230,7 @@ spoken song_list::told(int, int row) const {
     if (row < 0) return {.is = spoken::role::list, .name = L"Songs", .at = area(), .rows = count, .row = m_chosen};
     const auto i = static_cast<size_t>(row);
     const song_line& l = m_lines[i];
-    spoken made{.is = spoken::role::row, .name = joined({l.title, l.best ? opens_with_enter : L"", l.line, l.length, is_now(l) ? playing_words(m_tools.segno.live()) : L"", l.missing ? L"Not in the library" : L""}),
+    spoken made{.is = spoken::role::row, .id = std::to_string(static_cast<int>(l.of)) + ' ' + std::to_string(l.index) + ' ' + l.song_id, .name = joined({l.title, l.best ? opens_with_enter : L"", l.line, l.length, is_now(l) ? playing_words(m_tools.segno.live()) : L"", l.missing ? L"Not in the library" : L""}),
         .at = place_of(i), .on = l.of != song_line::kind::disc, .place = row + 1, .of = count};
     if (made.on) made.chosen = is_selected(i);
     return made;

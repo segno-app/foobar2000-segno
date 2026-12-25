@@ -52,6 +52,7 @@ public:
     bool command(const key_press& k) override;
 
     std::vector<part*> parts() override;
+    std::vector<said_words> said() override;
 
 private:
     part* find(point at) override;

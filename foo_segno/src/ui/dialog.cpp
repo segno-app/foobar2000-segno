@@ -34,6 +34,12 @@ std::wstring dialog::name() const {
     return all;
 }
 
+spoken dialog::told(int stop, int row) const {
+    spoken made = composite::told(stop, row);
+    made.id = std::to_string(m_turn) + ' ' + made.id; // of this question
+    return made;
+}
+
 void dialog::close() {
     ++m_turn;
     m_open = false;

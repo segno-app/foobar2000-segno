@@ -59,7 +59,7 @@ flyout_content queues_of(const page_tools& t, std::function<void()> save) {
         flyout_row row{.id = q.id, .words = q.title.empty() ? L"Queue" : q.title, .below = plays ? L"now" : q.played_at ? gone_by(q.played_at, std::time(nullptr), true) : L" "};
         row.run = [&s, id = q.id, now] { if (!now) s.go_on_with(id); };
         row.lit = now;
-        if (now) row.sign = playing_sign(l); // which says the device too
+        if (now) row.sign = playing_sign(l), row.sign_words = playing_words(l); // which say the device too
         else if (q.played_by) row.below_sign = device_sign(*q.played_by), row.tip = q.device.empty() ? L"This PC" : q.device;
         row.end = [&covers = t.covers, q](painter& p, const paints& c, const rect& r) { draw_strip(p, c, covers, q, r); };
         all.rows.push_back(std::move(row));

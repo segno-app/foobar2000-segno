@@ -67,11 +67,15 @@ std::wstring transport::words_of(int index) const {
 
 std::wstring transport::keys_of(int index) const { return index == repeat && m_tools.segno.live().dj ? L"Ctrl+Alt+Right" : L""; }
 
-// Shuffle and Repeat say by themselves whether they are on (design guide §11).
+std::wstring transport::name_of(int index) const { return index == shuffle && m_tools.segno.live().dj ? L"Dislike" : words_of(index); }
+
+// Shuffle and Repeat say by themselves whether they are on (design guide §11). In their places a DJ's buttons are other ones, and
+// Dislike is for the album that plays.
 spoken transport::told(int stop, int row) const {
     spoken made = buttons::told(stop, row);
     const auto& l = m_tools.segno.live();
-    if (l.dj || (stop != shuffle && stop != repeat)) return made;
+    if (stop != shuffle && stop != repeat) return made;
+    if (l.dj) return made.id = stop == repeat ? "skip" : l.dj->id + ' ' + (l.now ? l.now->album_id : ""), made;
     made.is = spoken::role::toggle;
     made.chosen = stop == shuffle ? l.shuffle : l.repeat != live::repeat::off;
     return made;

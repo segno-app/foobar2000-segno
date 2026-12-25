@@ -14,6 +14,7 @@ void news::changed(change c) {
     if (c == change::notice) {
         m_notice = m_tools.segno.notice();
         m_undo = m_notice.empty() ? std::nullopt : m_tools.segno.notice_undo();
+        ++m_notices;
         m_leaves = m_notice.empty() ? never : m_undo ? news_rest_undo : news_rest;
     }
     if (c == change::notice || c == change::connection) show();
@@ -21,17 +22,18 @@ void news::changed(change c) {
 
 void news::show() {
     const auto now = m_tools.segno.connection();
-    m_button = nullptr;
-    if (!m_notice.empty()) {
-        m_words = m_notice;
-        if (m_undo) m_button = L"Undo";
-    }
-    else if (now == connection::no_answer || now == connection::server_error) {
-        m_words = now == connection::no_answer ? L"Segno does not answer." : L"Segno has a problem.";
-        m_button = L"Try Again";
-    } else m_words = now == connection::reconnecting ? L"Reconnecting…" : L"";
+    const bool fails = now == connection::no_answer || now == connection::server_error;
+    m_state = now == connection::no_answer ? L"Segno does not answer." : fails ? L"Segno has a problem." : now == connection::reconnecting ? L"Reconnecting…" : L"";
+    m_words = m_notice.empty() ? m_state : m_notice;
+    m_button = !m_notice.empty() ? m_undo ? L"Undo" : nullptr : fails ? L"Try Again" : nullptr;
     m_button_width = m_button ? std::ceil(m_tools.paint.text_width(type::strong, m_button)) + 2 * flat_button_side : 0;
     lay(m_at.x, m_at.y);
+}
+
+spoken news::told(int stop, int row) const {
+    spoken made = buttons::told(stop, row);
+    if (m_undo) made.id = m_undo->dj_id + ' ' + m_undo->album_id;
+    return made;
 }
 
 void news::pressed(int) {

@@ -52,6 +52,7 @@ public:
         int stop = -1, row = -1;
     };
     spot told_at(point at);
+    virtual std::vector<said_words> said(); // also under what lies over it for a while: that does not make them new
     part* with_keyboard() const { return has_keyboard() ? m_focused : nullptr; }
     void go_to(part& to, int stop, int row);
     void use(part& of, int stop, int row); // with the keyboard, so that it goes along to what opens

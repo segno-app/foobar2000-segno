@@ -29,6 +29,7 @@ private:
     void pressed(int index) override;
     std::wstring words_of(int index) const override;
     std::wstring keys_of(int index) const override;
+    std::wstring name_of(int index) const override;
     const page_tools& m_tools;
     const look m_look;
 };

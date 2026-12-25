@@ -20,7 +20,7 @@ public:
     light_place light() const;
 
     std::wstring name() const override { return L"Sign in to Segno"; }
-    void said(std::vector<std::wstring>& all) const override { if (m_wrong >= 0) all.push_back(m_fault); }
+    void said(std::vector<said_words>& all) const override { if (m_wrong >= 0) all.push_back({m_fault}); }
     void place(const rect& area) override;
     float step(passed t) override;
     void draw(painter& p, const paints& c) override;

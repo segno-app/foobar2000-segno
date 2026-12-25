@@ -189,6 +189,7 @@ spoken composite::told(int stop, int row) const {
     const auto [of, its] = part_of(stop);
     if (!of) return {};
     spoken made = of->told(its, row);
+    made.id = std::to_string(of->number()) + '.' + std::to_string(its) + ' ' + made.id; // other parts can come before it
     rect& r = made.at;
     r.top -= m_scroll.y(), r.bottom -= m_scroll.y();
     if (m_scroll.most() > 0) r.top = std::max(r.top, m_scroll.area().top), r.bottom = std::min(r.bottom, m_scroll.area().bottom);
@@ -196,7 +197,7 @@ spoken composite::told(int stop, int row) const {
     return made;
 }
 
-void composite::said(std::vector<std::wstring>& all) const {
+void composite::said(std::vector<said_words>& all) const {
     for (const part* p : m_parts) p->said(all);
 }
 

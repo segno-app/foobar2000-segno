@@ -79,7 +79,7 @@ void home_page::show() {
     std::vector<tile> lists;
     for (const playlist& l : m_playlists)
         lists.push_back({.cover = l.cover, .mosaic = l.cover.id.empty() ? l.mosaic : std::vector<cover_id>{}, .name = l.name,
-            .line = joined({count_of(l.song_count, L"song"), l.song_count ? long_length(l.duration) : L""})});
+            .line = joined({count_of(l.song_count, L"song"), l.song_count ? long_length(l.duration) : L""}), .other_id = l.id});
     m_lists.covers().show(std::move(lists));
 
     const bool nothing = m_recent.empty() && m_got[added].albums.empty() && m_got[best].albums.empty() && m_playlists.empty();

@@ -199,6 +199,12 @@ root::spot root::told_at(point at) {
     return {};
 }
 
+std::vector<said_words> root::said() {
+    std::vector<said_words> all;
+    for (const part* p : parts()) p->said(all);
+    return all;
+}
+
 void root::go_to(part& to, int stop, int row) {
     cancel_press();
     set_focus(&to, stop);

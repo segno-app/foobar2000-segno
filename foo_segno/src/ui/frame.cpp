@@ -160,6 +160,14 @@ std::vector<part*> frame::parts() {
     if (m_news.seen()) all.push_back(&m_news);
     return all;
 }
+std::vector<said_words> frame::said() {
+    std::vector<said_words> all;
+    m_news.said(all);
+    if (m_dialog.seen()) m_dialog.said(all);
+    if (m_signed_in) m_pages.top().said(all);
+    else m_sign_in.said(all);
+    return all;
+}
 part* frame::find(point at) {
     // The queue's edge lies over what is at both sides of it.
     return m_signed_in && !m_playing && !keeps_keyboard() && m_memory.queue_open && inside(m_edge.area(), at) ? &m_edge : root::find(at);

@@ -14,6 +14,7 @@ namespace segno {
 class result_tiles : public part {
 public:
     struct result {
+        std::string id;
         cover_id picture;
         std::wstring name, line;
     };

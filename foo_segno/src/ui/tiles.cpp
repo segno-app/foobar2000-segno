@@ -227,7 +227,7 @@ spoken tiles::told(int, int row) const {
     const auto& l = m_tools.segno.live();
     const bool playing = is_playing_album(l, t.album_id);
     const std::wstring heard = t.heard >= heard_least ? L"Unfinished, " + std::to_wstring(std::lround(t.heard * 100)) + L" %" : L"";
-    return {.is = spoken::role::row, .name = joined({t.name, t.line, playing ? playing_words(l) : heard, t.rating ? count_of(t.rating, L"star") : L""}),
+    return {.is = spoken::role::row, .id = t.album_id.empty() ? t.other_id : t.album_id, .name = joined({t.name, t.line, playing ? playing_words(l) : heard, t.rating ? count_of(t.rating, L"star") : L""}),
         .at = place_of(index), .chosen = index == m_chosen, .place = row + 1, .of = count};
 }
 

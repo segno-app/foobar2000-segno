@@ -32,7 +32,7 @@ void artists_page::load() {
         std::vector<heading> letters;
         for (const artist& one : m_artists) {
             if (letters.empty() || letters.back().text != one.letter) letters.push_back({all.size(), one.letter});
-            all.push_back({.cover = one.cover, .name = one.name, .line = count_of(one.album_count, L"album"), .round = true});
+            all.push_back({.cover = one.cover, .name = one.name, .line = count_of(one.album_count, L"album"), .other_id = one.id, .round = true});
         }
         m_covers.show(std::move(all), std::move(letters));
         if (m_loaded && m_artists.empty()) m_trouble.say(L"No artists yet.");

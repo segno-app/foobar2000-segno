@@ -20,6 +20,7 @@ struct flyout_row {
     wchar_t sign = 0, below_sign = 0;  // before the words, in the album's colour; before the second line
     std::function<void(painter&, const paints&, const rect&)> end; // a second picture, as wide as in flyout_look
     std::wstring tip;
+    std::wstring sign_words;           // what the sign says, for a screen reader
 };
 struct flyout_look {
     std::wstring head, below;
@@ -71,6 +72,7 @@ public:
     void changed(); // what it shows may be different
 
     std::wstring name() const override; // with what it says
+    spoken told(int stop, int row = -1) const override;
     void place(const rect& area) override;
     void draw_words(painter& p, const paints& c) override;
     void hover(std::optional<point> at) override;
@@ -93,6 +95,7 @@ private:
 
     const std::function<void()> m_close;
     maker m_make;
+    int m_turn = 0; // which one it is, of all that were opened
     flyout_look m_look{};
     std::wstring m_note;
     rect m_button{}, m_box{};

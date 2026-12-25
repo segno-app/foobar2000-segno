@@ -34,6 +34,9 @@ part* part_of(const automation::panel& p, int number) {
     return it == all.end() ? nullptr : *it;
 }
 
+// With what stands there now.
+place place_of(const part& of, int stop = -1, int row = -1) { return {of.number(), stop, row, stop < 0 ? "" : of.told(stop, row).id}; }
+
 // Nothing: the keyboard is elsewhere, in a text field, or on none of the stops.
 std::optional<place> with_keyboard(const automation::panel& p) {
     part* const of = p.shown->with_keyboard();
@@ -41,7 +44,7 @@ std::optional<place> with_keyboard(const automation::panel& p) {
     const int stop = of->focused();
     const spoken s = of->told(stop);
     if (!s.is_told()) return {};
-    return place{of->number(), stop, s.is == role::list && s.row < s.rows ? s.row : -1};
+    return place_of(*of, stop, s.is == role::list && s.row < s.rows ? s.row : -1);
 }
 
 BSTR text(const std::wstring& words) {
@@ -130,7 +133,8 @@ public:
     STDMETHODIMP GetRuntimeId(SAFEARRAY** out) override {
         *out = nullptr;
         if (is_panel()) return S_OK; // the window's own
-        const int id[] = {UiaAppendRuntimeId, m_place.part, m_place.stop, m_place.row};
+        const auto what = std::hash<std::string>{}(m_place.id);
+        const int id[] = {UiaAppendRuntimeId, m_place.part, m_place.stop, m_place.row, static_cast<int>(what >> 32), static_cast<int>(what)};
         *out = SafeArrayCreateVector(VT_I4, 0, static_cast<ULONG>(std::size(id)));
         if (!*out) return E_OUTOFMEMORY;
         for (LONG i = 0; i < static_cast<LONG>(std::size(id)); ++i) SafeArrayPutElement(*out, &i, const_cast<int*>(&id[i]));
@@ -145,7 +149,7 @@ public:
             if (to == NavigateDirection_FirstChild) next = child(m_place, of, 0, 1);
             else if (to == NavigateDirection_LastChild) next = child(m_place, of, count(m_place, of) - 1, -1);
             else if (!is_panel()) {
-                const place up = m_place.row >= 0 ? place{m_place.part, m_place.stop} : m_place.stop >= 0 ? place{m_place.part} : place{};
+                const place up = m_place.row >= 0 ? place_of(*of, m_place.stop) : m_place.stop >= 0 ? place_of(*of) : place{};
                 const int by = to == NavigateDirection_NextSibling ? 1 : -1;
                 next = to == NavigateDirection_Parent ? up : child(up, up.part ? of : nullptr, index() + by, by);
             }
@@ -160,7 +164,7 @@ public:
             ScreenToClient(m_panel->window, &p);
             const float scale = static_cast<float>(GetDpiForWindow(m_panel->window)) / 96;
             const auto found = m_panel->shown->told_at({static_cast<float>(p.x) / scale, static_cast<float>(p.y) / scale});
-            if (found.of) *out = made({found.of->number(), found.stop, found.row});
+            if (found.of) *out = made(place_of(*found.of, found.stop, found.row));
             return S_OK;
         });
     }
@@ -174,9 +178,9 @@ public:
 
     // ---- What can be done with it
     STDMETHODIMP SetFocus() override {
-        return look([&](part* of, const spoken&) {
+        return act([&](part* of, const spoken&) {
             ::SetFocus(m_panel->window);
-            if (m_place.stop >= 0) m_panel->act([&] { m_panel->shown->go_to(*of, m_place.stop, m_place.row); });
+            if (of && m_place.stop >= 0) m_panel->shown->go_to(*of, m_place.stop, m_place.row);
             return S_OK;
         });
     }
@@ -198,9 +202,9 @@ public:
     }
     STDMETHODIMP get_SelectionContainer(IRawElementProviderSimple** out) override { return *out = nullptr, S_OK; }
     STDMETHODIMP SetValue(double to) override {
-        return look([&](part* of, const spoken& s) {
+        return act([&](part* of, const spoken& s) {
             if (!(to >= s.least && to <= s.most)) return E_INVALIDARG;
-            m_panel->act([&] { of->set(m_place.stop, to); });
+            of->set(m_place.stop, to);
             return S_OK;
         });
     }
@@ -215,7 +219,9 @@ public:
         *out = nullptr;
         return look([&](part*, const spoken& s) { return *out = text(s.value), S_OK; });
     }
-    STDMETHODIMP get_IsReadOnly(BOOL* out) override { return *out = FALSE, S_OK; }
+    STDMETHODIMP get_IsReadOnly(BOOL* out) override {
+        return look([&](part*, const spoken&) { return *out = FALSE, S_OK; });
+    }
 
 private:
     bool is_panel() const { return !m_place.part; }
@@ -232,16 +238,26 @@ private:
                 s = of->told(m_place.stop);
                 if (!s.is_told() || m_place.row >= s.rows) return UIA_E_ELEMENTNOTAVAILABLE;
                 if (m_place.row >= 0) s = of->told(m_place.stop, m_place.row);
+                if (s.id != m_place.id) return UIA_E_ELEMENTNOTAVAILABLE; // it was made for another one
             }
             return f(of, s);
         } catch (const std::exception&) {
             return E_FAIL;
         }
     }
+    // As a message of the window does it: time goes on first, and can take away what this stands for, so it is looked up after that.
+    template <class F>
+    HRESULT act(F f) const {
+        return look([&](part*, const spoken&) {
+            HRESULT done = S_OK;
+            m_panel->act([&] { done = look(f); });
+            return done;
+        });
+    }
     HRESULT use() {
-        return look([&](part* of, const spoken& s) -> HRESULT {
+        return act([&](part* of, const spoken& s) -> HRESULT {
             if (!s.on) return UIA_E_ELEMENTNOTENABLED;
-            m_panel->act([&] { m_panel->shown->use(*of, m_place.stop, m_place.row); });
+            m_panel->shown->use(*of, m_place.stop, m_place.row);
             return S_OK;
         });
     }
@@ -282,9 +298,9 @@ private:
     // From this one on, over the text fields.
     std::optional<place> child(place in, part* of, int i, int by) const {
         for (const int n = count(in, of); i >= 0 && i < n; i += by) {
-            if (!in.part) return place{m_panel->shown->parts()[static_cast<size_t>(i)]->number()};
-            if (in.stop >= 0) return place{in.part, in.stop, i};
-            if (of->told(i).is_told()) return place{in.part, i};
+            if (!in.part) return place_of(*m_panel->shown->parts()[static_cast<size_t>(i)]);
+            if (in.stop >= 0) return place_of(*of, in.stop, i);
+            if (of->told(i).is_told()) return place_of(*of, i);
         }
         return {};
     }
@@ -323,13 +339,12 @@ void automation::follow(bool key) {
     if (!UiaClientsAreListening()) return;
     m_key |= key;
 
-    std::vector<std::wstring> all;
-    for (const part* p : m_panel->shown->parts()) p->said(all);
-    std::erase(all, L"");
+    auto all = m_panel->shown->said();
+    std::erase_if(all, [](const said_words& s) { return s.words.empty(); });
     const auto before = std::exchange(m_said, all); // first: telling can bring in another message
-    for (const auto& words : all)
-        if (std::ranges::find(before, words) == before.end()) {
-            const variant what(words), which(std::wstring(L"news"));
+    for (const auto& one : all)
+        if (std::ranges::find(before, one) == before.end()) {
+            const variant what(one.words), which(std::wstring(L"news"));
             UiaRaiseNotificationEvent(element_at(m_panel, {}).Get(), NotificationKind_Other, NotificationProcessing_All, what.bstrVal, which.bstrVal);
         }
 

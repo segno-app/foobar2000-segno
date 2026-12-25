@@ -20,7 +20,8 @@ public:
     bool seen() const { return m_open; }
 
     std::wstring name() const override; // with what it says
-    void said(std::vector<std::wstring>& all) const override { all.push_back(m_fault); }
+    spoken told(int stop, int row = -1) const override;
+    void said(std::vector<said_words>& all) const override { all.push_back({m_fault}); }
     void place(const rect& area) override;
     float step(passed t) override;
     void draw_words(painter& p, const paints& c) override;

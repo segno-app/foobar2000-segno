@@ -14,7 +14,8 @@ namespace segno {
 //
 // UI thread only, elements too: UI Automation brings its calls to the thread that has made them, when that is a COM apartment as
 // foobar2000's main thread is. panel_window owns this. The elements belong to whoever holds them and can outlive page and panel:
-// they are numbers, and what these stand for is looked up in every call.
+// they are numbers, and what these stand for is looked up in every call. When that has become something else, another song or another
+// device, the element is no longer there: a screen reader never does something to what it has not read.
 class automation {
 public:
     // act: does something to what is shown as a message of the window does it, with its time and its next frame.
@@ -31,6 +32,7 @@ public:
     struct panel;
     struct place { // in the panel: a part's number, a stop of it, a row of that; 0 and -1: the whole of it
         int part = 0, stop = -1, row = -1;
+        std::string id; // spoken::id
         bool operator==(const place&) const = default;
     };
 
@@ -39,7 +41,7 @@ private:
     place m_place;                        // what was told last
     spoken m_told;
     bool m_key = false;
-    std::vector<std::wstring> m_said;
+    std::vector<said_words> m_said;
 };
 
 } // namespace segno

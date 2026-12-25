@@ -51,10 +51,14 @@ struct reader : bench {
         const spoken s = has->told(has->focused());
         return s.is == role::list ? has->told(has->focused(), s.row) : s;
     }
+    std::vector<said_words> told() {
+        auto all = f.said();
+        std::erase_if(all, [](const said_words& one) { return one.words.empty(); });
+        return all;
+    }
     std::vector<std::wstring> said() {
         std::vector<std::wstring> all;
-        for (const part* one : f.parts()) one->said(all);
-        std::erase(all, L"");
+        for (const auto& one : told()) all.push_back(one.words);
         return all;
     }
     template <class P, class... A>
@@ -241,7 +245,7 @@ TEST(told_shelf, "FB-UI-06: of a shelf the covers are told that are shown, as th
     CHECK(b.here().name == now.in->told(now.stop, 1).name && b.here().chosen == true);
 }
 
-TEST(said_words, "FB-UI-06: words that something went wrong, and what was done, are for a screen reader too") {
+TEST(words_said, "FB-UI-06: words that something went wrong, and what was done, are for a screen reader too") {
     reader b;
     CHECK(b.said().empty());
     b.segno.said = L"Added to the queue", b.segno.tell(change::notice), b.settle();
@@ -256,4 +260,83 @@ TEST(said_words, "FB-UI-06: words that something went wrong, and what was done, 
     out.segno.state = connection::online, out.segno.tell(change::connection), out.settle();
     out.segno.state = connection::signed_out, out.segno.tell(change::connection), out.settle();
     CHECK(out.said().size() == 1 && out.said()[0].starts_with(L"This PC was signed out"));
+}
+TEST(said_again, "FB-UI-06: the same notice once more is new, and what was said already is not, whatever lay over it meanwhile") {
+    reader b;
+    const auto notice = [&] { b.segno.said = L"Added to the queue", b.segno.tell(change::notice), b.settle(); };
+    b.segno.library = stand_in::mood::fails;
+    b.segno.state = connection::no_answer, b.segno.tell(change::connection), b.settle();
+    b.f.open(section::artists), b.settle();
+    const auto state = b.told();
+    CHECK((b.said() == std::vector<std::wstring>{L"Segno does not answer.", L"Segno could not load your artists."}));
+    notice();
+    const auto once = b.told();
+    for (const auto& one : state) CHECK(std::ranges::find(once, one) != once.end()); // the state goes on under a notice
+    for (const wchar_t* flyout : {L"DJ", L"Queues"}) {
+        b.use(flyout);
+        CHECK(b.f.parts().size() == 1 && b.told() == once);
+        b.f.key({VK_ESCAPE});
+    }
+    b.f.show_now_playing(true), b.settle();
+    CHECK(b.told() == once);
+    b.f.show_now_playing(false);
+    b.f.tools().ask({.title = L"Delete playlist", .button = L"Delete", .run = [](std::wstring, service::life, segno::told) {}}), b.settle();
+    CHECK(b.f.parts().size() == 1 && b.told() == once);
+    b.f.key({VK_ESCAPE});
+    notice();
+    CHECK(b.said().size() == 3 && b.told() != once);
+}
+
+TEST(told_signs, "Design guide §4, §11: the queue that is live says whether it plays and where, and Dislike has its short name") {
+    reader b;
+    b.use(L"Queues");
+    CHECK(b.find(L"The Long Red Hour").says.name.ends_with(L" · Playing"));
+    b.segno.press(service::button::pause);
+    b.segno.now.elsewhere = L"Pixel 9", b.segno.tell(change::live), b.settle();
+    CHECK(b.find(L"The Long Red Hour").says.name.ends_with(L" · Paused on Pixel 9"));
+    b.f.key({VK_ESCAPE});
+    b.segno.now.elsewhere.clear();
+    b.segno.play_dj("liked"), b.settle();
+    CHECK(b.has(L"Dislike") && b.find(L"Dislike").says.name == L"Dislike" && b.find(L"Skip album").says.name == L"Skip album");
+}
+
+TEST(told_ids, "FB-UI-06: what can become another one at its place says which one it is: covers, results, names, stars, the song's place, Undo, questions") {
+    reader b;
+    const auto id = [&](std::wstring_view name) { return b.find(name).says.id; };
+    const auto ends = [&](std::wstring_view name, std::string_view with) { return (' ' + id(name)).ends_with(' ' + std::string(with)); };
+    const album& red = album_named(b, "a-red");
+    CHECK(ends(L"Seek", b.segno.now.now->song_id));
+    CHECK(ends(b.segno.lists[0].name, b.segno.lists[0].id)); // on Home
+    b.f.open(section::albums), b.settle();
+    CHECK(ends(red.name, "a-red"));
+    b.f.open(section::artists), b.settle();
+    CHECK(ends(red.artist_name, red.by.front().artist_id));
+    b.open<search_page>(red.name);
+    CHECK(ends(red.name, "a-red"));
+    b.open<album_view>(red);
+    CHECK(ends(L"Album rating", "a-red") && ends(red.by.front().text, red.by.front().artist_id));
+
+    CHECK(id(L"More ways to play") != id(L"Play on")); // what has no identity of its own has that of its button
+    const std::string shuffle = id(L"Shuffle"), repeat = id(L"Repeat");
+    b.segno.play_dj("liked"), b.settle();
+    CHECK(ends(L"Dislike", "liked " + b.segno.now.now->album_id) && id(L"Dislike") != shuffle && id(L"Skip album") != repeat);
+
+    b.segno.can_undo = service::dislike{"liked", "a-green"};
+    b.segno.said = L"Skipped", b.segno.tell(change::notice), b.settle();
+    CHECK(ends(L"Undo", "liked a-green"));
+
+    const auto ask = [&] {
+        b.f.tools().ask({.title = L"Delete playlist", .button = L"Delete", .run = [](std::wstring, service::life, told) {}}), b.settle();
+        const std::string now = id(L"Delete");
+        b.f.key({VK_ESCAPE});
+        return now;
+    };
+    CHECK(ask() != ask());
+    const auto open = [&] {
+        b.use(L"Queues");
+        const std::string now = id(L"Sunday walk");
+        b.f.key({VK_ESCAPE});
+        return now;
+    };
+    CHECK(open() != open());
 }

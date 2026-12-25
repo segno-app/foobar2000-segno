@@ -17,7 +17,7 @@ public:
 
     int stops() const override { return m_can_try ? 1 : 0; }
     void draw(painter& p, const paints& c) override;
-    void said(std::vector<std::wstring>& all) const override { all.push_back(m_words); }
+    void said(std::vector<said_words>& all) const override { all.push_back({m_words}); }
 
 private:
     void pressed(int) override { m_again(); }

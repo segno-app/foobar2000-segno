@@ -74,7 +74,7 @@ public:
     // itself is meant. What it does with them is what mouse and keyboard can do too.
     virtual std::wstring name() const { return {}; } // of all of it, where it is more than its stops
     virtual spoken told(int /*stop*/, int /*row*/ = -1) const { return {}; }
-    virtual void said(std::vector<std::wstring>& /*all*/) const {} // what went wrong or was done: words that are no stop
+    virtual void said(std::vector<said_words>& /*all*/) const {}
     virtual void use(int /*stop*/, int /*row*/ = -1) {}            // as a click, or Enter on a row
     virtual void choose(int /*stop*/, int /*row*/) {}              // the row gets the keyboard, once its list has it
     virtual void set(int /*stop*/, double /*value*/) {}            // of a slider

@@ -181,9 +181,9 @@ void search_page::show() {
     const ptrdiff_t tiles = tab ? every : static_cast<ptrdiff_t>(tile_rows * m_columns), songs = tab ? every : static_cast<ptrdiff_t>(first_songs);
     std::vector<result_tiles::result> artists, albums;
     if (tab < 2)
-        for (const artist& a : m_found.artists | std::views::take(tiles)) artists.push_back({a.cover, a.name, count_of(a.album_count, L"album")});
+        for (const artist& a : m_found.artists | std::views::take(tiles)) artists.push_back({a.id, a.cover, a.name, count_of(a.album_count, L"album")});
     if (!tab || tab == 2)
-        for (const album& a : m_found.albums | std::views::take(tiles)) albums.push_back({a.cover, a.name, joined({a.artist_name, year_of(a) ? std::to_wstring(year_of(a)) : L""})});
+        for (const album& a : m_found.albums | std::views::take(tiles)) albums.push_back({a.id, a.cover, a.name, joined({a.artist_name, year_of(a) ? std::to_wstring(year_of(a)) : L""})});
     std::vector<song_line> lines;
     std::optional<size_t> now;
     if (!tab || tab == 3)

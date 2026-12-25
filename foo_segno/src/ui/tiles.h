@@ -14,6 +14,7 @@ struct tile {
     std::vector<cover_id> mosaic; // four covers in the place of one, for a playlist without its own
     std::wstring name, line; // line: the artist, the number of songs
     std::string album_id;    // empty: not an album
+    std::string other_id;    // of an artist or a playlist
     int rating = 0;          // 0: shows none
     float heard = 0;         // of an unfinished album, else 0
     int left_in = 0;         // as in playing.h

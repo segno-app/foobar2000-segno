@@ -43,12 +43,13 @@ int flyout_rows::first_stop() const {
 // A command has only its words, and its keys at its end.
 std::wstring flyout_rows::name_of(int index) const {
     const flyout_row& r = m_rows[static_cast<size_t>(index)];
-    return m_aside_at_end ? r.words : joined({r.words, r.aside, without_ends(r.below), r.tip, r.waits ? L"Starting" : L""});
+    return m_aside_at_end ? r.words : joined({r.words, r.aside, without_ends(r.below), r.sign_words, r.tip, r.waits ? L"Starting" : L""});
 }
 
 spoken flyout_rows::told(int stop, int row) const {
     spoken made = buttons::told(stop, row);
     const flyout_row& r = m_rows[static_cast<size_t>(stop)];
+    made.id = r.id;
     if (m_aside_at_end) made.keys = r.aside;
     else made.is = spoken::role::row, made.chosen = r.checked || r.lit, made.place = stop + 1, made.of = stops();
     return made;
@@ -98,12 +99,19 @@ flyout::flyout(std::function<void()> close)
 
 std::wstring flyout::name() const { return joined({m_look.head, m_look.below, m_note}); }
 
+spoken flyout::told(int stop, int row) const {
+    spoken made = composite::told(stop, row);
+    made.id = std::to_string(m_turn) + ' ' + made.id;
+    return made;
+}
+
 void flyout::choose(std::function<void()> run) {
     m_close();
     run();
 }
 
 void flyout::open(const rect& from, bool above, flyout_look look, maker make) {
+    ++m_turn;
     m_button = from;
     m_above = above;
     m_look = std::move(look);

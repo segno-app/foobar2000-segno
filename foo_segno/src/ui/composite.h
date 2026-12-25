@@ -32,7 +32,7 @@ public:
     bool key(const key_press& k) override; // the part that has the keyboard first, then the keys that scroll
 
     spoken told(int stop, int row = -1) const override;
-    void said(std::vector<std::wstring>& all) const override;
+    void said(std::vector<said_words>& all) const override;
     void use(int stop, int row = -1) override;
     void choose(int stop, int row) override;
     void set(int stop, double value) override;

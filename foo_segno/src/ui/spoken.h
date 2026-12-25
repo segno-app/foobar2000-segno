@@ -12,6 +12,9 @@ namespace segno {
 struct spoken {
     enum class role { none, button, toggle, fold, tab, link, slider, list, row, field }; // field: Windows' own, which speaks for itself
     role is = role::none;
+    // What it acts on, where that can become another one at the same place: a song, a device, an album. Else empty. A screen reader that
+    // still holds the one before must not use this one.
+    std::string id;
     std::wstring name;          // with what belongs to it, as facts::joined() makes it
     std::wstring keys;          // that do the same
     rect at{};                  // empty: not in sight
@@ -22,6 +25,13 @@ struct spoken {
     std::wstring value;         // of a slider, in words
     double least = 0, now = 0, most = 0, step = 0;
     bool is_told() const { return is != role::none && is != role::field; }
+};
+
+// Words that are no stop: what went wrong, or what was done. They are read out when they come.
+struct said_words {
+    std::wstring words;
+    int time = 0; // more than before: the same words once more
+    bool operator==(const said_words&) const = default;
 };
 
 } // namespace segno
