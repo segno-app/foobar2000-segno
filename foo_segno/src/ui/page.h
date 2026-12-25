@@ -29,6 +29,7 @@ struct frame_memory {
     float queue_width = 0;   // 0: the usual width
     bool details_folded = false;                       // on every album's page
     segno::album_order order = album_order::added;     // of all albums (REQ-BRW-03)
+    bool newest_first = false;                         // on every artist's page (REQ-BRW-05)
     bool operator==(const frame_memory&) const = default;
 };
 

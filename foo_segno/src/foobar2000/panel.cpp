@@ -23,12 +23,14 @@ constexpr GUID guid_segno_branch = {0x2f94d3a8, 0x71c6, 0x4be0, {0x8a, 0x1d, 0xe
 constexpr GUID guid_pages_as_windows = {0xb05a2e91, 0x4d3f, 0x47c8, {0xa6, 0x72, 0x1c, 0x8e, 0xf0, 0x95, 0x3b, 0xd4}};
 constexpr GUID guid_pages_dark = {0x93d7c16e, 0xe82a, 0x4f09, {0xb4, 0x5b, 0x67, 0x20, 0xda, 0x1f, 0x8c, 0x3e}};
 constexpr GUID guid_pages_light = {0x4e8b60f7, 0x359c, 0x42d1, {0x97, 0xe8, 0xb3, 0x4a, 0x76, 0x0d, 0xc5, 0x21}};
+constexpr GUID guid_newest_first = {0x5e3e3b32, 0xa3a9, 0x4ee0, {0x83, 0x0f, 0xf3, 0x4c, 0xd2, 0x78, 0xe7, 0x4e}};
 
 cfg_var_modern::cfg_bool cfg_queue_open(guid_queue_open, false);
 cfg_var_modern::cfg_int cfg_queue_width(guid_queue_width, 0); // logical pixels, 0: the usual width
 cfg_var_modern::cfg_bool cfg_details_folded(guid_details_folded, false);
 cfg_var_modern::cfg_int cfg_album_order(guid_album_order, 0); // as in segno::album_order
 cfg_var_modern::cfg_int cfg_pages(guid_pages, 0); // light or dark: as in page_modes
+cfg_var_modern::cfg_bool cfg_newest_first(guid_newest_first, false);
 
 segno::album_order order_of(int64_t n) { return n < 0 || n > static_cast<int64_t>(segno::album_order::title) ? segno::album_order::added : static_cast<segno::album_order>(n); }
 
@@ -109,12 +111,13 @@ private:
         return {
             .make =
                 [wnd](segno::painter& p, std::shared_ptr<segno::post_box> box) {
-                    const segno::frame_memory memory{cfg_queue_open.get(), static_cast<float>(cfg_queue_width.get()), cfg_details_folded.get(), order_of(cfg_album_order.get())};
+                    const segno::frame_memory memory{cfg_queue_open.get(), static_cast<float>(cfg_queue_width.get()), cfg_details_folded.get(), order_of(cfg_album_order.get()), cfg_newest_first.get()};
                     auto remember = [](const segno::frame_memory& m) {
                         cfg_queue_open.set(m.queue_open);
                         cfg_queue_width.set(static_cast<int64_t>(m.queue_width));
                         cfg_details_folded.set(m.details_folded);
                         cfg_album_order.set(static_cast<int64_t>(m.order));
+                        cfg_newest_first.set(m.newest_first);
                     };
                     return std::make_unique<segno::frame>(p, the_service(), std::move(box), wnd, memory, remember, pages_are_light);
                 },

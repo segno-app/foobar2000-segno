@@ -74,6 +74,11 @@ struct artist {
     std::wstring letter;
     int album_count = 0;
     cover_id cover;
+    // Only on the artist's own page
+    std::vector<std::wstring> genres;
+    int song_count = 0, play_count = 0;
+    int64_t last_played = 0; // as last_heard
+    double mean_rating = 0;  // of the albums, 0: none has one
 };
 
 struct playlist {
@@ -102,9 +107,13 @@ struct album_page {
     segno::album album;
     std::vector<song> songs;
 };
+// The part of an artist's page that an album belongs to (REQ-BRW-05).
+enum class release { albums, eps, singles, live, compilations, soundtracks, remixes, demos, bootlegs, interviews, appears_on };
+
 struct artist_page {
     segno::artist artist;
     std::vector<album> albums;
+    std::vector<release> sections; // of each album
 };
 struct playlist_page {
     segno::playlist playlist;

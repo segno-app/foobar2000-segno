@@ -5,6 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdio>
 
 namespace segno {
@@ -53,6 +54,13 @@ credit to_credit(const json& j) {
     return out;
 }
 
+std::vector<std::wstring> genres(const json& j) {
+    std::vector<std::wstring> out;
+    if (has(j, "genres"))
+        for (const auto& genre : j["genres"]) out.push_back(wide(genre.get<std::string>()));
+    return out;
+}
+
 progress to_progress(const std::string& name) {
     if (name == "playing") return progress::playing;
     if (name == "unfinished") return progress::unfinished;
@@ -82,8 +90,7 @@ album to_album(const json& j) {
         const float songs = static_cast<float>(a.song_count);
         if (songs > 0) a.heard = std::clamp((static_cast<float>(a.resume->index) + song) / songs, 0.f, 1.f);
     }
-    if (has(j, "genres"))
-        for (const auto& genre : j["genres"]) a.genres.push_back(wide(genre.get<std::string>()));
+    a.genres = genres(j);
     a.label = text(j, "recordLabel");
     a.catalogue = text(j, "catalogNumber");
     if (has(j, "edition")) a.edition = text(j["edition"], "title");
@@ -115,7 +122,20 @@ song to_song(const json& j) {
 }
 
 artist to_artist(const json& j) {
-    return {at(j, "id"), text(j, "name"), text(j, "letter"), value(j, "albumCount", 0), cover(j)};
+    artist a{at(j, "id"), text(j, "name"), text(j, "letter"), value(j, "albumCount", 0), cover(j)};
+    a.genres = genres(j);
+    a.song_count = value(j, "songCount", 0);
+    a.play_count = value(j, "playCount", 0);
+    a.last_played = time(j, "lastPlayedAt");
+    a.mean_rating = value(j, "meanRating", 0.);
+    return a;
+}
+
+// Whatever a later Segno calls something else is an album.
+release to_release(const std::string& word) {
+    constexpr const char* words[] = {"albums", "eps", "singles", "live", "compilations", "soundtracks", "remixes", "demos", "bootlegs", "interviews", "appearsOn"};
+    const auto found = std::ranges::find(words, word);
+    return found == std::end(words) ? release::albums : static_cast<release>(found - std::begin(words));
 }
 
 playlist to_playlist(const json& j) {
@@ -308,7 +328,10 @@ album_page read_album(std::string_view text) {
 
 artist_page read_artist(std::string_view text) {
     const json j = json::parse(text);
-    return {to_artist(at(j, "artist")), all(at(j, "albums"), to_album)};
+    artist_page page{to_artist(at(j, "artist")), all(at(j, "albums"), to_album), {}};
+    for (const auto& word : at(j, "sections")) page.sections.push_back(to_release(word));
+    page.sections.resize(page.albums.size());
+    return page;
 }
 
 playlist_page read_playlist(std::string_view text) {

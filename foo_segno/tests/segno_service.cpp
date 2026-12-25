@@ -835,6 +835,16 @@ TEST(a_damaged_cover_is_asked_for_again, "a damaged cover is asked for once more
     CHECK(s.out.until([&] { return came.size() == 2; }) && !came[1] && s.bridge.requests.size() == 4);
 }
 
+TEST(an_artists_page, "REQ-BRW-05: an artist's facts, and the part of the page for each album; a word that is not known yet makes it an album") {
+    const auto albums = json::array({{{"id", "a"}}, {{"id", "b"}}, {{"id", "c"}}, {{"id", "d"}}});
+    const json artist{{"id", "ar"}, {"name", "Ann"}, {"albumCount", 3}, {"genres", {"Folk", "Dub"}}, {"songCount", 41}, {"playCount", 212},
+                      {"lastPlayedAt", "2026-12-22T04:00:01.123Z"}, {"meanRating", 4.1}};
+    const auto page = read_artist(json{{"artist", artist}, {"albums", albums}, {"sections", {"eps", "appearsOn", "something later"}}}.dump());
+    CHECK(page.artist.genres == std::vector<std::wstring>({L"Folk", L"Dub"}) && page.artist.song_count == 41 && page.artist.play_count == 212);
+    CHECK(page.artist.last_played == 1797912001000 && page.artist.mean_rating == 4.1);
+    CHECK(page.sections == std::vector({release::eps, release::appears_on, release::albums, release::albums}));
+}
+
 TEST(the_bridges_json, "all that a page shows of an album, and headings in the words of the design guide (§8)") {
     const json one{{"id", "al"},
                    {"name", "First"},
