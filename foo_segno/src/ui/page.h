@@ -52,7 +52,7 @@ struct page_tools {
     std::function<void(std::unique_ptr<page>)> open; // another page, on top of the one that is shown
     std::function<void(dragged)> drag;               // the mouse carries this from now on, until it is let go
     std::function<void(question)> ask;               // in a dialog over everything
-    std::function<void(menu, point)> show_menu;      // at this place of the panel
+    std::function<void(menu, rect)> show_menu;       // of the button at this place of the panel
     std::function<void(std::string)> forget_playlist; // it was deleted: its page goes
     std::function<void(bool dislike)> leave_album;    // the one that a DJ plays
     const bool& leaving_album;                       // until the DJ has gone on it cannot be asked again

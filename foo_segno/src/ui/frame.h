@@ -79,7 +79,7 @@ private:
     void open_djs(const rect& button);
     void save();                // the queue as a playlist
     void ask(question q);
-    void show_menu(menu m, point at);
+    void show_menu(menu m, const rect& button);
     void forget_playlist(const std::string& id);
     void leave_album(bool dislike);
     void left_album(bool begins);

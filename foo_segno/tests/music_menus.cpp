@@ -172,6 +172,14 @@ TEST(menu_windows, "FB-UI-05: Windows gets the words with their keys, lines, che
     DestroyMenu(made);
 }
 
+TEST(menu_below_button, "Design guide §7: a menu opens below its button with a gap, and leaves button and gap free when there is only room above") {
+    const HWND panel = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 100, 50, 400, 300, nullptr, nullptr, nullptr, nullptr);
+    const menu_place place = menu_place_of(panel, {20, 40, 56, 76}, 1.5f);
+    DestroyWindow(panel);
+    CHECK(place.at.x == 100 + 30 && place.at.y == 50 + 120);
+    CHECK(place.free.top == 50 + 54 && place.free.bottom == place.at.y && place.free.left == 130 && place.free.right == 184);
+}
+
 TEST(gap_index, "REQ-QUE-02: a gap between two rows and the place the moved ones have afterwards") {
     CHECK(index_in_gap({{2, ""}, {3, ""}}, 5) == 3 && index_in_gap({{2, ""}, {5, ""}}, 3) == 2 && index_in_gap({{7, ""}}, 0) == 0 && index_in_gap({{3, ""}, {4, ""}}, 3) == 3);
 }

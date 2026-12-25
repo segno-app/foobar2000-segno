@@ -1,5 +1,8 @@
 #include "window/popup_menu.h"
 
+#include "look/measures.h"
+
+#include <cmath>
 #include <utility>
 
 namespace segno {
@@ -57,13 +60,21 @@ HMENU make_menu(const menu& m, std::vector<const menu_item*>& choices) {
     return made;
 }
 
-void show_menu(HWND owner, POINT at, const menu& m, bool dark) {
+menu_place menu_place_of(HWND panel, const rect& button, float scale) {
+    const auto pixels = [scale](float v) { return static_cast<LONG>(std::lround(v * scale)); };
+    RECT free{pixels(button.left), pixels(button.top - measure::flyout_away), pixels(button.right), pixels(button.bottom + measure::flyout_away)};
+    MapWindowPoints(panel, nullptr, reinterpret_cast<POINT*>(&free), 2);
+    return {{free.left, free.bottom}, free};
+}
+
+void show_menu(HWND owner, const menu_place& place, const menu& m, bool dark) {
     std::vector<const menu_item*> choices;
     const HMENU made = make_menu(m, choices);
     int chosen = 0;
     {
         const menu_look look(dark);
-        chosen = TrackPopupMenuEx(made, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON, at.x, at.y, owner, nullptr);
+        TPMPARAMS around{.cbSize = sizeof around, .rcExclude = place.free};
+        chosen = TrackPopupMenuEx(made, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_VERTICAL, place.at.x, place.at.y, owner, &around);
     }
     DestroyMenu(made); // with those at its side
     if (chosen > 0) choices[static_cast<size_t>(chosen) - 1]->run();

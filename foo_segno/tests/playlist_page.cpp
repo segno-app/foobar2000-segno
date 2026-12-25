@@ -15,11 +15,11 @@ template <class P>
 struct with_menus {
     bench b;
     menu opened;
-    point where{};
+    rect where{};
     page_tools tools;
     std::unique_ptr<P> page;
     with_menus() : tools(b.f.tools()) {
-        tools.show_menu = [this](menu m, point at) { opened = std::move(m), where = at; };
+        tools.show_menu = [this](menu m, const rect& button) { opened = std::move(m), where = button; };
     }
     template <class K>
     void make(const K& known) {
@@ -82,7 +82,7 @@ TEST(playlist_menus, "Design guide §8, REQ-BRW-12: beside Play are the other wa
     with_menus<playlist_view> a;
     a.make(list_of(a.b, 0));
     a.press(1);
-    CHECK(words_of(a.opened) == L"Play next, Add to queue" && a.where.y > 100);
+    CHECK(words_of(a.opened) == L"Play next, Add to queue" && a.where.top > 90 && height(a.where) == measure::button);
     a.b.segno.play(service::playlist_id{"p1"}, 0, 0);
     a.page->changed(change::live);
     a.press(1);
@@ -202,7 +202,7 @@ TEST(artist_starts, "Design guide §8: Play on an artist's page pauses while a s
     a.press(0);
     CHECK(a.b.segno.count("play artist " + id + " 0") == 1);
     a.press(1);
-    CHECK(words_of(a.opened) == L"Play newest, Play best rated, Play next, Add to queue" && a.where.y > 100);
+    CHECK(words_of(a.opened) == L"Play newest, Play best rated, Play next, Add to queue" && a.where.top > 90 && height(a.where) == measure::button);
     a.press(2);
     CHECK(a.b.segno.done.back() == "play artist " + id + " 0 mixed");
     a.b.segno.start(static_cast<size_t>(other - all.begin()), 0, 0, true);

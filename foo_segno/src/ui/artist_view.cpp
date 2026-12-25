@@ -18,7 +18,7 @@ artist_view::artist_view(const page_tools& t, std::string id, std::wstring name)
               .menu_of = [this](size_t i) { return album_menu(m_tools, m_albums[i], false); }, .drag_of = [this](size_t i) { return dragged_album(m_albums[i]); }}),
       m_trouble(t, [this] { load(); }), m_picture(t, 0, [this] { return m_loaded ? std::optional(dragged_artist(m_artist)) : std::nullopt; }),
       m_starts(t, {.play = [this] { play_or_go_on(m_tools.segno, m_artist); }, .shuffle = [this] { m_tools.segno.play_artist(m_artist.id, service::artist_order::discography, true); },
-          .ways = [this](const rect& r) { m_tools.show_menu(artist_ways(m_tools, m_artist), below(r)); }, .more = {}}) {
+          .ways = [this](const rect& r) { m_tools.show_menu(artist_ways(m_tools, m_artist), on_panel(r)); }, .more = {}}) {
     load();
 }
 

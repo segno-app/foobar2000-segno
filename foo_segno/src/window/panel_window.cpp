@@ -243,7 +243,7 @@ bool panel_window::open_menu(std::optional<LPARAM> screen) {
     if (made.empty()) return false;
     POINT p{std::lround(at->x * scale), std::lround(at->y * scale)};
     ClientToScreen(m_window, &p);
-    show_menu(m_window, p, made, m_root->caption().dark);
+    show_menu(m_window, {p, {p.x, p.y, p.x, p.y}}, made, m_root->caption().dark);
     wake();
     return true;
 }

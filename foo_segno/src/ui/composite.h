@@ -38,7 +38,7 @@ public:
     void set(int stop, double value) override;
 
 protected:
-    point below(const rect& r) const { return {r.left, r.bottom - m_scroll.y()}; } // where a menu of this button opens, on the panel
+    rect on_panel(const rect& r) const { return {r.left, r.top - m_scroll.y(), r.right, r.bottom - m_scroll.y()}; } // where it is seen
     // In reading order. Not while one of them is being pressed: what replaces them comes with an answer or a change.
     void consist_of(std::vector<part*> parts);
     const std::vector<part*>& parts() const { return m_parts; }

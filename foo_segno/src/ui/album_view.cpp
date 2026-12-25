@@ -93,7 +93,7 @@ album_view::album_view(const page_tools& t, album known)
     : m_tools(t), m_album(std::move(known)), m_cover_place(t, 0, [this] { return dragged_album(m_album); }),
       m_artists(t, type::title, [&t](const credit_part& to) { t.open(std::make_unique<artist_view>(t, to.artist_id, to.text)); }),
       m_starts(t, {.play = [this] { play_or_go_on(m_tools.segno, m_album); }, .shuffle = [this] { shuffle(m_tools.segno, service::album_id{m_album.id}, m_album.song_count); },
-          .ways = [this](const rect& r) { m_tools.show_menu(album_ways(m_tools, m_album), below(r)); }, .more = {}}), m_stars(t),
+          .ways = [this](const rect& r) { m_tools.show_menu(album_ways(m_tools, m_album), on_panel(r)); }, .more = {}}), m_stars(t),
       m_list(t, {song_row, type::body, type::body, type::minor, 36, 60}, {.play = [this](const song_line& l) { m_tools.segno.play(service::album_id{m_album.id}, l.index); }, .menu_of = [this](size_t line) { return menu_of(line); },
           .drag_of = [this](size_t line) { return dragged_songs(m_list.songs_from(m_songs, line)); }}),
       m_details(t), m_trouble(t, [this] { load(); }) {

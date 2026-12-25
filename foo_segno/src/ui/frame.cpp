@@ -31,7 +31,7 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, HWND window,
       m_playing_colours(now_playing_paints(standard_now_playing)), m_covers(p, s, box),
       m_tools{p, m_covers, s, std::move(box), window, m_memory,
           [this](const frame_memory& now) { m_memory = now, m_remember(m_memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
-          [this](question q) { ask(std::move(q)); }, [this](menu m, point at) { show_menu(std::move(m), at); },
+          [this](question q) { ask(std::move(q)); }, [this](menu m, const rect& button) { show_menu(std::move(m), button); },
           [this](const std::string& id) { forget_playlist(id); }, [this](bool dislike) { leave_album(dislike); }, m_leaving, m_alive},
       m_pages(make_page(m_tools, section::home), section::home),
       m_now_playing(m_tools, [this] { show_now_playing(false); }), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
@@ -122,12 +122,10 @@ void frame::windows_colours_changed() {
 }
 
 // Later, as below. Afterwards nothing of the frame is touched: it can be gone.
-void frame::show_menu(menu m, point at) {
-    m_tools.box->post(m_alive, [this, m = std::move(m), at] {
+void frame::show_menu(menu m, const rect& button) {
+    m_tools.box->post(m_alive, [this, m = std::move(m), button] {
         if (!m_tools.window) return;
-        POINT p{std::lround(at.x * m_painter.scale()), std::lround(at.y * m_painter.scale())};
-        ClientToScreen(m_tools.window, &p);
-        segno::show_menu(m_tools.window, p, m, caption().dark);
+        segno::show_menu(m_tools.window, menu_place_of(m_tools.window, button, m_painter.scale()), m, caption().dark);
     });
 }
 
@@ -135,9 +133,8 @@ void frame::open_menu(const rect& button) {
     // Later, in a message of its own: the menu has a loop that shows it, and this press is not over yet.
     m_tools.box->post(m_alive, [this, button] {
         if (!m_tools.window) return m_tools.segno.main_menu(0, 0);
-        POINT p{static_cast<LONG>(button.left * m_painter.scale()), static_cast<LONG>(button.bottom * m_painter.scale())};
-        ClientToScreen(m_tools.window, &p);
-        m_tools.segno.main_menu(p.x, p.y);
+        const POINT at = menu_place_of(m_tools.window, button, m_painter.scale()).at;
+        m_tools.segno.main_menu(at.x, at.y);
     });
 }
 
