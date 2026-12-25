@@ -1,0 +1,69 @@
+#include "ui/cover_flight.h"
+
+#include "look/measures.h"
+#include "ui/cover_picture.h"
+
+namespace segno {
+
+using namespace measure;
+
+void cover_flight::begin(const shown_cover& home, const shown_cover& large, float from) {
+    if (!m_flies || !(m_small.face == home.face)) m_way.jump(from); // else it turns round
+    m_small = home;
+    m_large = large;
+    m_flies = true;
+}
+
+void cover_flight::out(const shown_cover& from, const shown_cover& large) {
+    begin(from, large, 0);
+    m_way.go(1, cover_out, cover_out_damping);
+}
+
+void cover_flight::home(const shown_cover& to, const shown_cover& large) {
+    begin(to, large, 1);
+    m_way.go(0, cover_home);
+}
+
+void cover_flight::end() {
+    m_flies = false;
+    m_covers.leave_out({});
+}
+
+void cover_flight::follow(const std::optional<shown_cover>& large) {
+    if (!m_flies) return;
+    if (m_way.to > 0) {
+        if (!large || !(large->face == m_large.face)) return end(); // the page has learned of another cover
+        m_large = *large;
+    } else if (const auto now = m_covers.like(m_small.face, m_small.at, centre(m_small.at))) m_small = *now;
+    m_covers.leave_out(m_way.to > 0 ? m_large : m_small);
+}
+
+bool cover_flight::step(passed t) {
+    if (m_flies && !m_way.step(t)) end();
+    return m_flies;
+}
+
+rect cover_flight::place() const {
+    const rect &a = m_small.at, &b = m_large.at;
+    const float t = m_way.x;
+    return {lerp(a.left, b.left, t), lerp(a.top, b.top, t), lerp(a.right, b.right, t), lerp(a.bottom, b.bottom, t)};
+}
+
+void cover_flight::draw(painter& p, const paints& c) const {
+    if (!m_flies) return;
+    const auto corner_of = [](const shown_cover& s) { return s.face.round ? width(s.at) / 2 : cover_corner(width(s.at)); };
+    const rect r = place();
+    const float t = std::clamp(m_way.x, 0.f, 1.f), round = lerp(corner_of(m_small), corner_of(m_large), t);
+    const auto all = [&] {
+        if (!m_large.face.round) {
+            const painter::moved strength(p, t, 0, 0);
+            p.shadow(r, round, shade_down, shade_soft, c.shade);
+        }
+        draw_flying(p, c, r, round, m_covers, m_large.face, width(m_large.at));
+    };
+    const tilt by{m_large.by.across * t, m_large.by.down * t}; // one that leaned when it was clicked comes upright on its way
+    if (by.across == 0 && by.down == 0) all();
+    else p.turned(centre(r), by, cover_away * width(r), all);
+}
+
+} // namespace segno

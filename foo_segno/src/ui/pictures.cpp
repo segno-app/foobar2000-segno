@@ -2,7 +2,9 @@
 
 #include "look/measures.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace segno {
 namespace {
@@ -48,6 +50,23 @@ void pictures::ask(const cover_id& id, int size, const std::string& key) {
             m_questions.erase(key);
         });
     });
+}
+
+bool pictures::stands(const rect& r, const cover_face& face) {
+    const rect all = m_paint.placed(r), seen = m_paint.on_panel(r);
+    if (height(seen) >= height(all) / 2 && width(seen) >= width(all) / 2) m_shown.push_back({face, all});
+    return !left_out(r, face);
+}
+
+// By where its middle is: between two frames a list can have scrolled a little.
+bool pictures::left_out(const rect& r, const cover_face& face) const { return m_left_out && m_left_out->face == face && inside(m_left_out->at, centre(m_paint.placed(r))); }
+
+std::optional<shown_cover> pictures::like(const cover_face& face, const rect& in, point near_to) const {
+    std::optional<shown_cover> best;
+    const auto away = [&](const shown_cover& s) { return std::hypot(centre(s.at).x - near_to.x, centre(s.at).y - near_to.y); };
+    for (const auto& one : m_shown)
+        if (one.face == face && inside(in, centre(one.at)) && (!best || away(one) < away(*best))) best = one;
+    return best;
 }
 
 float pictures::step(passed t) {

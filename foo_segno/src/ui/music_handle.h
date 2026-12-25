@@ -21,10 +21,11 @@ public:
     }
     void release(point at) override { m_drag.over(), buttons::release(at); }
     void cancel() override { m_drag.over(), buttons::cancel(); }
-    void hover(std::optional<point> at) override { buttons::hover(at), m_lean.go(at, area()); }
+    void hover(std::optional<point> at) override { buttons::hover(at), m_lean.go(m_tools.covers.one_flies() ? std::nullopt : at, area()); }
     void menu_opened() override { m_lean.go({}, area()); }
     float step(passed t) override { return std::min(buttons::step(t), m_lean.step(t)); }
     void draw(painter&, const paints&) override {} // its page does, in this
+    tilt leans() const { return m_lean.now(); }
     void leaned(painter& p, const std::function<void()>& draw) const {
         if (m_lean.flat()) draw();
         else p.turned(centre(area()), m_lean.now(), measure::cover_away * width(area()), draw);

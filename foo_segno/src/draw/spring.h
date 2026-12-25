@@ -20,6 +20,7 @@ constexpr float next_step(bool moving) { return moving ? 0 : never; }
 
 // Slow at both ends, t from 0 to 1.
 constexpr float ease_in_out(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (2 - 2 * t) * (2 - 2 * t) * (2 - 2 * t) / 2; }
+constexpr float ease_out(float t) { return 1 - (1 - t) * (1 - t) * (1 - t); } // quick at first
 
 // A value that moves to its target like a damped spring. It keeps its speed when the target changes, so a movement can be
 // redirected at any time without a jump.
@@ -32,6 +33,7 @@ struct spring {
     spring() = default;
     explicit spring(float at, float speed = 18, float close = 0.002f, float damping = 1) : x(at), to(at), speed(speed), close(close), damping(damping) {}
 
+    void go(float target, float at_speed, float with_damping = 1) { to = target, speed = at_speed, damping = with_damping; }
     void jump(float at) {
         x = to = at;
         v = 0;

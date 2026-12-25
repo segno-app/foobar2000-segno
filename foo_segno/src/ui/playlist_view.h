@@ -16,6 +16,7 @@ public:
     const std::string& id() const { return m_playlist.id; }
 
     std::wstring name() const override { return m_playlist.name; }
+    std::optional<shown_cover> large() const override { return large_at(m_cover_place.area(), face_of(m_playlist), m_cover_place.leans()); }
     void shown() override { load(); }
     void changed(change c) override;
     void place(const rect& area) override;

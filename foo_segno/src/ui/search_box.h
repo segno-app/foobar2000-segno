@@ -10,6 +10,7 @@ public:
     search_box(const page_tools& t, actions a);
     int stops() const override { return width(area()) > 0 ? 1 : 0; }
     void draw(painter& p, const paints& c) override;
+    void stand_on(const paints& c) { take_colours(c); } // its letters: Windows draws them, whole in one colour
     hint tip() const override { return {L"Search (Ctrl+F)", area()}; }
 };
 

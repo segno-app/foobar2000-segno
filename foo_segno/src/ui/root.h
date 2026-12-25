@@ -74,11 +74,19 @@ protected:
     void carry();
     virtual void carried(point) {}
     virtual void put_down(std::optional<point>) {}
+    virtual void pressed() {} // the mouse has been pressed on what m_used says, which hears of it afterwards
     void go_into(part& to); // its first stop has the keyboard, as soon as it has any
     // Something lies over all others for a while. The keyboard, when it is in use, goes there, and afterwards back to where it was.
     void go_over(part& over, bool with_keyboard = false);
     void come_back();
     bool has_keyboard(const part& p) const { return &p == m_focused && has_keyboard(); }
+
+    // What was used last, with mouse, keyboard or menu: from there the next page comes (FB-UI-07).
+    struct used_place {
+        rect in{};  // the button, the tile, the row
+        point at{}; // the middle of it, or of a wide one where the mouse was
+    };
+    used_place m_used;
 
     // Time for all of these. A part can move under a mouse that rests, so what the mouse is on is worked out again.
     float step_parts(passed t, std::span<part* const> all);
@@ -91,6 +99,7 @@ private:
     std::optional<point> m_pointer;
     std::optional<point> m_rests; // where the mouse was when a key chose a row
     void go_to_first();
+    void used_at(point at);
     bool has_keyboard() const { return m_focused && m_focused->focused() >= 0; }
     part* m_focused = nullptr; // after a click its stop is -1: Tab goes on from there, but Space stays foobar2000's
     bool m_carries = false, m_menu_open = false;

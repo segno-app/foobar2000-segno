@@ -103,15 +103,14 @@ TEST(page_colours, "FB-UI-02, FB-UI-03: an album's page has its cover's colours,
     first->own = {"green"}; // as when its answer comes
     b.settle();
     CHECK(accent_of(first) == cover("green"));
-    auto* const second = open({"red"});
+    auto* const second = open({"19"});
     b.f.step(at_once);
     CHECK(accent_of(second) == dark); // not known yet
     b.segno.pass(0.03);
     b.box->deliver();
     b.f.step({0.1f});
-    CHECK(accent_of(second) != dark && accent_of(second) != cover("red")); // on its way
     b.f.step(at_once);
-    CHECK(accent_of(second) == cover("red") && b.f.colours().accent == cover("red"));
+    CHECK(accent_of(second) == cover("19") && b.f.colours().accent == cover("19"));
     b.f.go(-1);
     b.settle();
     CHECK(accent_of(first) == cover("green"));
@@ -125,7 +124,7 @@ TEST(page_colours, "FB-UI-02, FB-UI-03: an album's page has its cover's colours,
     CHECK(accent_of(first) == neutral_paints(true).accent);
 
     b.segno.library = b.segno.pictures = stand_in::mood::fails;
-    first->own = {"red"};
+    first->own = {"11"};
     b.settle();
     CHECK(accent_of(first) == neutral_paints(true).accent);
     b.segno.pictures = stand_in::mood::answers;
@@ -133,7 +132,7 @@ TEST(page_colours, "FB-UI-02, FB-UI-03: an album's page has its cover's colours,
     CHECK(accent_of(first) == neutral_paints(true).accent); // it does not ask again and again
     b.segno.tell(change::connection);
     b.settle();
-    CHECK(accent_of(first) == cover("red"));
+    CHECK(accent_of(first) == cover("11"));
 }
 
 TEST(strips
@@ -249,23 +248,6 @@ TEST(whole_frame, "Every state of the frame draws, on one device after another")
         f.step(at_once);
         p.use(nullptr);
     }
-}
-
-TEST(fade, "FB-UI-03: new colours come gradually, from what is shown at that moment") {
-    const paints a = neutral_paints(false);
-    paints b = a;
-    b.accent = now_playing_paints(standard_playing).ground;
-    colour_fade f(a);
-    CHECK(!f.step({1}));
-    f.go(b);
-    CHECK(f.now() == a);
-    CHECK(f.step({0.1f}) && f.now() != a && f.now() != b);
-    const paints between = f.now();
-    f.go(a);
-    CHECK(f.now() == between);
-    f.step({0.001f});
-    CHECK(near_to(f.now().accent.d2d().r, between.accent.d2d().r));
-    CHECK(!f.step({1}) && f.now() == a);
 }
 
 TEST(surface_again, "A window gets a new surface after the last one was dropped, and follows its size") {

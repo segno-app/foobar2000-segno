@@ -1,7 +1,7 @@
 #pragma once
 
+#include "draw/circles.h"
 #include "draw/headline.h"
-#include "draw/spring.h"
 #include "look/colours.h"
 
 #include <string>
@@ -33,33 +33,25 @@ struct cover_pose {
 // UI thread only; a member of now_playing.
 class song_change {
 public:
-    static constexpr size_t most = 3;
     enum class swing { none, from_left, from_right };
-    struct circle {
-        playing_look to;
-        point from;
-        float t = 0;
-        float radius(const rect& panel) const; // at its end it covers the panel
-    };
 
-    explicit song_change(const paints& c) { m_under.colours = c; }
+    explicit song_change(const paints& c) : m_looks({c}) {}
     void begin(playing_look to, point from, swing cover);
     void finish(); // all of it is at its end
     bool step(passed t); // true while it goes on
-    bool moves() const { return !m_circles.empty() || m_cover.x != m_cover.to; }
+    bool moves() const { return m_looks.moves() || m_cover.x != m_cover.to; }
 
-    const playing_look& under() const { return m_under; } // what the circles spread over
-    const std::vector<circle>& circles() const { return m_circles; } // the newest last
-    playing_look& newest() { return m_circles.empty() ? m_under : m_circles.back().to; }
-    const playing_look& newest() const { return m_circles.empty() ? m_under : m_circles.back().to; }
-    const playing_look& seen() const; // the newest that has passed half its way: what stands outside of the page goes with it
+    const playing_look& under() const { return m_looks.under(); } // what the circles spread over
+    const std::vector<segno::circles<playing_look>::circle>& circles() const { return m_looks.all(); } // the newest last
+    playing_look& newest() { return m_looks.newest(); }
+    const playing_look& newest() const { return m_looks.newest(); }
+    const playing_look& seen() const { return m_looks.seen(); } // the newest that has passed half its way: what stands outside of the page goes with it
 
     cover_pose coming() const;
     cover_pose leaving() const; // with no strength left once it has gone
 
 private:
-    playing_look m_under;
-    std::vector<circle> m_circles;
+    segno::circles<playing_look> m_looks;
     spring m_cover{1, 9};
     float m_side = 1; // where the new cover comes from: -1 left, 1 right
 };

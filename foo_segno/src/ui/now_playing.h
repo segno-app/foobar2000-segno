@@ -36,6 +36,7 @@ public:
     const paints& colours() const { return m_change.seen().colours; } // for what stands outside of it: the caption, menus, a flyout
     const song_change& way() const { return m_change; }
     rect shaded() const; // the cover, which throws a shadow on the ground, or nothing while it is not in its full place
+    std::optional<shown_cover> large() const override;
     std::wstring name() const override { return L"Now Playing"; }
     void shown() override;     // it opens: the list shows the playing song
     void changed(change c) override;
@@ -74,6 +75,7 @@ private:
         cover_sheet sheet, sheet_before;
     };
     bool cover_stands() const { return !m_change.moves() && m_full.x == 1 && m_cover.flat(); } // flat and at its full size, as a part of the ground
+    bool away() const; // it flies to its place, or from it
     bool other_song() const; // than the one that is shown
     void begin();            // the change to it
     void show_song();        // its words

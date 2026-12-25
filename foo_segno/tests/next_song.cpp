@@ -126,7 +126,10 @@ TEST(song_waits, "FB-UI-03, FB-UI-07: the last song's look stays until the next 
     CHECK(b.way().moves() && b.way().newest().title.words() == b.segno.now.entries[12].song->title && !(b.way().newest().colours == old));
     b.go(2);
     const paints light = b.page().colours();
-    b.jump(3, 3);
+    b.segno.start(5, 0, 0, true); // of a cover not seen before
+    b.segno.tell(change::live);
+    b.segno.delay = 3;
+    b.go(0.04f);
     b.go(1.4f);
     CHECK(!b.way().moves());
     b.go(0.2f);
@@ -134,7 +137,7 @@ TEST(song_waits, "FB-UI-03, FB-UI-07: the last song's look stays until the next 
     b.go(1.2f);
     CHECK(!b.way().moves());
     b.go(0.4f);
-    CHECK(b.way().circles().size() == 1 && b.way().newest().colours == old && b.way().circles()[0].from.x == b.cover().x && b.way().leaving().strength == 0);
+    CHECK(b.way().circles().size() == 1 && b.way().newest().colours != light && b.way().circles()[0].from.x == b.cover().x && b.way().leaving().strength == 0);
 }
 
 TEST(song_ahead, "FB-UI-07: the next song's colours and waveform are asked for before it begins, once") {

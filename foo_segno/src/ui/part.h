@@ -1,6 +1,7 @@
 #pragma once
 
 #include "draw/painter.h"
+#include "draw/spring.h"
 #include "ui/menu.h"
 #include "ui/spoken.h"
 

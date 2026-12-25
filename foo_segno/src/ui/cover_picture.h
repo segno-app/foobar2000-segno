@@ -10,19 +10,14 @@
 // and those without marks, like the large cover of a page, use this one alone.
 namespace segno {
 
-// What is in the place of a cover.
-struct cover_face {
-    cover_id cover;
-    std::vector<cover_id> four; // covers in the place of one, for a playlist without its own
-    bool round = false;         // an artist's
-    missing without = missing::music; // what stands there when there is none; not while one is on its way
-};
 cover_face face_of(const playlist& l);
 cover_face face_of(const artist& a);
 cover_face own_face_of(const artist& a, bool known); // on the artist's own page: square (design guide §4). known: Segno has answered
 
-// It fades in when it has just come.
-void draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face);
+// It fades in when it has just come. False: it is on its way elsewhere, see pictures::stands().
+bool draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face);
+// One on its way: like that, but the caller says what its corners are.
+void draw_flying(painter& p, const paints& c, const rect& r, float round, pictures& covers, const cover_face& face, float side); // side: how wide it is at the end
 // The frame of the keyboard round a cover, at the distance where grown() of it lies.
 void draw_cover_focus(painter& p, const paints& c, const rect& r, bool round = false);
 constexpr float cover_focus_away = 4;

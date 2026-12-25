@@ -29,6 +29,11 @@ struct tilt {
 // UI thread only. Lives as long as the panel's window. Fonts do not depend on the graphics device and stay; what does is made
 // again when use() gets another context.
 class painter {
+    struct arrival { // see reached
+        point middle;
+        float radius, all;
+    };
+
 public:
     painter();
 
@@ -54,7 +59,8 @@ public:
         D2D1_MATRIX_3X2_F m_place{};
     };
 
-    // Until it goes, everything is drawn in its own place and strength, whatever stands around it: for a picture that is kept.
+    // Until it goes, everything is drawn in its own place and strength, whole and without a look, whatever stands around it: for a picture that
+    // is kept.
     class afresh {
     public:
         explicit afresh(painter& p);
@@ -65,6 +71,9 @@ public:
     private:
         painter& m_p;
         float m_opacity;
+        std::vector<rect> m_cuts;
+        std::optional<arrival> m_edge;
+        std::optional<point> m_look_at;
         D2D1_MATRIX_3X2_F m_place{};
     };
 
@@ -75,6 +84,19 @@ public:
         ~within_circle();
         within_circle(const within_circle&) = delete;
         within_circle& operator=(const within_circle&) = delete;
+
+    private:
+        painter& m_p;
+    };
+
+    // Until it goes, what is drawn comes piece by piece as a circle's edge reaches it, from a little nearer to the middle. A piece is one
+    // text, sign, box or picture. all: the radius that covers everything. What the edge has not reached costs nothing.
+    class reached {
+    public:
+        reached(painter& p, point middle, float radius, float all) : m_p(p) { p.m_edge = {middle, radius, all}; }
+        ~reached() { m_p.m_edge.reset(); }
+        reached(const reached&) = delete;
+        reached& operator=(const reached&) = delete;
 
     private:
         painter& m_p;
@@ -109,6 +131,15 @@ public:
     // A square picture that fills the box, with round corners. part_of: it is a piece of this box, and only that has the corners.
     void picture(ID2D1Bitmap1* bits, const rect& r, float corner, std::optional<rect> part_of = {});
     void picture(const std::vector<uint32_t>& square, const rect& r); // a small one, made anew each time
+    // The part within a circle of a picture of the whole panel, which gets lost in this colour towards the edge as much as pieces do that come.
+    void picture_within(ID2D1Bitmap1* bits, point middle, float radius);
+    void lost_to(const colour& c, point middle, float radius, float all);
+    // What this draws, as a picture of that size. Outside of every layer and cut of Direct2D's.
+    ComPtr<ID2D1Bitmap1> painted(float w, float h, float dpi, const std::function<void()>& draw);
+    // The same between two frames.
+    ComPtr<ID2D1Bitmap1> painted_now(float w, float h, const std::function<void()>& draw);
+    // Direct2D keeps the memory of pictures that are gone for the next ones. After large ones it gives it back.
+    void give_back_memory();
     // The triangle of Play, or the two bars of Pause; between them, one turns into the other. pause: 0 to 1.
     void play_sign(point middle, float high, float pause, const colour& c);
     // One turned in space round this point. away: how far off the eye is.
@@ -122,6 +153,7 @@ public:
     void uncut();
     rect in_sight() const;
     rect on_panel(const rect& r) const; // where this is on the panel, without what is cut off
+    rect placed(const rect& r) const;   // the same with it
 
     // What everything after this stands on: one colour, or a picture (ground.h).
     void stand_on(const colour& flat) { m_flat = flat; }
@@ -133,6 +165,17 @@ public:
     void ground_strip(float left, float right, float full, float clear, float strength);
 
 private:
+    float strength_of(const rect& r) const; // how much of it has come, see reached
+    // Around the drawing of one piece. False: nothing of it has come.
+    class piece {
+    public:
+        piece(painter& p, const rect& r);
+        operator bool() const { return m_strength > 0; }
+
+    private:
+        const float m_strength;
+        std::optional<moved> m_moved;
+    };
     ID2D1SolidColorBrush* ink(const colour& c);
     ID2D1Brush* ground_brush();
     IDWriteTextFormat* sign_format(float size);
@@ -152,6 +195,7 @@ private:
     ComPtr<ID2D1BitmapBrush1> m_picture, m_ground;
     std::optional<colour> m_flat; // in the place of m_ground
     std::vector<rect> m_cuts;
+    std::optional<arrival> m_edge;
     std::optional<point> m_look_at;
     std::wstring m_cut_text;
     rect m_cut_place{};

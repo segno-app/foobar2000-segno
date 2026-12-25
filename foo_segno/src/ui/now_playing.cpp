@@ -227,7 +227,16 @@ menu now_playing::menu_at(std::optional<point> at) {
 
 // ---- Drawing ----------------------------------------------------------------------------------------------------------
 
-rect now_playing::shaded() const { return cover_stands() ? m_cover.area() : rect{}; }
+static rect posed(const rect& r, const cover_pose& at, float full) {
+    const point m = centre(r);
+    const float x = m.x + at.aside * width(r), half = width(r) / 2 * at.scale * std::lerp(playing_paused, 1.f, full);
+    return {x - half, m.y - half, x + half, m.y + half};
+}
+
+std::optional<shown_cover> now_playing::large() const { return shown_cover{{m_song ? m_song->cover : cover_id{}}, posed(m_cover.area(), {}, m_full.x), m_cover.leans()}; }
+
+rect now_playing::shaded() const { return cover_stands() && !away() ? m_cover.area() : rect{}; }
+bool now_playing::away() const { return m_tools.covers.left_out(large()->at, large()->face); }
 
 void now_playing::draw(painter& p, const paints& c) {
     const auto& circles = m_change.circles();
@@ -263,12 +272,6 @@ void now_playing::draw_look(painter& p, const playing_look& look, bool newest) {
         if (one != &m_cover && one != &m_list && (newest || (one != &m_artist && one != &m_album && one != &m_stars))) one->draw(p, c);
 }
 
-static rect posed(const rect& r, const cover_pose& at, float full) {
-    const point m = centre(r);
-    const float x = m.x + at.aside * width(r), half = width(r) / 2 * at.scale * std::lerp(playing_paused, 1.f, full);
-    return {x - half, m.y - half, x + half, m.y + half};
-}
-
 void now_playing::large_cover::prepare(painter& p, const paints& c) {
     auto& covers = of.m_tools.covers;
     const float side = width(area());
@@ -283,7 +286,7 @@ void now_playing::large_cover::prepare(painter& p, const paints& c) {
 }
 
 void now_playing::large_cover::draw_shades(painter& p) const {
-    if (of.cover_stands()) return; // it is in the ground
+    if (of.cover_stands() || of.away()) return; // it is in the ground
     const auto one = [&](const cover_sheet& s, const cover_pose& pose, tilt by) {
         const painter::moved strength(p, pose.strength, 0, 0);
         s.draw_shade(p, posed(area(), pose, of.m_full.x), {pose.turn + by.across, by.down});
@@ -293,6 +296,7 @@ void now_playing::large_cover::draw_shades(painter& p) const {
 }
 
 void now_playing::large_cover::draw(painter& p, const paints& c) {
+    if (of.away()) return;
     if (!of.cover_stands()) {
         const auto one = [&](const cover_sheet& s, const cover_pose& pose, tilt by) {
             const painter::moved strength(p, pose.strength, 0, 0);

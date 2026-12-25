@@ -18,6 +18,7 @@ public:
     artist_view(const page_tools& t, std::string id, std::wstring name, cover_id cover = {});
 
     std::wstring name() const override { return m_artist.name; }
+    std::optional<shown_cover> large() const override { return large_at(m_picture.area(), own_face_of(m_artist, m_loaded), m_picture.leans()); }
     void shown() override { load(); }
     void changed(change c) override;
     void place(const rect& area) override;

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "draw/d2d.h"
-#include "draw/spring.h"
 
 #include <cstdint>
 #include <optional>
@@ -33,7 +32,7 @@ struct cover_palette {
 };
 extern const cover_palette standard_playing; // Now Playing's before there is a cover
 
-// All that is painted, one value for each job. Only colours may be in here: the fade goes over all of them.
+// All that is painted, one value for each job.
 struct paints {
     colour ground;
     colour ink, ink_secondary, ink_faint, ink_button, ink_sign, ink_quiet, ink_off; // sign: Previous and Next; quiet: Shuffle and Repeat, off
@@ -84,19 +83,5 @@ struct caption_colours {
 };
 caption_colours caption_of(const paints&);
 COLORREF line_of(const paints&); // round a menu, which Windows draws too
-
-// The colours on screen, and their way to the next ones. A new change starts from what is shown at that moment.
-class colour_fade {
-public:
-    explicit colour_fade(const paints& at) : m_from(at), m_to(at), m_now(at) {}
-    void go(const paints& to);
-    bool step(passed t); // true while it goes on
-    const paints& now() const { return m_now; }
-    const paints& to() const { return m_to; }
-
-private:
-    paints m_from, m_to, m_now;
-    float m_t = 1;
-};
 
 } // namespace segno

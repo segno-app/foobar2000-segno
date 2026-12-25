@@ -24,7 +24,7 @@ constexpr float search_letters = 34; // from the box's edge, right of its sign
 // The page
 constexpr float margin = 32;
 constexpr float page_top = 16;   // from the bar to the page's first line
-constexpr float page_shift = 16; // a new page comes from this far beside its place
+constexpr float page_shift = 16; // the next page of tiles comes from this far beside its place
 constexpr float tabs_top = 10;   // the same for a line of tabs
 
 // The queue
@@ -182,6 +182,11 @@ constexpr float scroll_bar_width = 4, scroll_bar_least = 36;
 constexpr float scroll_bar_rest = 1.2f;  // seconds that it stays after the last movement
 
 constexpr float cover_fade = 0.12f;      // seconds that a cover takes to come in
+// From page to page (FB-UI-07)
+constexpr float page_open = 0.42f, page_back = 0.26f, playing_open = 0.5f, playing_close = 0.3f; // seconds of the circle
+constexpr float page_edge = 0.08f; // how wide its edge is where pieces come, in parts of its whole way
+constexpr float page_piece = 12;   // how much nearer to its middle a piece begins
+constexpr float cover_out = 17, cover_out_damping = 0.8f, cover_home = 26; // the spring of a cover that flies
 // Now Playing's way to the next song
 constexpr float song_circle = 0.75f, song_wave = 0.8f; // seconds of the circle, and of the waveform from left to right
 constexpr float song_wait = 1.5f;                      // that the page waits at most for the new cover's colours

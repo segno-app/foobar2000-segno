@@ -2,9 +2,9 @@
 
 namespace segno {
 
-void page_stack::add(std::unique_ptr<page> p, section from, bool own) {
+void page_stack::add(std::unique_ptr<page> p, section from, bool own, std::optional<point> at) {
     if (!m_entries.empty()) m_entries.erase(m_entries.begin() + static_cast<ptrdiff_t>(m_at) + 1, m_entries.end());
-    m_entries.push_back({std::move(p), from, own});
+    m_entries.push_back({std::move(p), from, own, at});
     if (m_entries.size() > most + 1) m_entries.erase(m_entries.begin());
     m_at = m_entries.size() - 1;
 }

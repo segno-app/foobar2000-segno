@@ -17,13 +17,6 @@ struct mixer {
         return {lerp(a.r, b.r, t), lerp(a.g, b.g, t), lerp(a.b, b.b, t), lerp(a.a, b.a, t)};
     }
     static constexpr colour over(colour ground, colour ink) { return mix(ground, {ink.r, ink.g, ink.b, 1}, ink.a); }
-    static paints mix(const paints& a, const paints& b, float t) {
-        using all = std::array<colour, sizeof(paints) / sizeof(colour)>;
-        auto x = std::bit_cast<all>(a);
-        const auto y = std::bit_cast<all>(b);
-        for (size_t i = 0; i < x.size(); ++i) x[i] = mix(x[i], y[i], t);
-        return std::bit_cast<paints>(x);
-    }
     static COLORREF win32(colour c) {
         auto byte = [](float v) { return static_cast<BYTE>(std::lround(std::clamp(v, 0.f, 1.f) * 255)); };
         return RGB(byte(c.r), byte(c.g), byte(c.b));
@@ -37,7 +30,6 @@ constexpr colour white = mixer::of(0xFFFFFF);
 constexpr colour black = mixer::of(0x000000);
 constexpr cover_palette neutral_dark{mixer::of(0x16171A), mixer::of(0xF2F2F5), mixer::of(0xF2F2F5)}, neutral_light{mixer::of(0xE9EAED), mixer::of(0x17181B), mixer::of(0x17181B)};
 constexpr float least_contrast = 4.5f; // of words (WCAG 2, AA)
-constexpr float fade_seconds = 0.35f;
 
 constexpr colour clear(colour c, float a) { return mixer::clear(c, a); }
 
@@ -205,21 +197,6 @@ field_colours field_of(const paints& p) {
     const auto on = [](colour ground, colour ink) { return mixer::win32(mixer::over(ground, ink)); };
     const colour ground = mixer::over(p.ground, p.field);
     return {mixer::win32(ground), on(ground, p.ink), on(ground, p.ink_secondary)};
-}
-
-void colour_fade::go(const paints& to) {
-    if (to == m_to) return;
-    m_from = m_now;
-    m_to = to;
-    m_t = 0;
-}
-
-bool colour_fade::step(passed t) {
-    if (m_t >= 1) return false;
-    m_t = t.at_once ? 1.f : std::min(1.f, m_t + t.seconds / fade_seconds);
-    const float eased = m_t < 0.5f ? 4 * m_t * m_t * m_t : 1 - std::pow(2 - 2 * m_t, 3.f) / 2;
-    m_now = m_t < 1 ? mixer::mix(m_from, m_to, eased) : m_to;
-    return m_t < 1;
 }
 
 } // namespace segno

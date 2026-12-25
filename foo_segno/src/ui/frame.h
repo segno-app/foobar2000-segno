@@ -2,6 +2,7 @@
 
 #include "draw/ground.h"
 #include "ui/bar_tools.h"
+#include "ui/cover_flight.h"
 #include "ui/dialog.h"
 #include "ui/djs.h"
 #include "ui/flyout.h"
@@ -9,6 +10,8 @@
 #include "ui/news.h"
 #include "ui/now_playing.h"
 #include "ui/page_stack.h"
+#include "ui/page_way.h"
+#include "ui/palettes.h"
 #include "ui/player_bar.h"
 #include "ui/queue_column.h"
 #include "ui/root.h"
@@ -42,6 +45,8 @@ public:
     frame(painter& p, service& s, std::shared_ptr<post_box> box, frame_host host);
 
     const page_tools& tools() const { return m_tools; }
+    const page_way& way() const { return m_way; }
+    const cover_flight& flight() const { return m_flight; }
 
     void open(section s);
     void open(std::unique_ptr<page> p); // from the page that is shown, for example an album; out of the search box the keyboard comes along
@@ -53,7 +58,8 @@ public:
     void resize(float w, float h) override;
     float step(passed t) override;
     void draw() override;
-    // Changes at once and not with every frame of a movement: Windows takes up to 60 ms for a change in a large window.
+    // On the way to another page they change once, when the circle has passed half of it: Windows takes up to 60 ms for a change of the
+    // caption in a large window.
     const paints& colours() const override;
     void windows_colours_changed() override;
 
@@ -71,16 +77,32 @@ private:
     bool close_over_page();     // true: something lay over the page and goes
     void push(std::unique_ptr<page> p); // on top of the others
     void turn(int by);          // the page before or after
+
+    // The way from what is in front to what is then (FB-UI-07). change: puts it there.
+    struct opening {
+        std::optional<shown_cover> large; // of what opens
+        used_place from;
+        page_way::pace in;
+    };
+    void lead_to(const opening& to, const std::function<void()>& change);
+    void lead_back(part& to, point there, page_way::pace out, const std::function<void()>& change);
+    void lead_at_once(const std::function<void()>& change);
+    page_look front_look() const;
+    page_look left_look(); // the same with its picture
+    std::optional<shown_cover> front_cover() const;
+    void look_for_covers(part& in); // m_covers knows then where they stand, as if it had been drawn
     search_page* results() const { return dynamic_cast<search_page*>(&m_pages.top()); }
     void searched();            // other words are in the box
     void leave_search();        // Esc in it
     bool search_key(const key_press& k);
     void toggle_queue();
-    void come_from(float side); // the page's way in: -1 left, 1 right
     void changed(change c);
-    void take_colours();
+    void take_colours(bool moving = true); // the page's own
     void follow_page();         // whose colours it has
     void follow_cover();        // the playing one's, for Now Playing and its tile in the player bar
+    void colours_came();
+    void pressed() override;
+    bool search_shows() const;
     void open_menu(const rect& button);
     void open_flyout(const rect& button, bool above, flyout_look look, flyout::maker make);
     bool close_flyout();        // true: there was one
@@ -100,8 +122,8 @@ private:
     void carry(dragged what);
     void carried(point at) override;
     void put_down(std::optional<point> at) override;
-    void draw_pages();
-    void draw_now_playing();
+    void draw_front(const page_way::circle* to); // whole, or as far as its circle has come
+    void draw_page(part& page, const paints& c, const page_way::circle* to);
 
     frame_host m_host;
     bool m_signed_in;
@@ -112,24 +134,23 @@ private:
     bool m_queue_over = false;
     bool m_leaving = false; // the DJ is on its way to another album, for whichever button or key
 
-    struct cover_colours_of {
-        cover_id cover; // whose they are, or will be
-        std::optional<cover_palette> known;
-        bool answered = false; // also when there are none
-    };
-    cover_colours_of m_page_cover, m_playing_cover, m_next_cover;
-    void ask_colours(cover_colours_of frame::*of);
-    colour_fade m_page_colours;
+    cover_id m_page_cover, m_playing_cover;         // whose colours the page has, and Now Playing with the tile
+    std::optional<cover_palette> m_playing_palette; // the last one that is known: of the playing song, or of one before
+    paints m_page_colours;
     ground m_playing_ground;
-    spring m_queue_way{0, 22}, m_playing_way{0, 9}, m_page_way{1, 24};
-    float m_page_side = 0;
+    spring m_queue_way{0, 22};
+    bool m_at_once = false; // see passed
     std::optional<dragged> m_dragged; // while the mouse carries it
     point m_drag_at{};
 
     pictures m_covers;
     std::shared_ptr<const void> m_alive = std::make_shared<char>();
     page_tools m_tools; // before the pages, which use it
+    palettes m_palettes;
     page_stack m_pages;
+    page_way m_way;
+    bool m_moved = false; // in the last frame
+    cover_flight m_flight;
     now_playing m_now_playing;
     sign_in_page m_sign_in;
     top_bar m_top_bar;

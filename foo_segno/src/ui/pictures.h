@@ -1,5 +1,6 @@
 #pragma once
 
+#include "draw/cover.h"
 #include "draw/cover_cache.h"
 #include "draw/spring.h"
 #include "segno/service.h"
@@ -7,8 +8,27 @@
 
 #include <map>
 #include <memory>
+#include <optional>
+#include <vector>
 
 namespace segno {
+
+// What is in the place of a cover.
+struct cover_face {
+    cover_id cover;
+    std::vector<cover_id> four; // covers in the place of one, for a playlist without its own
+    bool round = false;         // an artist's
+    missing without = missing::music; // what stands there when there is none; not while one is on its way
+    bool of_artist() const { return round || without != missing::music; }
+    // The same picture, also when it is round here and square there.
+    bool operator==(const cover_face& o) const { return cover == o.cover && four == o.four && of_artist() == o.of_artist(); }
+};
+// One that stands somewhere on the panel.
+struct shown_cover {
+    cover_face face;
+    rect at;
+    tilt by{}; // a large one can lean
+};
 
 // The covers of all pages. A page asks for one each time it draws; the first time that asks Segno, and the picture fades in when it
 // has come. What is not wanted any more when it is its turn, because a list has scrolled on, is not waited for.
@@ -32,6 +52,22 @@ public:
 
     static int size_for(float pixels); // one of the few sizes that are asked for: so resizing seldom loads anything
 
+    // A cover that flies from page to page (FB-UI-07) starts and ends where one stands, and that place stays empty meanwhile. So all that draw
+    // covers tell the place first; false: draw nothing.
+    bool stands(const rect& r, const cover_face& face);
+    bool left_out(const rect& r, const cover_face& face) const;
+    void leave_out(std::optional<shown_cover> one) { m_left_out = std::move(one); }
+    bool one_flies() const { return m_left_out.has_value(); }
+    // The one nearest to this point that has its middle in there, of those that stood on the panel since the last forget_shown() with half of
+    // them in sight or more.
+    std::optional<shown_cover> like(const cover_face& face, const rect& in, point near_to) const;
+    std::optional<shown_cover> in(const rect& r) const { // any one
+        for (const auto& one : m_shown)
+            if (inside(r, centre(one.at))) return one;
+        return {};
+    }
+    void forget_shown() { m_shown.clear(); }
+
 private:
     struct question {
         std::shared_ptr<const void> life = std::make_shared<char>(); // ends the question with itself
@@ -45,6 +81,8 @@ private:
     cover_cache m_cache;
     std::map<std::string, question> m_questions;
     std::map<std::string, float> m_coming;
+    std::vector<shown_cover> m_shown;
+    std::optional<shown_cover> m_left_out;
 };
 
 } // namespace segno

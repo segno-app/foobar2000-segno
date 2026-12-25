@@ -17,7 +17,6 @@ void search_box::draw(painter& p, const paints& c) {
     p.edge(r, corner, 1, c.field_edge);
     if (on) p.box({r.left + 1, r.bottom - 2, r.right - 1, r.bottom}, 0, c.ink);
     p.icon(glass, {r.left + search_letters / 2, centre(r).y}, sign_back, c.ink_secondary);
-    take_colours(c);
 }
 
 } // namespace segno

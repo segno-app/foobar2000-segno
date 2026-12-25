@@ -94,10 +94,18 @@ void root::menu_open(bool is) {
     if (!is && !m_pressed) pointer(m_pointer);
 }
 
+void root::used_at(point at) {
+    const spot s = told_at(at);
+    const rect in = s.stop >= 0 ? s.of->told(s.stop, s.row).at : rect{at.x, at.y, at.x, at.y};
+    m_used = {in, s.stop >= 0 && s.row < 0 ? centre(in) : at};
+}
+
 void root::press(point at, mouse_press c) {
     cancel_press();
     m_rests.reset();
     pointer(at);
+    used_at(at);
+    pressed();
     part* const over = m_hovered;
     const int first = std::exchange(m_first_press, over ? over->number() : 0);
     if (c.twice && first != m_first_press) return; // the first one opened or closed something there: this one is not meant for it
@@ -109,6 +117,7 @@ void root::press(point at, mouse_press c) {
 
 void root::release(point at) {
     m_pointer = at;
+    if (m_pressed) used_at(at);
     if (std::exchange(m_carries, false)) put_down(at);
     if (part* const p = std::exchange(m_pressed, nullptr)) p->release(at);
     pointer(m_pointer);
@@ -143,6 +152,7 @@ menu root::menu_at(std::optional<point>& at) {
         m_focused = of;
         of->show_ring(m_keyboard);
     }
+    m_used = {{at->x, at->y, at->x, at->y}, *at};
     return made;
 }
 
@@ -190,7 +200,12 @@ bool root::tab(bool back) {
     return next.has_value();
 }
 
-bool root::key(const key_press& k) { return has_keyboard() && give(*m_focused, k); }
+bool root::key(const key_press& k) {
+    if (!has_keyboard()) return false;
+    const rect r = m_focused->focus_place();
+    m_used = {r, centre(r)};
+    return give(*m_focused, k);
+}
 
 bool root::give(part& to, const key_press& k) {
     const auto chosen = [&to] { return std::pair(to.focused(), to.focused() < 0 ? -1 : to.told(to.focused()).row); };
@@ -234,6 +249,8 @@ void root::go_to(part& to, int stop, int row) {
 
 void root::use(part& of, int stop, int row) {
     go_to(of, stop, row);
+    const rect r = of.told(stop, row).at;
+    m_used = {r, centre(r)};
     of.use(stop, row);
 }
 

@@ -25,6 +25,7 @@ public:
     // what: said before its name by a screen reader, because Windows knows nothing of what is drawn around it (FB-UI-06).
     void open(const std::wstring& what = {});
     void close();
+    bool is_open() const { return m_edit != nullptr; }
     std::wstring text() const;
     void text(const std::wstring& t);
     void select_all();

@@ -9,6 +9,7 @@
 #include "ui/question.h"
 
 #include <functional>
+#include <optional>
 #include <tuple>
 
 namespace segno {
@@ -21,6 +22,15 @@ public:
     // The page is in front again, after another one. What it shows may have changed meanwhile.
     virtual void shown() {}
     virtual void changed(change) {} // while it is in front
+    // Its large cover, where it stands on the panel, if at least half of it is in sight (FB-UI-07).
+    virtual std::optional<shown_cover> large() const { return {}; }
+
+protected:
+    std::optional<shown_cover> large_at(const rect& r, cover_face face, tilt by) const {
+        const rect there = on_panel(r);
+        if (there.bottom - area().top < height(there) / 2) return {};
+        return shown_cover{std::move(face), there, by};
+    }
 };
 
 // What is remembered between two starts.

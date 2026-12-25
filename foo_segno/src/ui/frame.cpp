@@ -15,6 +15,8 @@
 namespace segno {
 namespace {
 
+constexpr page_way::pace grows{measure::page_open, ease_out}, shrinks{measure::page_back, ease_out};
+
 std::unique_ptr<page> make_page(const page_tools& t, section s) {
     switch (s) {
     case section::home: return std::make_unique<home_page>(t);
@@ -32,7 +34,8 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, frame_host h
           [this](const frame_memory& now) { m_host.memory = now, m_host.remember(m_host.memory); }, [this](std::unique_ptr<page> next) { open(std::move(next)); }, [this](dragged what) { carry(std::move(what)); },
           [this](question q) { ask(std::move(q)); }, [this](menu m, rect at) { show_menu(std::move(m), at, opens::by_left); },
           [this](const std::string& id) { forget_playlist(id); }, [this](bool dislike) { leave_album(dislike); }, m_leaving, m_alive, m_host.by_year},
-      m_pages(make_page(m_tools, section::home), section::home),
+      m_palettes(m_tools, [this] { colours_came(); }), m_pages(make_page(m_tools, section::home), section::home),
+      m_way({.page = m_pages.top().number(), .colours = m_page_colours}), m_flight(m_covers),
       m_now_playing(m_tools, {.close = [this] { show_now_playing(false); }, .play_on = [this](const rect& at) { open_play_on(at); }, .use = [this](tool which, const rect& at) { use(which, at); }}), m_sign_in(m_tools, [this] { open_menu(lay_out_bar({0, 0, m_w, measure::bar}, {}).tools.back()); },
           [this](int stop) { set_focus(&m_sign_in, stop); }),
       m_top_bar(p, {.back = [this] { go(-1); }, .open = [this](section s) { open(s); }}),
@@ -49,24 +52,28 @@ frame::frame(painter& p, service& s, std::shared_ptr<post_box> box, frame_host h
     s.listen(m_alive, m_tools.arrives<change>(m_alive, [this](change c) { changed(c); }));
     m_sign_in.open(!m_signed_in);
     follow_cover();
+    take_colours();
     take_up();
+    m_way.jump(front_look());
     if (!m_signed_in) m_sign_in.begin();
 }
 
 void frame::changed(change c) {
     if (c == change::connection) {
         m_covers.try_again();
-        for (const auto of : {&frame::m_page_cover, &frame::m_playing_cover})
-            if (!(this->*of).known) ask_colours(of);
+        m_palettes.try_again();
         if (const bool in = m_tools.segno.connection() != connection::signed_out; in != m_signed_in) {
             close_flyout();
             close_dialog();
             let_go();
-            m_signed_in = in;
-            m_playing = false;
-            m_playing_way.jump(0);
-            const auto before = std::exchange(m_pages, page_stack(make_page(m_tools, section::home), section::home)); // of whoever has signed in now
-            take_up(); // while what had the keyboard is still there
+            const auto before = std::make_shared<page_stack>(make_page(m_tools, section::home), section::home); // of whoever has signed in now
+            const auto change = [this, in, before] {
+                m_signed_in = in;
+                m_playing = false;
+                std::swap(m_pages, *before);
+            };
+            if (in) lead_to({{}, m_used, grows}, change);
+            else lead_at_once(change);
             m_sign_in.open(!in);
             if (!in) m_sign_in.begin();
         }
@@ -74,11 +81,17 @@ void frame::changed(change c) {
     if (c == change::library) m_covers.try_again();
     if (c == change::live) {
         follow_cover();
+        take_colours();
         if (std::exchange(m_dj_words, dj_words(m_tools)) != m_dj_words) arrange();
     }
     m_news.changed(c);
+    const std::wstring title = m_now_playing.way().newest().title.words();
     m_now_playing.changed(c);
     m_player_bar.changed(c);
+    if (page_look* const gone = m_way.leaving(m_now_playing.number()); gone && title != m_now_playing.way().newest().title.words()) {
+        m_flight.end(); // its cover is another now
+        gone->picture = m_painter.painted_now(m_w, m_h, [this] { draw_page(m_now_playing, m_now_playing.ground_colours(), nullptr); });
+    }
     m_queue.changed(c);
     m_pages.top().changed(c);
     m_flyout.changed();
@@ -86,59 +99,58 @@ void frame::changed(change c) {
 
 // ---- Colours ----------------------------------------------------------------------------------------------------------
 
-void frame::take_colours() {
-    const auto &page = m_page_cover.known, &playing = m_playing_cover.known;
-    paints now = page ? page_paints(*page) : neutral_paints(m_host.light());
-    put_tile(now, playing);
-    m_page_colours.go(now);
-    m_now_playing.wear(now_playing_paints(playing.value_or(standard_playing)), m_playing_cover.answered);
+void frame::take_colours(bool moving) {
+    m_page_cover = m_signed_in ? m_pages.top().coloured_by() : cover_id{};
+    const auto& its = m_palettes.of(m_page_cover).colours;
+    paints now = its ? page_paints(*its) : neutral_paints(m_host.light());
+    put_tile(now, m_playing_palette);
+    const bool in_front = !m_playing && m_way.front().page == front_look().page;
+    if (moving && !m_at_once && in_front && now.ground != m_page_colours.ground) {
+        page_look left = left_look();
+        m_page_colours = now;
+        page_look next = front_look();
+        next.again = true;
+        const auto large = front_cover();
+        const point from = centre(large ? large->at : next.words);
+        return m_way.open(std::move(next), from, grows, std::move(left));
+    }
+    m_page_colours = now;
+    if (in_front) m_way.front().colours = now;
 }
 
 void frame::follow_page() {
-    const cover_id now = m_signed_in ? m_pages.top().coloured_by() : cover_id{};
-    if (now == m_page_cover.cover) return;
-    m_page_cover = {now, {}};
-    take_colours();
-    ask_colours(&frame::m_page_cover);
+    if (m_page_cover != (m_signed_in ? m_pages.top().coloured_by() : cover_id{})) take_colours();
 }
 
 // The last colours stay until there are others, also while nothing plays. The next song's are asked for ahead: Now Playing changes to them.
 void frame::follow_cover() {
     const auto& l = m_tools.segno.live();
-    if (l.now && l.now->cover != m_playing_cover.cover) {
-        if (l.now->cover == m_next_cover.cover && m_next_cover.known) { // what failed ahead is asked for again
-            m_playing_cover = m_next_cover;
-            take_colours();
-        } else {
-            m_playing_cover.cover = l.now->cover;
-            ask_colours(&frame::m_playing_cover);
-            take_colours(); // Now Playing hears that it has to wait
-        }
+    bool known = true;
+    if (l.now) {
+        if (std::exchange(m_playing_cover, l.now->cover) != l.now->cover) m_palettes.forget_failed(l.now->cover); // what failed ahead is asked for again
+        const auto& its = m_palettes.of(l.now->cover);
+        known = its.answered;
+        if (known) m_playing_palette = its.colours;
     }
-    const auto* const next = next_in(l);
-    if (!next || !next->song || next->song->cover == m_next_cover.cover) return;
-    m_next_cover = {next->song->cover, {}};
-    ask_colours(&frame::m_next_cover);
+    m_now_playing.wear(now_playing_paints(m_playing_palette.value_or(standard_playing)), known);
+    if (const auto* const next = next_in(l); next && next->song) m_palettes.of(next->song->cover);
 }
 
-// Without an answer they are asked for again when the connection changes.
-void frame::ask_colours(cover_colours_of frame::*of) {
-    const cover_id cover = (this->*of).cover;
-    (this->*of).answered = cover.id.empty();
-    if (cover.id.empty()) {
-        (this->*of).known = {};
-        return take_colours();
-    }
-    m_tools.segno.cover(cover, cover_colours_side, m_alive, m_tools.answers<std::vector<uint32_t>>(m_alive, [this, of, cover](answer<std::vector<uint32_t>> a) {
-        if (cover != (this->*of).cover) return;
-        (this->*of).known = a.value ? std::optional(cover_colours(*a.value)) : std::nullopt;
-        (this->*of).answered = true;
-        take_colours();
-    }));
+void frame::colours_came() {
+    follow_cover();
+    take_colours();
+}
+
+// A page that opens from a cover is there when the button is let go: its colours are asked for now.
+void frame::pressed() {
+    if (const auto one = m_covers.in(m_used.in)) m_palettes.of(one->face.cover);
 }
 
 void frame::windows_colours_changed() {
-    take_colours();
+    m_way.finish();
+    m_flight.end();
+    follow_cover();
+    take_colours(false);
     m_pages.top().shown(); // the others ask when they are in front again
 }
 
@@ -160,7 +172,10 @@ void frame::open_menu(const rect& button) {
     show_menu(main_menu(m_tools), button, m_playing ? opens::above : opens::by_middle);
 }
 
-const paints& frame::colours() const { return m_playing_way.x > 0.5f ? m_now_playing.colours() : m_page_colours.to(); }
+const paints& frame::colours() const {
+    const page_look& seen = m_way.seen();
+    return m_signed_in && m_playing && &seen == &m_way.front() ? m_now_playing.colours() : seen.colours;
+}
 
 // ---- What is shown ----------------------------------------------------------------------------------------------------
 
@@ -194,26 +209,85 @@ void frame::take_up() {
     m_top_bar.show(m_pages.from(), m_pages.can_go(-1));
     m_bar_tools.show(m_host.memory.queue_open);
     // A window of its own lies over all that is drawn, so it is there only while the pages are. It shows what the results are for.
-    if (m_signed_in && !m_playing && !m_dialog.seen()) m_search.open();
-    else m_search.close();
+    if (!m_signed_in || m_playing || m_dialog.seen()) m_search.close();
+    else if (search_shows()) m_search.open();
     if (const std::wstring words = results() ? results()->words() : L""; words != m_search.text() && !m_typing) m_search.text(words);
     arrange();
     root::take_up(front_page());
 }
 
-void frame::come_from(float side) {
-    m_page_side = side;
-    m_page_way.jump(0);
-    m_page_way.to = 1;
+// ---- From page to page ------------------------------------------------------------------------------------------------
+
+page_look frame::front_look() const {
+    const bool all = !m_signed_in || m_playing;
+    return {.page = (!m_signed_in ? static_cast<const part&>(m_sign_in) : m_playing ? static_cast<const part&>(m_now_playing) : m_pages.top()).number(),
+        .colours = m_signed_in && m_playing ? m_now_playing.colours() : m_page_colours, .words = all ? rect{0, 0, m_w, m_h} : m_pages.top().area()};
+}
+
+page_look frame::left_look() {
+    page_look left = front_look();
+    left.again = m_way.front().again;
+    if (!m_at_once) left.picture = m_painter.painted_now(m_w, m_h, [this] { draw_front(nullptr); });
+    m_covers.forget_shown();
+    return left;
+}
+
+std::optional<shown_cover> frame::front_cover() const { return !m_signed_in ? std::nullopt : m_playing ? m_now_playing.large() : m_pages.top().large(); }
+
+void frame::look_for_covers(part& in) {
+    m_covers.forget_shown();
+    if (m_at_once) return;
+    m_painter.painted_now(1, 1, [&] { // onto nothing
+        const painter::reached nothing(m_painter, {}, 0, 1);
+        m_painter.cut({0, 0, m_w, m_h});
+        in.draw(m_painter, m_page_colours);
+        m_painter.uncut();
+    });
+}
+
+void frame::lead_to(const opening& to, const std::function<void()>& change) {
+    auto cover = to.large ? m_covers.like(to.large->face, to.from.in, to.from.at) : std::nullopt;
+    if (const auto had = front_cover(); m_playing && had && to.large && had->face == to.large->face) cover = had;
+    if (cover) m_covers.leave_out(cover);
+    else m_flight.end();
+    page_look left = left_look();
+    change();
+    take_up();
+    take_colours();
+    m_way.open(front_look(), cover ? centre(cover->at) : to.from.at, to.in, std::move(left));
+    if (const auto large = front_cover(); cover && large) m_flight.out(*cover, *large);
+    else m_flight.end();
+}
+
+// The cover's place there is looked up by whose it is, not remembered: the page may have scrolled or changed meanwhile.
+void frame::lead_back(part& to, point there, page_way::pace out, const std::function<void()>& change) {
+    const auto large = front_cover();
+    if (large) look_for_covers(to);
+    auto home = large ? m_covers.like(large->face, to.area(), there) : std::nullopt;
+    if (home && large->face.cover.id.empty() && large->face.four.empty() && !inside(home->at, there)) home.reset(); // it can be anyone's
+    if (home) m_covers.leave_out(large);
+    else m_flight.end();
+    page_look left = left_look();
+    change();
+    take_up();
+    take_colours();
+    m_way.back(front_look(), home ? centre(home->at) : there, out, std::move(left));
+    if (home) m_flight.home(*home, *large);
+}
+
+void frame::lead_at_once(const std::function<void()>& change) {
+    change();
+    take_up();
+    take_colours();
+    m_flight.end();
+    m_way.jump(front_look());
 }
 
 void frame::open(section s) {
     close_flyout();
     if (s == m_pages.from() && m_pages.at_section()) return;
     let_go();
-    m_pages.open(make_page(m_tools, s), s);
-    come_from(1);
-    take_up();
+    lead_to({{}, m_used, grows}, [&] { m_pages.open(make_page(m_tools, s), s, m_used.at); });
 }
 
 void frame::open(std::unique_ptr<page> p) {
@@ -224,11 +298,14 @@ void frame::open(std::unique_ptr<page> p) {
 
 void frame::push(std::unique_ptr<page> p) {
     close_flyout();
-    show_now_playing(false);
     let_go();
-    m_pages.open(std::move(p));
-    come_from(1);
-    take_up();
+    const auto large = p->large();
+    const auto change = [&] {
+        m_playing = false;
+        m_pages.open(std::move(p), m_typing ? std::nullopt : std::optional(m_used.at));
+    };
+    if (m_typing) lead_at_once(change);
+    else lead_to({large, m_used, grows}, change);
 }
 
 bool frame::close_over_page() {
@@ -247,23 +324,30 @@ void frame::go(int by) {
 void frame::turn(int by) {
     close_flyout();
     let_go();
-    m_pages.go(by);
-    m_pages.top().shown();
-    come_from(static_cast<float>(by));
-    take_up();
+    page& to = m_pages.next(by);
+    to.place(m_pages.top().area());
+    const auto change = [&] {
+        m_pages.go(by);
+        to.shown();
+    };
+    const auto at = m_pages.opened_at(std::max(by, 0));
+    if (!at || m_typing) lead_at_once(change);
+    else if (by < 0) lead_back(to, *at, shrinks, change);
+    else lead_to({to.large(), {m_pages.top().area(), *at}, grows}, change);
 }
-
 // Back and Forward do not lead to it, and what was before it is in front (REQ-BRW-12).
 void frame::forget_playlist(const std::string& id) {
     close_flyout();
     let_go();
-    const page* const shown = &m_pages.top();
-    const auto out = m_pages.drop([&](const page& p) {
-        const auto* const one = dynamic_cast<const playlist_view*>(&p);
-        return one && one->id() == id;
+    std::vector<std::unique_ptr<page>> out; // until nothing has the keyboard there any more
+    lead_at_once([&] {
+        const page* const shown = &m_pages.top();
+        out = m_pages.drop([&](const page& p) {
+            const auto* const one = dynamic_cast<const playlist_view*>(&p);
+            return one && one->id() == id;
+        });
+        if (&m_pages.top() != shown) m_pages.top().shown();
     });
-    if (&m_pages.top() != shown) m_pages.top().shown(), come_from(-1);
-    take_up(); // while what had the keyboard is still there
 }
 
 // Dislike or Skip Album, which wait for each other wherever they stand (REQ-QUE-07).
@@ -375,10 +459,13 @@ void frame::show_now_playing(bool on) {
     close_flyout();
     if (on == m_playing || !m_signed_in) return;
     let_go();
-    m_playing = on;
-    m_playing_way.to = on ? 1.f : 0.f;
-    take_up();
-    if (on) m_now_playing.shown();
+    const auto change = [this, on] {
+        m_playing = on;
+        if (on) m_now_playing.shown();
+    };
+    const rect& bar = m_player_bar.area();
+    if (on) lead_to({m_now_playing.large(), {bar, m_player_bar.cover()}, {measure::playing_open, ease_out}}, change);
+    else lead_back(m_player_bar, m_player_bar.cover(), {measure::playing_close, ease_out}, change);
 }
 
 void frame::show_queue(bool on) {
@@ -423,7 +510,11 @@ void frame::put_down(std::optional<point> at) {
 // ---- Places and time --------------------------------------------------------------------------------------------------
 
 void frame::resize(float w, float h) {
-    if (w != m_w || h != m_h) close_flyout(); // its button is somewhere else now
+    if (w != m_w || h != m_h) {
+        close_flyout(); // its button is somewhere else now
+        m_way.finish();
+        m_flight.end();
+    }
     m_w = w;
     m_h = h;
     arrange();
@@ -451,21 +542,28 @@ void frame::arrange() {
     else m_news.lay(l.page.left, std::min(l.page.right, l.queue.left), l.page.bottom - measure::news_up);
 }
 
+// The search is a window of its own, over all that is drawn: it comes when the page has come there.
+bool frame::search_shows() const {
+    return m_signed_in && !m_playing && !m_dialog.seen() && m_way.at(centre(m_search.area()), {0, 0, m_w, m_h}).page == m_pages.top().number();
+}
+
 float frame::step(passed t) {
+    m_at_once = t.at_once;
     follow_page();
-    bool moving = m_page_colours.step(t);
-    moving |= m_page_way.step(t);
-    moving |= m_playing_way.step(t);
-    m_now_playing.still(m_playing_way.x < 1);
+    bool moving = m_way.step(t);
+    moving |= m_flight.step(t);
+    m_flight.follow(front_cover());
+    m_now_playing.still(!m_playing || m_way.moves());
+    // Later: while Windows makes one it sends messages, and with each of them comes a step.
+    if (m_tools.window && !m_search.is_open() && search_shows()) m_tools.box->post(m_alive, [this] { if (search_shows()) m_search.open(), arrange(); });
     if (const float was = m_queue_way.x; m_queue_way.step(t) || m_queue_way.x != was) {
         moving = true;
         arrange();
     }
-    // Also what is just being covered: its movements end too. What is covered whole does nothing.
     std::vector<part*> all{&m_news};
     if (!m_signed_in) all.push_back(&m_sign_in);
-    if (m_signed_in && m_playing_way.x < 1) all.insert(all.end(), {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_edge, &m_queue, &m_player_bar});
-    if (m_playing_way.x > 0) all.push_back(&m_now_playing);
+    else if (m_playing) all.push_back(&m_now_playing);
+    else all.insert(all.end(), {&m_top_bar, &m_search, &m_bar_tools, &m_pages.top(), &m_edge, &m_queue, &m_player_bar});
     if (m_flyout.seen()) all.push_back(&m_flyout);
     if (m_dialog.seen()) all.push_back(&m_dialog);
     return std::min({next_step(moving), m_covers.step(t), step_parts(t, all)});
@@ -501,6 +599,7 @@ bool frame::command(const key_press& k) {
     else if (play) go_on(m_tools.segno);
     else {
         show_now_playing(false);
+        m_search.open(), arrange(); // the keyboard goes there now
         if (m_search.stops()) set_focus(&m_search, 0);
         m_search.select_all();
     }
@@ -510,49 +609,57 @@ bool frame::command(const key_press& k) {
 // ---- Drawing ----------------------------------------------------------------------------------------------------------
 
 void frame::draw() {
-    if (m_playing_way.x < 1) draw_pages();
-    if (m_playing_way.x > 0) draw_now_playing();
-    else m_playing_ground = {}; // a picture of the whole panel is not kept for nothing
-    const paints c = on_over(m_playing_way.x > 0.5f ? m_now_playing.colours() : m_page_colours.now());
-    m_painter.stand_on(c.ground);
-    m_news.draw(m_painter, c);
-    if (m_flyout.seen()) m_flyout.draw(m_painter, c);
-    if (m_dialog.seen()) m_dialog.draw(m_painter, c);
-    if (m_dragged) draw_dragged(m_painter, c, m_covers, *m_dragged, m_drag_at, {0, 0, m_w, m_h});
+    auto& p = m_painter;
+    if (!m_way.can_draw(p.device())) {
+        m_way.finish();
+        m_flight.end();
+    }
+    const rect all{0, 0, m_w, m_h};
+    m_covers.forget_shown();
+    m_way.draw(p, all, [this](const page_way::circle* to) { draw_front(to); });
+    if (std::exchange(m_moved, m_way.moves()) && !m_moved) p.give_back_memory();
+    if (!m_playing) m_playing_ground = {}; // a picture of the whole panel is not kept for nothing
+    m_search.stand_on(m_way.at(centre(m_search.area()), all).colours);
+    m_flight.draw(p, m_way.front().colours);
+    const paints c = on_over(colours());
+    p.stand_on(c.ground);
+    m_news.draw(p, c);
+    if (m_flyout.seen()) m_flyout.draw(p, c);
+    if (m_dialog.seen()) m_dialog.draw(p, c);
+    if (m_dragged) draw_dragged(p, c, m_covers, *m_dragged, m_drag_at, all);
     m_covers.drawn();
 }
 
-void frame::draw_pages() {
+void frame::draw_front(const page_way::circle* to) {
+    draw_page(front_page(), m_signed_in && m_playing ? m_now_playing.ground_colours() : m_page_colours, to);
+}
+
+// The ground is cut by the circle's own shape, and the page's pieces come one by one. Only for the bars a layer cuts what is drawn: they are
+// the same on every page, so nothing of them comes or goes, and the edge runs through them.
+void frame::draw_page(part& page, const paints& c, const page_way::circle* to) {
     auto& p = m_painter;
-    const paints& c = m_page_colours.now();
-    p.stand_on(c.ground);
-    p.ground({0, 0, m_w, m_h});
-    if (!m_signed_in) return m_sign_in.draw(p, c);
+    const rect all{0, 0, m_w, m_h};
+    const float radius = to ? to->radius(all) : 0;
+    std::optional<painter::within_circle> cut;
+    if (to && to->to.again) cut.emplace(p, to->from, radius);
+    const bool in_pieces = to && !cut;
+    if (&page == &m_now_playing) m_playing_ground.lay(p, c, m_w, m_h, m_now_playing.shaded());
+    else p.stand_on(c.ground);
+    if (in_pieces) p.ground_circle(to->from, radius);
+    else p.ground(all);
     {
-        const painter::moved coming(p, m_page_way.x, m_page_side * measure::page_shift * (1 - m_page_way.x), 0);
-        m_pages.top().draw(p, c);
+        std::optional<painter::reached> pieces;
+        if (in_pieces) pieces.emplace(p, to->from, radius, reach(to->from, all));
+        page.draw(p, c);
     }
+    if (&page == &m_now_playing || &page == &m_sign_in) return;
+    if (in_pieces) cut.emplace(p, to->from, radius);
     if (m_queue_way.x > 0) m_queue.draw(p, c);
     if (m_host.memory.queue_open) m_edge.draw(p, c);
     m_top_bar.draw(p, c);
     m_search.draw(p, c);
     m_bar_tools.draw(p, c);
     m_player_bar.draw(p, c);
-}
-
-// Its ground grows from the cover in the player bar. Cut by a circle's own shape: a layer as large as the window costs more.
-void frame::draw_now_playing() {
-    auto& p = m_painter;
-    const paints& c = m_now_playing.ground_colours();
-    m_playing_ground.lay(p, c, m_w, m_h, m_now_playing.shaded());
-    const float t = m_playing_way.x;
-    if (t < 1) {
-        const point from = m_player_bar.cover();
-        p.ground_circle(from, t * std::hypot(std::max(from.x, m_w - from.x), std::max(from.y, m_h - from.y)));
-    } else p.ground({0, 0, m_w, m_h});
-    // Its words come when the ground has reached them.
-    const painter::moved coming(p, std::clamp(2 * t - 1, 0.f, 1.f), 0, 0);
-    m_now_playing.draw(p, c);
 }
 
 } // namespace segno

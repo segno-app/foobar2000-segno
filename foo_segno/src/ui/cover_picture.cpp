@@ -46,10 +46,30 @@ static void draw_four(painter& p, const paints& c, const rect& r, pictures& cove
     p.edge(r, corner_of_it, p.hairline(), c.cover_edge);
 }
 
-void draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face) {
+bool draw_picture(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face) {
+    if (!covers.stands(r, face)) return false;
     if (face.round) draw_round(p, c, r, covers, face.cover);
     else if (face.four.size() >= 4) draw_four(p, c, r, covers, face.four);
     else draw_one(p, c, r, covers, face);
+    return true;
+}
+
+void draw_flying(painter& p, const paints& c, const rect& r, float round, pictures& covers, const cover_face& face, float side) {
+    constexpr wchar_t note = 0xE8D6, person = 0xE77B;
+    const bool four = face.four.size() >= 4;
+    const auto one = four ? pictures::picture{} : covers.find(face.cover, side);
+    if (!one.bits || one.seen < 1) {
+        p.box(r, round, c.cover_tile);
+        if (!four) p.icon(face.round ? person : note, centre(r), std::max(sign, width(r) * 0.25f), c.cover_sign);
+    }
+    if (one.bits) {
+        const painter::moved coming(p, one.seen, 0, 0);
+        p.picture(one.bits, r, round);
+    }
+    const float half = width(r) / 2;
+    for (size_t i = 0; four && i < 4; ++i)
+        if (auto* const bits = covers.find(face.four[i], side / 2).bits) p.picture(bits, at(r.left + static_cast<float>(i % 2) * half, r.top + static_cast<float>(i / 2) * half, half, half), round, r);
+    p.edge(r, round, p.hairline(), c.cover_edge);
 }
 
 void draw_cover_focus(painter& p, const paints& c, const rect& r, bool round) {
@@ -57,7 +77,8 @@ void draw_cover_focus(painter& p, const paints& c, const rect& r, bool round) {
 }
 
 void steady_cover::draw(painter& p, const paints& c, const rect& r, pictures& covers, const cover_face& face) {
-    if (!face.four.empty()) return draw_picture(p, c, r, covers, face);
+    if (!face.four.empty()) return void(draw_picture(p, c, r, covers, face));
+    if (!covers.stands(r, face)) return;
     const cover_id& now = face.cover;
     const auto next = covers.find(now, width(r)); // asks for it
     if (now != m_shown && (next.bits || now.id.empty())) m_before = std::exchange(m_shown, now);

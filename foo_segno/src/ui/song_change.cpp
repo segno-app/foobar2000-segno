@@ -3,24 +3,14 @@
 #include "look/measures.h"
 
 #include <algorithm>
-#include <cmath>
-#include <ranges>
 #include <utility>
 
 namespace segno {
 
 using namespace measure;
 
-float song_change::circle::radius(const rect& panel) const {
-    return ease_in_out(std::min(t, 1.f)) * std::hypot(std::max(from.x - panel.left, panel.right - from.x), std::max(from.y - panel.top, panel.bottom - from.y));
-}
-
 void song_change::begin(playing_look to, point from, swing cover) {
-    if (m_circles.size() == most) {
-        m_under = std::move(m_circles.front().to);
-        m_circles.erase(m_circles.begin());
-    }
-    m_circles.push_back({std::move(to), from});
+    m_looks.begin(std::move(to), from, {song_circle, ease_in_out});
     if (cover == swing::none) return;
     m_side = cover == swing::from_left ? -1.f : 1.f;
     m_cover.jump(0);
@@ -28,26 +18,14 @@ void song_change::begin(playing_look to, point from, swing cover) {
 }
 
 void song_change::finish() {
-    if (!m_circles.empty()) m_under = std::move(m_circles.back().to);
-    m_circles.clear();
+    m_looks.finish();
     m_cover.jump(1);
 }
 
 bool song_change::step(passed t) {
-    if (t.at_once) finish();
-    for (auto& one : m_circles) one.t += t.seconds / song_circle;
-    while (!m_circles.empty() && m_circles.front().t >= 1) {
-        m_under = std::move(m_circles.front().to);
-        m_circles.erase(m_circles.begin());
-    }
+    m_looks.step(t);
     m_cover.step(t);
     return moves();
-}
-
-const playing_look& song_change::seen() const {
-    for (const auto& one : m_circles | std::views::reverse)
-        if (one.t > 0.5f) return one.to;
-    return m_under;
 }
 
 cover_pose song_change::coming() const {

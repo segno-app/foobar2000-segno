@@ -1,5 +1,8 @@
 #include "draw/painter.h"
 
+#include "draw/spring.h"
+#include "look/measures.h"
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -86,12 +89,16 @@ painter::moved::~moved() {
     m_p.m_dc->SetTransform(m_place);
 }
 
-painter::afresh::afresh(painter& p) : m_p(p), m_opacity(std::exchange(p.m_opacity, 1.f)) {
+painter::afresh::afresh(painter& p)
+    : m_p(p), m_opacity(std::exchange(p.m_opacity, 1.f)), m_cuts(std::exchange(p.m_cuts, {})), m_edge(std::exchange(p.m_edge, {})), m_look_at(std::exchange(p.m_look_at, {})) {
     p.m_dc->GetTransform(&m_place);
     p.m_dc->SetTransform(D2D1::Matrix3x2F::Identity());
 }
 painter::afresh::~afresh() {
     m_p.m_opacity = m_opacity;
+    m_p.m_cuts = std::move(m_cuts);
+    m_p.m_edge = m_edge;
+    m_p.m_look_at = m_look_at;
     m_p.m_dc->SetTransform(m_place);
 }
 
@@ -102,23 +109,47 @@ painter::within_circle::within_circle(painter& p, point middle, float radius) : 
 }
 painter::within_circle::~within_circle() { m_p.m_dc->PopLayer(); }
 
+static rect around(point m, float reach) { return {m.x - reach, m.y - reach, m.x + reach, m.y + reach}; }
+
+float painter::strength_of(const rect& r) const {
+    if (!m_edge) return 1;
+    if (m_edge->radius <= 0) return 0;
+    const rect there = placed(r);
+    const point& m = m_edge->middle;
+    const float corner = std::hypot(std::max(std::abs(there.left - m.x), std::abs(there.right - m.x)), std::max(std::abs(there.top - m.y), std::abs(there.bottom - m.y)));
+    return std::clamp((m_edge->radius - corner * (1 - measure::page_edge)) / (m_edge->all * measure::page_edge), 0.f, 1.f);
+}
+
+painter::piece::piece(painter& p, const rect& r) : m_strength(p.strength_of(r)) {
+    if (m_strength <= 0 || m_strength >= 1) return;
+    const point from = p.m_edge->middle, m = centre(p.placed(r));
+    const float nearer = measure::page_piece * (1 - m_strength) / std::max(1.f, std::hypot(m.x - from.x, m.y - from.y));
+    m_moved.emplace(p, m_strength, (from.x - m.x) * nearer, (from.y - m.y) * nearer);
+}
+
 ID2D1SolidColorBrush* painter::ink(const colour& c) {
     m_ink->SetColor(c.d2d(m_opacity));
     return m_ink.Get();
 }
 
 void painter::box(const rect& r, float corner, const colour& c) {
+    const piece one(*this, r);
+    if (!one) return;
     if (corner > 0) m_dc->FillRoundedRectangle({r, corner, corner}, ink(c));
     else m_dc->FillRectangle(r, ink(c));
 }
 
 void painter::edge(const rect& r, float corner, float thick, const colour& c) {
+    const piece one(*this, r);
+    if (!one) return;
     const float in = std::max(0.f, corner - thick / 2);
     m_dc->DrawRoundedRectangle({grown(r, -thick / 2), in, in}, ink(c), thick);
 }
 
 void painter::ring(point middle, float radius, float thick, float part, const colour& c, float from) {
     if (part <= 0) return;
+    const piece one(*this, around(middle, radius));
+    if (!one) return;
     if (part >= 1) return m_dc->DrawEllipse({middle, radius, radius}, ink(c), thick);
     ComPtr<ID2D1PathGeometry> path;
     ComPtr<ID2D1GeometrySink> sink;
@@ -136,6 +167,8 @@ void painter::ring(point middle, float radius, float thick, float part, const co
 }
 
 void painter::shadow(const rect& r, float corner, float down, float soft, const colour& c) {
+    const piece one(*this, r);
+    if (!one) return;
     ComPtr<ID2D1CommandList> shape;
     ComPtr<ID2D1Effect> blur;
     ComPtr<ID2D1Image> target;
@@ -145,7 +178,7 @@ void painter::shadow(const rect& r, float corner, float down, float soft, const 
     m_dc->GetTransform(&place);
     m_dc->SetTarget(shape.Get());
     m_dc->SetTransform(D2D1::Matrix3x2F::Identity());
-    box(r, corner, c);
+    m_dc->FillRoundedRectangle({r, corner, corner}, ink(c));
     shape->Close();
     m_dc->SetTarget(target.Get());
     m_dc->SetTransform(place);
@@ -155,6 +188,8 @@ void painter::shadow(const rect& r, float corner, float down, float soft, const 
 }
 
 void painter::sign(std::span<const point> curve, point to, float thick, const colour& c) {
+    const piece one(*this, around(to, 0));
+    if (!one) return;
     ComPtr<ID2D1PathGeometry> path;
     ComPtr<ID2D1GeometrySink> sink;
     if (FAILED(m_factory->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return;
@@ -167,7 +202,9 @@ void painter::sign(std::span<const point> curve, point to, float thick, const co
     else m_dc->FillGeometry(path.Get(), ink(c));
 }
 
-void painter::disc(point middle, float radius, const colour& c) { m_dc->FillEllipse({middle, radius, radius}, ink(c)); }
+void painter::disc(point middle, float radius, const colour& c) {
+    if (const piece one(*this, around(middle, radius)); one) m_dc->FillEllipse({middle, radius, radius}, ink(c));
+}
 
 void painter::boxes(std::span<const rect> all, float corner, const colour& top, const colour& foot) {
     if (all.empty()) return;
@@ -178,7 +215,8 @@ void painter::boxes(std::span<const rect> all, float corner, const colour& top, 
     ComPtr<ID2D1LinearGradientBrush> brush;
     m_dc->CreateGradientStopCollection(stops.data(), 2, &collection);
     if (FAILED(m_dc->CreateLinearGradientBrush({{0, from}, {0, to}}, collection.Get(), &brush))) return;
-    for (const rect& r : all) m_dc->FillRoundedRectangle({r, corner, corner}, brush.Get());
+    for (const rect& r : all)
+        if (strength_of(r) == 1) m_dc->FillRoundedRectangle({r, corner, corner}, brush.Get());
 }
 
 static float spacing_of(type t) { return t == type::album_title ? -0.3f : 0.f; }
@@ -190,6 +228,14 @@ void painter::note_cut(std::wstring_view s, const rect& r) {
 
 void painter::text(type t, std::wstring_view s, const rect& r, const colour& c, side at) {
     if (m_look_at && inside(on_panel(r), *m_look_at) && text_width(t, s) > width(r) + 0.5f) note_cut(s, r);
+    rect letters = r; // a short line comes before its place is reached whole
+    if (strength_of(r) < 1 && m_edge->radius > 0) {
+        const float wide = std::min(width(r), text_width(t, s)), free = width(r) - wide;
+        letters.left += at == side::left ? 0 : at == side::right ? free : free / 2;
+        letters.right = letters.left + wide;
+    }
+    const piece one(*this, letters);
+    if (!one) return;
     auto* const f = m_formats[static_cast<size_t>(t)].Get();
     if (spacing_of(t) != 0) { // only the largest titles, which stand at the left
         if (const auto l = layout_of(t, s, width(r), height(r))) m_dc->DrawTextLayout({r.left, r.top}, l.Get(), ink(c), D2D1_DRAW_TEXT_OPTIONS_CLIP);
@@ -242,6 +288,10 @@ void painter::text(IDWriteTextLayout* made, std::wstring_view s, const rect& r, 
         std::vector<DWRITE_LINE_METRICS> found(count);
         if (SUCCEEDED(made->GetLineMetrics(found.data(), count, &count)) && std::ranges::any_of(found, [](const DWRITE_LINE_METRICS& l) { return l.isTrimmed; })) note_cut(s, r);
     }
+    DWRITE_TEXT_METRICS words{};
+    made->GetMetrics(&words);
+    const piece one(*this, {r.left, r.top, r.left + words.width, r.bottom});
+    if (!one) return;
     m_dc->DrawTextLayout({r.left, r.top}, made, ink(c));
 }
 
@@ -266,10 +316,14 @@ IDWriteTextFormat* painter::sign_format(float size) {
 }
 
 void painter::icon(wchar_t sign, point middle, float size, const colour& c) {
+    const piece one(*this, around(middle, size / 2));
+    if (!one) return;
     m_dc->DrawText(&sign, 1, sign_format(size), {middle.x - size, middle.y - size, middle.x + size, middle.y + size}, ink(c));
 }
 
 void painter::picture(ID2D1Bitmap1* bits, const rect& r, float corner, std::optional<rect> part_of) {
+    const piece one(*this, part_of.value_or(r));
+    if (!one) return;
     const float k = width(r) / bits->GetSize().width;
     m_picture->SetBitmap(bits);
     // Cubic only where the picture shrinks a lot: there plain sampling skips pixels and shimmers.
@@ -291,6 +345,8 @@ void painter::picture(const std::vector<uint32_t>& square, const rect& r) {
 }
 
 void painter::play_sign(point middle, float high, float pause, const colour& c) {
+    const piece one(*this, around(middle, high / 2));
+    if (!one) return;
     // Each half of the triangle becomes one bar. In parts of the height, without the round line about them.
     constexpr point play[2][4] = {{{0, 0}, {0.5f, 0.25f}, {0.5f, 0.75f}, {0, 1}}, {{0.5f, 0.25f}, {1, 0.5f}, {1, 0.5f}, {0.5f, 0.75f}}};
     constexpr point bars[2][4] = {{{0.04f, 0}, {0.34f, 0}, {0.34f, 1}, {0.04f, 1}}, {{0.66f, 0}, {0.96f, 0}, {0.96f, 1}, {0.66f, 1}}};
@@ -321,6 +377,8 @@ static D2D1::Matrix4x4F in_space(point about, tilt by, float away) {
 }
 
 void painter::turned(ID2D1Bitmap1* bits, const rect& r, point about, tilt by, float away) {
+    const piece one(*this, r);
+    if (!one) return;
     const auto seen = in_space(about, by, away);
     m_dc->DrawBitmap(bits, &r, m_opacity, D2D1_INTERPOLATION_MODE_ANISOTROPIC, nullptr, &seen);
 }
@@ -346,15 +404,71 @@ void painter::turned(point about, tilt by, float away, const std::function<void(
     m_dc->DrawImage(space.Get());
 }
 
+void painter::picture_within(ID2D1Bitmap1* bits, point middle, float radius) {
+    m_picture->SetBitmap(bits);
+    m_picture->SetInterpolationMode1(D2D1_INTERPOLATION_MODE_LINEAR);
+    m_picture->SetTransform(D2D1::Matrix3x2F::Identity());
+    m_picture->SetOpacity(m_opacity);
+    m_dc->FillEllipse({middle, radius, radius}, m_picture.Get());
+}
+
+// The opposite of strength_of(), for places instead of pieces.
+void painter::lost_to(const colour& c, point middle, float radius, float all) {
+    const float gone = radius / (1 - measure::page_edge), whole = std::max(0.f, (radius - all * measure::page_edge) / (1 - measure::page_edge));
+    const auto ground = c.d2d();
+    const D2D1_GRADIENT_STOP stops[] = {{whole / gone, {ground.r, ground.g, ground.b, 0}}, {1, ground}};
+    ComPtr<ID2D1GradientStopCollection> collection;
+    ComPtr<ID2D1RadialGradientBrush> brush;
+    m_dc->CreateGradientStopCollection(stops, 2, &collection);
+    if (radius <= 0 || FAILED(m_dc->CreateRadialGradientBrush({middle, {}, gone, gone}, collection.Get(), &brush))) return;
+    m_dc->FillEllipse({middle, radius, radius}, brush.Get());
+}
+
+ComPtr<ID2D1Bitmap1> painter::painted(float w, float h, float dpi, const std::function<void()>& draw) {
+    ComPtr<ID2D1Bitmap1> made;
+    const D2D1_SIZE_U pixels{static_cast<UINT32>(std::ceil(w * dpi / 96)), static_cast<UINT32>(std::ceil(h * dpi / 96))};
+    m_dc->CreateBitmap(pixels, nullptr, 0, D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET, {DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED}, dpi, dpi), &made);
+    if (!made) return made;
+    ComPtr<ID2D1Image> target;
+    const afresh whole(*this);
+    float dpi_x = 0, dpi_y = 0;
+    m_dc->GetDpi(&dpi_x, &dpi_y);
+    m_dc->GetTarget(&target);
+    m_dc->SetTarget(made.Get());
+    m_dc->SetDpi(dpi, dpi);
+    m_dc->Clear();
+    draw();
+    m_dc->SetTarget(target.Get());
+    m_dc->SetDpi(dpi_x, dpi_y);
+    return made;
+}
+
+ComPtr<ID2D1Bitmap1> painter::painted_now(float w, float h, const std::function<void()>& draw) {
+    if (!m_dc) return {};
+    m_dc->BeginDraw();
+    const auto made = painted(w, h, 96 * scale(), draw);
+    return SUCCEEDED(m_dc->EndDraw()) ? made : nullptr; // the next frame finds out that the device is gone
+}
+
+void painter::give_back_memory() {
+    ComPtr<ID2D1Device> device;
+    m_dc->GetDevice(&device);
+    device->ClearResources();
+}
+
 void painter::cut(const rect& area) {
     m_dc->PushAxisAlignedClip(area, D2D1_ANTIALIAS_MODE_ALIASED);
     m_cuts.push_back(on_panel(area));
 }
 
-rect painter::on_panel(const rect& r) const {
+rect painter::placed(const rect& r) const {
     D2D1_MATRIX_3X2_F now;
     m_dc->GetTransform(&now);
-    rect there{r.left + now.dx, r.top + now.dy, r.right + now.dx, r.bottom + now.dy};
+    return {r.left + now.dx, r.top + now.dy, r.right + now.dx, r.bottom + now.dy};
+}
+
+rect painter::on_panel(const rect& r) const {
+    rect there = placed(r);
     if (!m_cuts.empty()) {
         there.top = std::max(there.top, m_cuts.back().top);
         there.bottom = std::min(there.bottom, m_cuts.back().bottom);
@@ -390,6 +504,7 @@ void painter::ground(const rect& r, float corner) {
 void painter::ground_circle(point middle, float radius) { m_dc->FillEllipse({middle, radius, radius}, ground_brush()); }
 
 void painter::ground_strip(float left, float right, float full, float clear, float strength) {
+    if (strength_of({left, std::min(full, clear), right, std::max(full, clear)}) < 1) return;
     // Over a picture only the opacity counts.
     const auto from = m_flat.value_or(colour::exactly({})).d2d(strength);
     const D2D1_GRADIENT_STOP stops[] = {{0, from}, {1, {from.r, from.g, from.b, 0}}};
