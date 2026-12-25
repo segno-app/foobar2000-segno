@@ -89,6 +89,8 @@ public:
     // A square picture that fills the box, with round corners. part_of: it is a piece of this box, and only that has the corners.
     void picture(ID2D1Bitmap1* bits, const rect& r, float corner, std::optional<rect> part_of = {});
     void picture(const std::vector<uint32_t>& square, const rect& r); // a small one, made anew each time
+    // The triangle of Play, or the two bars of Pause; between them, one turns into the other. pause: 0 to 1.
+    void play_sign(point middle, float high, float pause, const colour& c);
     // One turned in space round the upright axis through this point. away: how far off the eye is.
     void turned(ID2D1Bitmap1* bits, const rect& r, point about, float degrees, float away);
 

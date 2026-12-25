@@ -49,6 +49,7 @@ void now_playing::changed(change c) {
     if (c != change::live) return;
     m_transport.follow();
     m_output.changed(c);
+    m_full.to = m_tools.segno.live().now && m_tools.segno.live().state != live::state::playing ? 0.f : 1.f;
     show_list(false);
     if (!other_song()) {
         m_row = m_tools.segno.live().current; // the queue can have changed around it
@@ -97,6 +98,7 @@ void now_playing::still(bool on) {
     if (!on) return;
     if (m_waits) begin(), lay();
     m_change.finish();
+    m_full.jump(m_full.to);
 }
 
 void now_playing::begin() {
@@ -140,7 +142,7 @@ float now_playing::step(passed t) {
     }
     if (!begun || t.at_once) m_change.step(t); // its time begins now
     m_wave.hold(m_waits.has_value());
-    return std::min({next, next_step(m_change.moves()), composite::step(t), until_next_second(m_tools.segno.live(), m_tools.segno.place())});
+    return std::min({next, next_step(m_full.step(t)), next_step(m_change.moves()), composite::step(t), until_next_second(m_tools.segno.live(), m_tools.segno.place())});
 }
 
 // ---- Places -----------------------------------------------------------------------------------------------------------
@@ -210,7 +212,7 @@ menu now_playing::menu_at(std::optional<point> at) {
 
 // ---- Drawing ----------------------------------------------------------------------------------------------------------
 
-rect now_playing::shaded() const { return m_change.moves() ? rect{} : m_cover.area(); }
+rect now_playing::shaded() const { return cover_stands() ? m_cover.area() : rect{}; }
 
 void now_playing::draw(painter& p, const paints& c) {
     const auto& circles = m_change.circles();
@@ -245,9 +247,9 @@ void now_playing::draw_look(painter& p, const playing_look& look, bool newest) {
         if (one != &m_cover && (newest || (one != &m_artist && one != &m_album && one != &m_stars))) one->draw(p, c);
 }
 
-static rect posed(const rect& r, const cover_pose& at) {
+static rect posed(const rect& r, const cover_pose& at, float full) {
     const point m = centre(r);
-    const float x = m.x + at.aside * width(r), half = width(r) / 2 * at.scale;
+    const float x = m.x + at.aside * width(r), half = width(r) / 2 * at.scale * std::lerp(playing_paused, 1.f, full);
     return {x - half, m.y - half, x + half, m.y + half};
 }
 
@@ -257,28 +259,28 @@ void now_playing::large_cover::prepare(painter& p, const paints& c) {
     if (!of.m_change.moves()) {
         before.reset();
         if (const auto* const next = next_in(of.m_tools.segno.live()); next && next->song) covers.find(next->song->cover, side); // it is here when it is needed
-        return;
     }
+    if (of.cover_stands()) return;
     const cover_id now = of.m_song ? of.m_song->cover : cover_id{};
     sheet.make(p, c, side, covers.find(now, side).bits, now.generated);
     if (before) sheet_before.make(p, c, side, covers.find(*before, side).bits, before->generated);
 }
 
 void now_playing::large_cover::draw_shades(painter& p) const {
-    if (!of.m_change.moves()) return; // it is in the ground
+    if (of.cover_stands()) return; // it is in the ground
     const auto one = [&](const cover_sheet& s, const cover_pose& pose) {
         const painter::moved strength(p, pose.strength, 0, 0);
-        s.draw_shade(p, posed(area(), pose), pose.turn);
+        s.draw_shade(p, posed(area(), pose, of.m_full.x), pose.turn);
     };
     if (before) one(sheet_before, of.m_change.leaving());
     one(sheet, of.m_change.coming());
 }
 
 void now_playing::large_cover::draw(painter& p, const paints& c) {
-    if (of.m_change.moves()) {
+    if (!of.cover_stands()) {
         const auto one = [&](const cover_sheet& s, const cover_pose& pose) {
             const painter::moved strength(p, pose.strength, 0, 0);
-            s.draw(p, posed(area(), pose), pose.turn);
+            s.draw(p, posed(area(), pose, of.m_full.x), pose.turn);
         };
         if (before) one(sheet_before, of.m_change.leaving());
         one(sheet, of.m_change.coming());

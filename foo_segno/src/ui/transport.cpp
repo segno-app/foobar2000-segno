@@ -4,6 +4,12 @@
 
 namespace segno {
 
+static float pause_shown(const live& l) { return l.state == live::state::playing ? 1.f : 0.f; }
+
+transport::transport(const page_tools& t, look l) : buttons(5), m_tools(t), m_look(l), m_pause(pause_shown(t.segno.live()), 22) {}
+
+float transport::step(passed t) { return std::min(buttons::step(t), next_step(m_pause.step(t))); }
+
 void transport::lay(const rect& area, float play_x, float inner, float outer) {
     place(area);
     const float y = centre(area).y;
@@ -21,13 +27,13 @@ void transport::follow() {
     m_buttons[previous].on = l.can_go_back;
     m_buttons[next].on = l.can_go_next;
     m_buttons[play].on = l.now.has_value() || !l.entries.empty();
+    m_pause.to = pause_shown(l);
 }
 
 void transport::draw(painter& p, const paints& c) {
     const auto& l = m_tools.segno.live();
     constexpr wchar_t sign_shuffle = 0xE8B1, sign_previous = 0xE892, sign_next = 0xE893, sign_repeat = 0xE8EE, sign_repeat_one = 0xE8ED;
-    constexpr wchar_t sign_play = 0xF5B0, sign_pause = 0xF8AE, sign_dislike = 0xE8E0, sign_skip = 0xEB9D;
-    const bool plays = l.state == live::state::playing;
+    constexpr wchar_t sign_dislike = 0xE8E0, sign_skip = 0xEB9D;
     const auto draw_one = [&](int i, wchar_t sign, float size, bool quiet, bool on) {
         const auto& b = m_buttons[i];
         draw_plate(p, c, i, on && !m_look.own_look);
@@ -48,7 +54,7 @@ void transport::draw(painter& p, const paints& c) {
         const painter::moved coming(p, b.hover.x, 0, 0);
         p.disc(centre(b.at), radius, c.round_pointed);
     }
-    p.icon(plays ? sign_pause : sign_play, {centre(b.at).x + (plays ? 0 : m_look.play_sign * 0.07f), centre(b.at).y}, m_look.play_sign, b.on ? c.on_round : c.ink_off);
+    p.play_sign(centre(b.at), 0.9f * m_look.play_sign, m_pause.x, b.on ? c.on_round : c.ink_off);
     if (stop() == play) p.ring(centre(b.at), m_look.play / 2 + 3, measure::focus_line, 1, c.ink);
 }
 

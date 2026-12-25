@@ -176,6 +176,7 @@ constexpr float cover_fade = 0.12f;      // seconds that a cover takes to come i
 constexpr float song_circle = 0.75f, song_wave = 0.8f; // seconds of the circle, and of the waveform from left to right
 constexpr float song_wait = 1.5f;                      // that the page waits at most for the new cover's colours
 constexpr float song_click = 4;                        // seconds after a click in the list that the circle still begins there
+constexpr float playing_paused = 0.965f;               // how large its cover is while the music is paused
 constexpr float playing_away = 2.6f;                   // how far from the eye its cover turns, in parts of its side
 
 // How strong what has played is beside what is to come: a song in Now Playing, and an album in the row of covers of an earlier queue.

@@ -35,7 +35,7 @@ public:
     const paints& ground_colours() const { return m_change.under().colours; } // of what draw() stands on
     const paints& colours() const { return m_change.seen().colours; } // for what stands outside of it: the caption, menus, a flyout
     const song_change& way() const { return m_change; }
-    rect shaded() const; // the cover, which throws a shadow on the ground, or nothing while it moves
+    rect shaded() const; // the cover, which throws a shadow on the ground, or nothing while it is not in its full place
     std::wstring name() const override { return L"Now Playing"; }
     void shown() override;     // it opens: the list shows the playing song
     void changed(change c) override;
@@ -70,6 +70,7 @@ private:
         std::optional<cover_id> before; // the one that leaves
         cover_sheet sheet, sheet_before;
     };
+    bool cover_stands() const { return !m_change.moves() && m_full.x == 1; } // at its full size, as a part of the ground
     bool other_song() const; // than the one that is shown
     void begin();            // the change to it
     void show_song();        // its words
@@ -84,6 +85,7 @@ private:
     std::optional<live::playing> m_song; // whose words are shown
     int m_row = -1;                      // its place in the queue
     song_change m_change;
+    spring m_full{1, 10}; // the size of the cover, 0 while the music is paused
     paints m_colours;
     bool m_known = true, m_late = false; // see wear(); late: the song did not wait any longer for them
     std::optional<float> m_waits;        // how long the next song has waited for its colours

@@ -280,6 +280,31 @@ void painter::picture(const std::vector<uint32_t>& square, const rect& r) {
         picture(bits.Get(), r, 0);
 }
 
+void painter::play_sign(point middle, float high, float pause, const colour& c) {
+    // Each half of the triangle becomes one bar. In parts of the height, without the round line about them.
+    constexpr point play[2][4] = {{{0, 0}, {0.5f, 0.25f}, {0.5f, 0.75f}, {0, 1}}, {{0.5f, 0.25f}, {1, 0.5f}, {1, 0.5f}, {0.5f, 0.75f}}};
+    constexpr point bars[2][4] = {{{0.04f, 0}, {0.34f, 0}, {0.34f, 1}, {0.04f, 1}}, {{0.66f, 0}, {0.96f, 0}, {0.96f, 1}, {0.66f, 1}}};
+    const float line = high * 0.09f, inner = high - line;
+    ComPtr<ID2D1PathGeometry> path;
+    ComPtr<ID2D1GeometrySink> sink;
+    if (FAILED(m_factory->CreatePathGeometry(&path)) || FAILED(path->Open(&sink))) return;
+    for (int half = 0; half < 2; ++half) {
+        D2D1_POINT_2F to[4];
+        for (int i = 0; i < 4; ++i) {
+            const point &from = play[half][i], &end = bars[half][i];
+            to[i] = {middle.x + (std::lerp(from.x, end.x, pause) - std::lerp(0.4f, 0.5f, pause)) * inner, middle.y + (std::lerp(from.y, end.y, pause) - 0.5f) * inner};
+        }
+        sink->BeginFigure(to[0], D2D1_FIGURE_BEGIN_FILLED);
+        sink->AddLines(to + 1, 3);
+        sink->EndFigure(D2D1_FIGURE_END_CLOSED);
+    }
+    if (FAILED(sink->Close())) return;
+    m_dc->FillGeometry(path.Get(), ink(c));
+    ComPtr<ID2D1StrokeStyle> round;
+    m_factory->CreateStrokeStyle(D2D1::StrokeStyleProperties(D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_LINE_JOIN_ROUND), nullptr, 0, &round);
+    m_dc->DrawGeometry(path.Get(), ink(c), line, round.Get());
+}
+
 void painter::turned(ID2D1Bitmap1* bits, const rect& r, point about, float degrees, float away) {
     using space = D2D1::Matrix4x4F;
     const auto seen = space::Translation(-about.x, -about.y, 0) * space::RotationY(degrees) * space::PerspectiveProjection(away) * space::Translation(about.x, about.y, 0);

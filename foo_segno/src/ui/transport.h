@@ -15,11 +15,12 @@ public:
         float button;           // the places of all but Play
         bool own_look = false;  // Now Playing: Play grows under the mouse, and an option that is on has a dot
     };
-    transport(const page_tools& t, look l) : buttons(5), m_tools(t), m_look(l) {}
+    transport(const page_tools& t, look l);
     // Where the middle of each stands.
     void lay(const rect& area, float play_x, float inner, float outer);
     void follow(); // the live queue has changed, or whether a DJ goes on
 
+    float step(passed t) override;
     void draw(painter& p, const paints& c) override;
     bool key(const key_press& k) override;
     spoken told(int stop, int row = -1) const override;
@@ -32,6 +33,7 @@ private:
     std::wstring name_of(int index) const override;
     const page_tools& m_tools;
     const look m_look;
+    spring m_pause; // 1: Play has the sign of Pause
 };
 
 } // namespace segno
