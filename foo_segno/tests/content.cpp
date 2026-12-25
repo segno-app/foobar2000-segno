@@ -3,6 +3,7 @@
 #include "sheet.h"
 #include "ui/album_view.h"
 #include "ui/albums_page.h"
+#include "ui/artists_page.h"
 #include "ui/home_page.h"
 #include "ui/news.h"
 
@@ -58,6 +59,26 @@ TEST(home_fails, "REQ-BRW-02: a Home that could not load says so, and Try Again 
     CHECK(h.page->stops() > 5);
 }
 
+TEST(artists_played, "Design guide §6: Artists begins with those played last, also the one that plays; without an answer all by name stand alone") {
+    alone<artists_page> a;
+    a.make();
+    const auto& all = a.b.segno.all;
+    const std::string last = "artist " + all.front().by.front().artist_id, by_name = "artist " + std::ranges::min_element(all, {}, &album::artist_name)->by.front().artist_id;
+    a.b.segno.start(0, 0, 0, true); // the first of them
+    a.tell(change::live);
+    a.click(first_cover);
+    CHECK(last != by_name && a.b.segno.count(last) == 1);
+
+    alone<artists_page> b;
+    b.b.segno.recent = stand_in::mood::fails;
+    b.make();
+    b.click(first_cover);
+    CHECK(b.b.segno.count(by_name) == 1);
+    b.b.segno.recent = stand_in::mood::answers;
+    b.tell(change::connection);
+    b.click(first_cover);
+    CHECK(b.b.segno.count(last) == 1);
+}
 TEST(album_songs, "REQ-P-05: on an album's page a double click plays from that song on, and Play the album or from where it was left") {
     alone<album_view> a;
     a.make(named("a-green"));

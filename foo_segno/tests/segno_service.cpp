@@ -753,6 +753,15 @@ TEST(more_of_a_search, "a search says how many there are, and more of one kind i
     CHECK((s.bridge.last().what == json{{"ask", "playlist"}, {"id", "pl"}}));
 }
 
+TEST(the_artists_played_last, "the artists of the albums played last, in Segno's order (REQ-BRW)") {
+    stage s;
+    std::vector<artist> found;
+    s.segno->recent_artists(24, s.alive, [&](answer<std::vector<artist>> a) { found = *a.value; });
+    CHECK((s.bridge.last().what == json{{"ask", "recentArtists"}, {"count", 24}}));
+    s.answer(segno_ok, {{{"id", "ar_2"}, {"name", "Zoe"}, {"letter", "Z"}, {"albumCount", 2}}, {{"id", "ar_1"}, {"name", "Ann"}, {"letter", "A"}, {"albumCount", 1}}});
+    CHECK(found.size() == 2 && found[0].id == "ar_2" && found[1].name == L"Ann");
+}
+
 TEST(why_a_song_starts, "a file of the user's own gives way to what is pressed here and to Play On (FB-PLY-04)") {
     stage s;
     int starts = 0;

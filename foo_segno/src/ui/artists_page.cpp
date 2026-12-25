@@ -9,41 +9,59 @@ namespace segno {
 
 using namespace measure;
 
+constexpr int recent_most = 24; // some pages of the shelf
+
+static tile tile_of(const artist& a) {
+    return {.cover = a.cover, .name = a.name, .line = count_of(a.album_count, L"album"), .other_id = a.id, .round = true};
+}
+
 artists_page::artists_page(const page_tools& t)
     : m_tools(t),
-      m_covers(t, {.gap = artists_gap, .most = artists_most, .words = true, .name = L"Artists"},
-          {.open = [this](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, m_artists[i].id, m_artists[i].name)); },
-              .menu_of = [this](size_t i) { return artist_menu(m_tools, m_artists[i]); }, .drag_of = [this](size_t i) { return dragged_artist(m_artists[i]); }}),
+      m_recent(t, L"Recently played", {.gap = artists_gap, .most = artists_most, .words = true, .rows = 1}, actions_of(m_played.artists)),
+      m_covers(t, {.gap = artists_gap, .most = artists_most, .words = true, .name = L"Artists"}, actions_of(m_named.artists)),
       m_trouble(t, [this] { load(); }) {
     load();
 }
 
+tiles::actions artists_page::actions_of(const std::vector<artist>& these) {
+    return {.open = [this, &these](size_t i) { m_tools.open(std::make_unique<artist_view>(m_tools, these[i].id, these[i].name)); },
+        .menu_of = [this, &these](size_t i) { return artist_menu(m_tools, these[i]); }, .drag_of = [&these](size_t i) { return dragged_artist(these[i]); }};
+}
+
 void artists_page::load() {
-    m_failed = false;
-    m_tools.segno.artists(alive(), m_tools.answers<std::vector<artist>>(alive(), [this](answer<std::vector<artist>> a) {
-        if (a.value) {
-            m_artists = std::move(*a.value);
-            m_loaded = true;
-        } else if (!m_loaded) {
-            m_failed = true;
-            m_trouble.failed(false, L"your artists");
-        }
-        std::vector<tile> all;
-        std::vector<heading> letters;
-        for (const artist& one : m_artists) {
-            if (letters.empty() || letters.back().text != one.letter) letters.push_back({all.size(), one.letter});
-            all.push_back({.cover = one.cover, .name = one.name, .line = count_of(one.album_count, L"album"), .other_id = one.id, .round = true});
-        }
-        m_covers.show(std::move(all), std::move(letters));
-        if (m_loaded && m_artists.empty()) m_trouble.say(L"No artists yet.");
-        if (m_artists.empty()) consist_of({&m_trouble});
-        else consist_of({&m_covers});
-        lay();
-    }));
+    const auto into = [this](answered& got) {
+        return m_tools.answers<std::vector<artist>>(alive(), [this, &got](answer<std::vector<artist>> a) {
+            got.here |= a.value.has_value();
+            got.failed = !a.value;
+            if (a.value) got.artists = std::move(*a.value);
+            show();
+        });
+    };
+    m_tools.segno.recent_artists(recent_most, alive(), into(m_played));
+    m_tools.segno.artists(alive(), into(m_named));
+}
+
+void artists_page::show() {
+    // Both at once, so that the shelf pushes nothing down.
+    if (!(m_played.here || m_played.failed) || !(m_named.here || m_named.failed)) return;
+    std::vector<tile> played, named;
+    std::vector<heading> letters;
+    for (const artist& one : m_played.artists) played.push_back(tile_of(one));
+    for (const artist& one : m_named.artists) {
+        if (letters.empty() || letters.back().text != one.letter) letters.push_back({named.size(), one.letter});
+        named.push_back(tile_of(one));
+    }
+    m_recent.covers().show(std::move(played));
+    m_covers.show(std::move(named), std::move(letters));
+    if (!m_named.here) m_trouble.failed(false, L"your artists");
+    else m_trouble.say(L"No artists yet.");
+    if (m_named.artists.empty()) consist_of({&m_trouble});
+    else consist_of({&m_recent, &m_covers});
+    lay();
 }
 
 void artists_page::changed(change c) {
-    if (c == change::library || (c == change::connection && m_failed)) load();
+    if (c == change::library || (c == change::connection && (m_played.failed || m_named.failed))) load();
 }
 
 void artists_page::place(const rect& r) {
@@ -54,9 +72,11 @@ void artists_page::place(const rect& r) {
 void artists_page::lay() {
     const rect& r = area();
     if (width(r) <= 0) return;
-    const float left = r.left + margin, right = r.right - margin, y = r.top + page_top;
-    m_trouble.lay(left, y, right - left);
-    m_scroll.place({left, r.top, right, r.bottom}, y + m_covers.lay(left, y, right - left) + margin - r.top);
+    const float left = r.left + margin, wide = width(r) - 2 * margin;
+    float y = r.top + page_top;
+    m_trouble.lay(left, y, wide);
+    if (const float high = m_recent.lay(left, y, wide); high > 0) y += high + shelf_gap;
+    m_scroll.place({left, r.top, left + wide, r.bottom}, y + m_covers.lay(left, y, wide) + margin - r.top);
 }
 
 } // namespace segno

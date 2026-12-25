@@ -72,6 +72,7 @@ public:
     virtual void albums(album_order, life, done<album_list>) = 0;
     virtual void shelf(album_order, int count, life, done<album_list>) = 0;
     virtual void artists(life, done<std::vector<artist>>) = 0;
+    virtual void recent_artists(int count, life, done<std::vector<artist>>) = 0; // of the albums played last
     virtual void playlists(life, done<std::vector<playlist>>) = 0;
     virtual void album(std::string id, life, done<album_page>) = 0;
     virtual void artist(std::string id, life, done<artist_page>) = 0;

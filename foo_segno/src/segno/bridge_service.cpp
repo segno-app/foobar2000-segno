@@ -463,6 +463,9 @@ void bridge_service::shelf(album_order order, int count, life l, done<album_list
 void bridge_service::artists(life l, done<std::vector<segno::artist>> then) {
     list<std::vector<segno::artist>>({{"ask", "artists"}}, {{"ask", "artistsStart"}}, read_artists, std::move(l), std::move(then));
 }
+void bridge_service::recent_artists(int count, life l, done<std::vector<segno::artist>> then) {
+    list<std::vector<segno::artist>>({{"ask", "recentArtists"}, {"count", count}}, nullptr, read_artists, std::move(l), std::move(then));
+}
 void bridge_service::playlists(life l, done<std::vector<playlist>> then) {
     list<std::vector<playlist>>({{"ask", "playlists"}}, nullptr, read_playlists, std::move(l), std::move(then));
 }

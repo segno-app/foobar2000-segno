@@ -15,7 +15,7 @@ public:
     void pass(double seconds);
     double delay = 0.02; // seconds until an answer comes
     enum class mood { answers, fails, gone };
-    mood library = mood::answers, pictures = mood::answers, waveforms = mood::answers;
+    mood library = mood::answers, recent = mood::answers, pictures = mood::answers, waveforms = mood::answers;
 
     // What the pages did: "play a-red 2 0", "seek 1000", "cover red 320".
     std::vector<std::string> done;
@@ -53,6 +53,7 @@ public:
     void albums(segno::album_order, life, segno::done<segno::album_list>) override;
     void shelf(segno::album_order, int count, life, segno::done<segno::album_list>) override;
     void artists(life, segno::done<std::vector<segno::artist>>) override;
+    void recent_artists(int count, life, segno::done<std::vector<segno::artist>>) override;
     void playlists(life, segno::done<std::vector<segno::playlist>>) override;
     void album(std::string id, life, segno::done<segno::album_page>) override;
     void artist(std::string id, life, segno::done<segno::artist_page>) override;

@@ -77,6 +77,7 @@ public:
     void albums(album_order, life, done<album_list>) override;
     void shelf(album_order, int count, life, done<album_list>) override;
     void artists(life, done<std::vector<segno::artist>>) override;
+    void recent_artists(int count, life, done<std::vector<segno::artist>>) override;
     void playlists(life, done<std::vector<playlist>>) override;
     void album(std::string id, life, done<album_page>) override;
     void artist(std::string id, life, done<artist_page>) override;

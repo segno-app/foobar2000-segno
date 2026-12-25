@@ -260,7 +260,7 @@ TEST(drop_music, "REQ-QUE-02: albums, artists, playlists and songs from the page
     b.f.open(section::artists);
     afresh();
     b.drag(tile, b.above(b.heading()));
-    CHECK(b.segno.count("insert r-Corin-Vale 0") == 1);
+    CHECK(b.segno.count("insert " + b.segno.all.front().by.front().artist_id + " 0") == 1);
     afresh();
     b.drag({60, 860}, b.above(b.heading())); // the player bar's
     CHECK(b.segno.count("insert a-red 0") == 1 && !b.f.carries());

@@ -512,6 +512,20 @@ void stand_in::artists(life to, segno::done<std::vector<segno::artist>> f) {
     give(library, std::move(to), std::move(f), [this] { return all_artists(); });
 }
 
+void stand_in::recent_artists(int most, life to, segno::done<std::vector<segno::artist>> f) {
+    done.push_back("recent artists");
+    give(library == mood::answers ? recent : library, std::move(to), std::move(f), [this, most] {
+        const auto known = all_artists();
+        std::vector<segno::artist> list;
+        for (const segno::album& a : sorted(album_order::played)) {
+            const std::string id = a.by.front().artist_id;
+            if (list.size() < static_cast<size_t>(most) && std::ranges::find(list, id, &segno::artist::id) == list.end())
+                list.push_back(*std::ranges::find(known, id, &segno::artist::id));
+        }
+        return list;
+    });
+}
+
 void stand_in::playlists(life to, segno::done<std::vector<playlist>> f) {
     give(library, std::move(to), std::move(f), [this] { return lists; });
 }

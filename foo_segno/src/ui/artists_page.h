@@ -1,11 +1,11 @@
 #pragma once
 
-#include "ui/tiles.h"
+#include "ui/shelf.h"
 #include "ui/trouble.h"
 
 namespace segno {
 
-// All artists by name, round, under their letters.
+// The artists played last, and all of them by name under their letters. Round.
 class artists_page : public page {
 public:
     explicit artists_page(const page_tools& t);
@@ -16,11 +16,16 @@ public:
     void place(const rect& area) override;
 
 private:
+    tiles::actions actions_of(const std::vector<artist>& these);
     void load();
+    void show();
     void lay();
     const page_tools& m_tools;
-    std::vector<artist> m_artists;
-    bool m_loaded = false, m_failed = false;
+    struct answered {
+        std::vector<artist> artists;
+        bool here = false, failed = false;
+    } m_played, m_named;
+    shelf m_recent;
     tiles m_covers;
     trouble m_trouble;
 };
