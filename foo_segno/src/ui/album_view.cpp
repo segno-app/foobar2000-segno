@@ -156,7 +156,7 @@ void album_view::lay() {
 void album_view::draw_words(painter& p, const paints& c) {
     const rect& cover = m_cover_place.area();
     m_cover_place.leaned(p, [&] {
-        if (!m_tools.covers.left_out(cover, {m_album.cover})) p.shadow(cover, cover_corner(width(cover)), shade_down, shade_soft, c.shade);
+        if (!m_tools.covers.left_out(cover, {m_album.cover})) p.shadow(cover, cover_corner(width(cover)), shade_down, shade_soft, c.shade, shade_top * shade_soft);
         m_cover.draw(p, c, cover, m_tools.covers, {m_album.cover});
     });
     p.text(type::album_title, m_album.name, m_title, c.ink);

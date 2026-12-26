@@ -20,7 +20,7 @@ void cover_sheet::make(painter& p, const paints& c, float side, ID2D1Bitmap1* bi
     if (!same_place || m_dark != c.shade) {
         const float down = playing_shade_down * side, soft = playing_shade_soft * side, reach = reach_of(side);
         // It is wide and soft: one pixel for each logical one is enough.
-        m_shade = p.painted(side + 2 * reach, side + 2 * reach, 96, [&] { p.shadow(at(reach, reach, side, side), 0, down, soft, c.shade); });
+        m_shade = p.painted(side + 2 * reach, side + 2 * reach, 96, [&] { p.shadow(at(reach, reach, side, side), 0, down, soft, c.shade, shade_top * soft); });
     }
     if (!same_place || m_of.Get() != bits || m_edge != c.cover_edge)
         m_cover = p.painted(side + 2 * rim, side + 2 * rim, 96 * p.scale(), [&] { draw_cover(p, c, at(rim, rim, side, side), bits, generated); });

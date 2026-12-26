@@ -111,7 +111,8 @@ public:
     void ring(point middle, float radius, float thick, float part, const colour& c, float from = 0);
     void disc(point middle, float radius, const colour& c);
     // What a box throws on what is behind it. soft: how wide its edge fades, as in CSS.
-    void shadow(const rect& r, float corner, float down, float soft, const colour& c);
+    // top_inset: moves the shadow's top edge inward so a cover's shadow stays clear of bars above it.
+    void shadow(const rect& r, float corner, float down, float soft, const colour& c, float top_inset = 0);
     // A sign made of curves: a point, and three for each curve (cubic), moved to `to`. thick: its line; 0: filled.
     void sign(std::span<const point> curve, point to, float thick, const colour& c);
     // Boxes in one colour that changes from top to foot.

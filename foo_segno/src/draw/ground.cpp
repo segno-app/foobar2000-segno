@@ -56,11 +56,11 @@ void ground::paint(painter& p, float w, float h) const {
     for (float* const part : {&flat.r, &flat.g, &flat.b}) *part = std::round(*part * 255) / 255;
     dc->CreateSolidColorBrush(flat, &plain);
     dc->FillRectangle({0, 0, w, h}, plain.Get());
-    const float side = width(m_cover), down = playing_shade_down * side, soft = playing_shade_soft * side;
+    const float side = width(m_cover), down = playing_shade_down * side, soft = playing_shade_soft * side, inset = shade_top * soft;
     if (side <= 0) return;
-    p.shadow(m_cover, 0, down, soft, m_shade);
+    p.shadow(m_cover, 0, down, soft, m_shade, inset);
     const rect shadow = grown(m_cover, 1.5f * soft); // Windows ends the blur at three deviations
-    paint_noise(dc, {shadow.left, shadow.top + down, shadow.right, shadow.bottom + down});
+    paint_noise(dc, {shadow.left, shadow.top + down + inset, shadow.right, shadow.bottom + down});
 }
 
 void ground::paint_noise(ID2D1DeviceContext* dc, const rect& where) const {

@@ -359,3 +359,30 @@ TEST(shadow_whole, "FB-UI-03: the shadow of an album's cover ends softly at the 
     CHECK(s.red(30, 300) < s.red(1, 300) - 10);
     for (int x = 1; x < 30; ++x) CHECK(std::abs(s.red(x, 300) - s.red(x + 1, 300)) <= 3);
 }
+
+TEST(shadow_clear_of_bars, "FB-UI-03: the cover's drop shadow stays clear of the navigation bar on album pages and the titlebar in Now Playing") {
+    // Album view on a light cover: pixels right below the navigation bar (y = 48) must match the flat ground.
+    {
+        bench b({}, true, 1200, 800);
+        b.f.open(std::make_unique<album_view>(b.f.tools(), named("a-light")));
+        sheet s(1200, 800);
+        b.p.use(s.dc.Get());
+        for (int i = 0; i < 3; ++i) s.draw([&] { b.f.draw(); }), b.settle();
+        s.draw([&] { b.f.draw(); });
+        const int flat = s.red(1100, 48);
+        for (int x = 20; x < 450; x += 4) CHECK(std::abs(s.red(x, 48) - flat) <= 1);
+    }
+    // Now Playing at maximum cover size (1600x968): pixels right below the titlebar (y = 0) must match the flat ground.
+    {
+        bench b({}, true, 1600, 968);
+        b.segno.start(0, 0, 0, true); // a-light
+        b.segno.tell(change::live);
+        b.f.show_now_playing(true);
+        sheet s(1600, 968);
+        b.p.use(s.dc.Get());
+        for (int i = 0; i < 3; ++i) s.draw([&] { b.f.draw(); }), b.settle();
+        s.draw([&] { b.f.draw(); });
+        const int flat = s.red(1500, 0);
+        for (int x = 100; x < 900; x += 4) CHECK(std::abs(s.red(x, 0) - flat) <= 1);
+    }
+}

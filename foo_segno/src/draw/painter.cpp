@@ -171,7 +171,7 @@ void painter::ring(point middle, float radius, float thick, float part, const co
     m_dc->DrawGeometry(path.Get(), ink(c), thick);
 }
 
-void painter::shadow(const rect& r, float corner, float down, float soft, const colour& c) {
+void painter::shadow(const rect& r, float corner, float down, float soft, const colour& c, float top_inset) {
     const piece one(*this, r);
     if (!one) return;
     ComPtr<ID2D1CommandList> shape;
@@ -183,7 +183,8 @@ void painter::shadow(const rect& r, float corner, float down, float soft, const 
     m_dc->GetTransform(&place);
     m_dc->SetTarget(shape.Get());
     m_dc->SetTransform(D2D1::Matrix3x2F::Identity());
-    m_dc->FillRoundedRectangle({r, corner, corner}, ink(c));
+    const rect box{r.left, std::min(r.top + top_inset, r.bottom), r.right, r.bottom};
+    m_dc->FillRoundedRectangle({box, corner, corner}, ink(c));
     shape->Close();
     m_dc->SetTarget(target.Get());
     m_dc->SetTransform(place);

@@ -205,9 +205,11 @@ constexpr float played_song = 0.5f, played_album = 0.38f;
 // The corners of a cover this wide (design guide §4).
 constexpr float cover_corner(float side) { return side < 48 ? 4.f : side < 120 ? 6.f : 8.f; }
 
-// Shadows: how far down they fall, and how wide their edge fades (painter::shadow)
+// Shadows: how far down they fall, how wide their edge fades (painter::shadow), and how far inside a cover's top edge
+// its shadow starts (as a part of `soft`) so it never reaches the navigation bar or title bar above it.
 constexpr float shade_down = 14, shade_soft = 40;           // under a large cover
 constexpr float playing_shade_down = 0.035f, playing_shade_soft = 0.125f; // under Now Playing's, as parts of its side
+constexpr float shade_top = 0.8f;                           // keeps the top of cover shadows clear of bars above
 constexpr float over_shade_down = 10, over_shade_soft = 28; // under what lies over the page
 
 } // namespace segno::measure

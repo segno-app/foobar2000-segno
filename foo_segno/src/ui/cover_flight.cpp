@@ -62,14 +62,14 @@ void cover_flight::draw_shade(painter& p) const {
     const cover_shadow &a = m_small.shade, &b = m_large.shade;
     const auto paint = [&] {
         if (a.shown() && b.shown()) {
-            const float ca = a.square ? 0.f : round, cb = b.square ? 0.f : round;
-            p.shadow(r, lerp(ca, cb, t), lerp(a.down, b.down, t), lerp(a.soft, b.soft, t), mix_colour(m_small_shade, m_large_shade, t));
+            const float ca = a.square ? 0.f : round, cb = b.square ? 0.f : round, soft = lerp(a.soft, b.soft, t);
+            p.shadow(r, lerp(ca, cb, t), lerp(a.down, b.down, t), soft, mix_colour(m_small_shade, m_large_shade, t), shade_top * soft);
         } else if (b.shown() && t > 0) {
             const painter::moved strength(p, t, 0, 0);
-            p.shadow(r, b.square ? 0.f : round, b.down, b.soft, m_large_shade);
+            p.shadow(r, b.square ? 0.f : round, b.down, b.soft, m_large_shade, shade_top * b.soft);
         } else if (a.shown() && t < 1) {
             const painter::moved strength(p, 1 - t, 0, 0);
-            p.shadow(r, a.square ? 0.f : round, a.down, a.soft, m_small_shade);
+            p.shadow(r, a.square ? 0.f : round, a.down, a.soft, m_small_shade, shade_top * a.soft);
         }
     };
     const tilt by{m_large.by.across * t, m_large.by.down * t};
