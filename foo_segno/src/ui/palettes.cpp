@@ -7,6 +7,10 @@ namespace segno {
 static bool failed(const std::pair<const std::string, palettes::answer_for>& one) { return !one.first.empty() && one.second.answered && !one.second.colours; }
 
 const palettes::answer_for& palettes::of(const cover_id& cover) {
+    if (cover.id.empty()) {
+        static const answer_for none{true, std::nullopt};
+        return none;
+    }
     const auto [at, fresh] = m_all.try_emplace(cover.id);
     if (fresh)
         m_tools.segno.window_colors(cover.id, m_tools.alive, m_tools.answers<window_colors>(m_tools.alive, [this, cover](answer<window_colors> a) {

@@ -18,7 +18,7 @@ namespace segno {
 // A page of the frame. UI thread only; the page stack owns it.
 class page : public composite {
 public:
-    // Whose colours the page has: an album's or an artist's page those of its own picture. None: it is neutral (FB-UI-02). May change at any time.
+    // Whose colours the page has: an album's page those of its own picture. None: it is neutral (FB-UI-02, FB-UI-12). May change at any time.
     virtual cover_id coloured_by() const { return {}; }
     // The colours that Segno already sent on this page's object (§6.9), if any.
     virtual std::optional<window_colors> coloured_with() const { return {}; }

@@ -81,6 +81,9 @@ TEST(what_the_bridge_writes_about_music, "every member of the bridge's albums, s
     CHECK(dj.id == "st_1" && dj.name == L"Radio" && dj.about == L"All of it" && dj.sign == dj::sign::heart);
     const auto wc = read_window_colors(all.at("windowColors").dump());
     CHECK(!wc.light && wc.ground == (rgb{0x15, 0x22, 0x3a}) && wc.ink == (rgb{0xf3, 0xf4, 0xf5}) && wc.accent == (rgb{0x59, 0x7a, 0xb3}));
+    all.at("album").at("album").at("windowColors") = {{"scheme", "dark"}, {"ground", "bad"}};
+    const auto bad_colors = read_album(all.at("album").dump());
+    CHECK(bad_colors.album.id == "al_1" && !bad_colors.album.colors);
     CHECK(read_deletion(all.at("deletePlaylist").dump()) == outcome::changed);
 }
 

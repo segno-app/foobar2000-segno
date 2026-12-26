@@ -3,7 +3,7 @@
 What the component must do, as testable requirements. It is a client of Segno like the
 [Segno desktop apps](https://github.com/segno-app/segno-desktop), built on the same core.
 
-Assumed everywhere: one user, a few devices, up to about 3,000 albums and 30,000 songs, a home network, foobar2000 2.x fo
+Assumed everywhere: one user, a few devices, up to about 3,000 albums and 30,000 songs, a home network, foobar2000 2.x for
 Windows (x64) with Columns UI.
 
 **Check** says how a requirement is proven: **T** an automated test, **S** a run against a test server with a second device,
@@ -11,7 +11,7 @@ Windows (x64) with Columns UI.
 
 ## 1. What applies from the desktop apps
 
-The [desktop requirements](https://github.com/segno-app/segno-desktop/blob/main/docs/requirements.md) apply here too, and are not
+The [desktop requirements](https://github.com/segno-app/segno-desktop/blob/segno-client-v0.4.0/docs/requirements.md) apply here too, and are not
 repeated. "The app" there is this component. Rows for **C** are met by Segno Core, but where they speak of sound,
 the component's player has to do its part.
 
@@ -26,7 +26,7 @@ the component's player has to do its part.
 | REQ-SPD, REQ-QLT for **A** | All |
 | REQ-DSK, REQ-MOV | None: section 3 has what takes their place |
 
-The [design guide](https://github.com/segno-app/segno-desktop/blob/main/docs/design-guide.md) decides look and words. Where it differs by
+The [design guide](https://github.com/segno-app/segno-desktop/blob/segno-client-v0.4.0/docs/design-guide.md) decides look and words. Where it differs by
 system, Windows applies. Its rule "native first" and what it says about the window itself do not: FB-UI-01.
 
 ## 2. Sign-in
@@ -57,7 +57,7 @@ system, Windows applies. Its rule "native first" and what it says about the wind
 | FB-UI-12 | An artist's page shows the albums as REQ-BRW-05 has them. The picture with the facts below it, the name and the buttons stay, and only the albums scroll, with the wheel and the keys from everywhere on the page. The page is neutral, because it shows many covers. The setting for one list by year stands in foobar2000's preferences under Advanced, Display, Segno, and applies at once. | T, V |
 | FB-UI-13 | Artists has first the artists played last, as circles of one size whose gaps fill the width, and below them all artists with their number and a "Filter artists" field, as rows under their letters in up to three columns: the picture, the name and the number of albums. While filtering, Recently played hides and matching ignores case and accents. The number of all of them, and "No results" when nothing matches, come with the whole list and not while only its beginning is there. A click anywhere on a row opens the artist. | T, V |
 
-Columns UI has no smallest window and asks no panel for one: splitters only divide their own room by such limits, and would push othe
+Columns UI has no smallest window and asks no panel for one: splitters only divide their own room by such limits, and would push other
 panels out of sight. FB-UI-11 therefore stands in the messages of foobar2000's window (`SetWindowSubclass`) and only ever raises the
 smallest size in Windows' question for it, `WM_GETMINMAXINFO`.
 

@@ -156,3 +156,14 @@ TEST(server_window_colors, "Contract 6.9: when Segno serves windowColors they ar
     CHECK(b.segno.count("windowColors " + with_colors.cover.id) == 0 && b.segno.count("cover " + with_colors.cover.id + " 192") == 0);
     CHECK(same(b.f.colours().ground, 0x102030, 0) && same(b.f.colours().ink, 0xF0F1F2, 0));
 }
+
+TEST(page_paints_low_contrast_server_colors, "FB-UI-03: pathological low-contrast server windowColors finish and keep a readable accent") {
+    for (const cover_palette bad : {
+             cover_palette{colour::from_rgb(0xFF, 0xFF, 0xFF), colour::from_rgb(0xFF, 0xFF, 0xFF), colour::from_rgb(0xFF, 0xFF, 0xFF)},
+             cover_palette{colour::from_rgb(0x01, 0x01, 0x01), colour::from_rgb(0x02, 0x02, 0x02), colour::from_rgb(0x01, 0x01, 0x01)},
+             cover_palette{colour::from_rgb(0x80, 0x80, 0x80), colour::from_rgb(0x80, 0x80, 0x80), colour::from_rgb(0x80, 0x80, 0x80)},
+         }) {
+        const paints p = page_paints(bad);
+        CHECK(contrast(p.accent.d2d(), p.ground.d2d()) >= 3.f);
+    }
+}

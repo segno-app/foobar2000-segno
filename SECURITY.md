@@ -8,5 +8,5 @@ Only the latest version gets fixes. Problems in the Segno server belong to
 [its own repository](https://github.com/segno-app/segno/security).
 
 What the component promises is in [docs/requirements.md](docs/requirements.md), section 2, and in the
-[requirements of the Segno desktop apps](https://github.com/segno-app/segno-desktop/blob/main/docs/requirements.md), section 10:
+[requirements of the Segno desktop apps](https://github.com/segno-app/segno-desktop/blob/segno-client-v0.4.0/docs/requirements.md), section 10:
 where the token goes and is kept, that logs hold no secrets, and that certificates are checked.

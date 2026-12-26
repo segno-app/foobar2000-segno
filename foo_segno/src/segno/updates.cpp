@@ -54,7 +54,12 @@ window_colors to_window_colors(const json& j) {
 }
 
 std::optional<window_colors> colors_of(const json& j) {
-    return has(j, "windowColors") ? std::optional(to_window_colors(j["windowColors"])) : std::nullopt;
+    if (!has(j, "windowColors")) return std::nullopt;
+    try {
+        return to_window_colors(j["windowColors"]);
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
 }
 
 // "2026-12-22T04:00:00.123Z" as milliseconds since 1970. Nothing shows less than a second.

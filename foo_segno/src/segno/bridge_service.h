@@ -191,14 +191,14 @@ private:
         told then;
     };
     std::map<uint64_t, waiting_told> m_told; // by the number of the press
-    std::map<uint64_t, std::function<void(outcome)>> m_changes; // what change_there() waits fo
+    std::map<uint64_t, std::function<void(outcome)>> m_changes; // what change_there() waits for
     uint64_t m_change = 0;
     outcome m_why = outcome::refused; // what the last notice said, for the press that failed with it
 
     segno::live m_live;
     std::vector<earlier_queue> m_earlier;
     std::map<std::string, std::wstring> m_dj_names;
-    std::string m_dj_asked; // the one whose name was asked fo
+    std::string m_dj_asked; // the one whose name was asked for
     struct disliked_album {
         dislike what;
         std::wstring album, dj;

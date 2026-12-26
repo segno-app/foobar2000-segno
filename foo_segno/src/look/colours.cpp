@@ -164,7 +164,9 @@ paints page_paints(const cover_palette& of) {
     // On a middle grey neither black nor white can be read well.
     const colour away = is_dark(c) ? black : white;
     for (int percent = 1; percent <= 100 && contrast_of(c.ground, c.ink) < least_contrast; ++percent) c.ground = mixer::mix(of.ground, away, static_cast<float>(percent) / 100);
-    while (contrast_of(c.accent, c.ground) < 3) c.accent = mixer::mix(c.accent, c.ink, 0.12f); // the ink has more
+    for (int step = 0; step < 32 && contrast_of(c.accent, c.ground) < 3; ++step) c.accent = mixer::mix(c.accent, c.ink, 0.12f); // the ink has more
+    if (contrast_of(c.accent, c.ground) < 3)
+        c.accent = contrast_of(c.ink, c.ground) >= 3 ? c.ink : (contrast_of(white, c.ground) >= contrast_of(black, c.ground) ? white : black);
     return made_of(c);
 }
 

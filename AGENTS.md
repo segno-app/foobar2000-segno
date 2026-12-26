@@ -9,7 +9,7 @@ it, so a new clone and a new worktree do not have it yet: put it there before yo
 
 1. `README.md` says what this is and what it is made of.
 2. `docs/requirements.md` says what the component must do.
-3. The [design guide](https://github.com/segno-app/segno-desktop/blob/main/docs/design-guide.md) of the Segno desktop apps
+3. The [design guide](https://github.com/segno-app/segno-desktop/blob/segno-client-v0.4.0/docs/design-guide.md) of the Segno desktop apps
    says how it looks and which words it uses. The requirements say which parts of it apply.
 
 ## Rules
@@ -40,7 +40,8 @@ it, so a new clone and a new worktree do not have it yet: put it there before yo
 - They say how things work now, in a neutral voice: no dates, no history, no names, no "amended" or "superseded". Rewrite a
   section in place and delete what it replaces. History lives in git.
 - Only product documents live here. Reviews, plans, proposals and decision logs do not.
-- One owner for each fact, no copies. Another project's document is linked, Segno's API at the version we build against.
+- One owner for each fact, no copies. Another project's document is linked at the version tag we build against, never to `main`.
+- A doc over about 60 KB is trimmed or split before more is added; normative reference specs are exempt so they stay searchable in one place.
 - A change of behaviour changes its document in the same commit. Removing a feature removes its documents, scripts and
   settings too.
 - Comments and test names cite requirements (FB, or REQ for those of the desktop apps) and sections of Segno's API (§), never reviews, dates or people.

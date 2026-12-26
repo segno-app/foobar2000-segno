@@ -1,7 +1,7 @@
 # Segno for foobar2000
 
-A component that makes [foobar2000](https://www.foobar2000.org) for Windows a player fo
-[Segno](https://github.com/segno-app/segno), a self-hosted music server. You browse the albums, artists and playlists on you
+A component that makes [foobar2000](https://www.foobar2000.org) for Windows a player for
+[Segno](https://github.com/segno-app/segno), a self-hosted music server. You browse the albums, artists and playlists on your
 server in a window that the component draws itself, foobar2000 plays the music, and the live queue is shared with every
 other device that is signed in.
 
@@ -11,7 +11,7 @@ has Segno's DJs. It gives screen readers names and states, but has not been trie
 ## Install
 
 You need Windows 10 version 1809 or later on an Intel or AMD computer, a server with Segno 0.42.0 or newer, and an account on it. The
-[latest release](../../releases/latest) has two ways:
+[latest release](https://github.com/segno-app/foobar2000-segno/releases/latest) has two ways:
 
 | You have | Take | It does |
 |---|---|---|
@@ -21,7 +21,7 @@ You need Windows 10 version 1809 or later on an Intel or AMD computer, a server 
 Windows does not know who made these files and may show "Windows protected your PC". Choose **More info**, then **Run anyway**.
 For an update, run the newer setup or open the newer component: settings and the sign-in stay. `SHA256SUMS` has the checksums.
 
-## How it fits togethe
+## How it fits together
 
 | Part | What it does |
 |---|---|
@@ -38,7 +38,7 @@ For an update, run the newer setup or open the newer component: settings and the
 | [docs/requirements.md](docs/requirements.md) | What the component must do, numbered and testable |
 | [AGENTS.md](AGENTS.md) | The rules for work on this repository, for people and agents |
 | [SECURITY.md](SECURITY.md) | How to report a security problem |
-| [Design guide](https://github.com/segno-app/segno-desktop/blob/main/docs/design-guide.md) of the Segno desktop apps | The look and words. The requirements say which parts apply here |
+| [Design guide](https://github.com/segno-app/segno-desktop/blob/segno-client-v0.4.0/docs/design-guide.md) of the Segno desktop apps | The look and words. The requirements say which parts apply here |
 | [Segno's API](https://github.com/segno-app/segno/blob/v0.43.0/docs/api/api-v1.md) | What the server does |
 
 ## Building
@@ -58,7 +58,7 @@ scripts\check.ps1        # builds it as Release and Debug and runs the tests
 GitHub runs the same scripts for every change (`.github/workflows/check.yml`). A tag `v<version>`, with the version in
 `foo_segno/src/foobar2000/version.h`, makes a draft of the release. Try its setup before you publish it.
 
-Pass on only what `build.ps1` makes: a DLL from a plain `cargo build` names the folders it was built in. Two builds in one folde
+Pass on only what `build.ps1` makes: a DLL from a plain `cargo build` names the folders it was built in. Two builds in one folder
 at the same time break each other.
 
 `scripts\drive.ps1` shows the panel with made-up music, without foobar2000 and without a server. It can also steer the component
