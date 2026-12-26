@@ -213,9 +213,15 @@ void frame::take_up() {
     if (!m_signed_in || m_playing || m_dialog.seen()) m_search.close();
     else if (search_shows()) m_search.open();
     if (const std::wstring words = results() ? results()->words() : L""; words != m_search.text() && !m_typing) m_search.text(words);
-    m_pages.top().active(page_active());
+    sync_active();
     arrange();
     root::take_up(front_page());
+}
+
+void frame::sync_active() {
+    page* const want = page_active() ? &m_pages.top() : nullptr;
+    if (m_active_page && m_active_page != want) std::exchange(m_active_page, nullptr)->active(false);
+    if (want && m_active_page != want) (m_active_page = want)->active(true);
 }
 
 // ---- From page to page ------------------------------------------------------------------------------------------------
@@ -253,15 +259,23 @@ void frame::lead_to(const opening& to, const std::function<void()>& change) {
     if (cover) m_covers.leave_out(cover);
     else m_flight.end();
     page_look left = left_look();
-    m_pages.top().active(false);
-    change();
-    take_up();
-    take_colours();
-    page_look next = front_look();
-    const colour from_shade = left.colours.shade, to_shade = next.colours.shade;
-    m_way.open(std::move(next), cover ? centre(cover->at) : to.from.at, to.in, std::move(left));
-    if (const auto large = front_cover(); cover && large) m_flight.out(*cover, *large, from_shade, to_shade);
-    else m_flight.end();
+    {
+        struct guard {
+            bool& on;
+            explicit guard(bool& v) : on(v) { on = true; }
+            ~guard() { on = false; }
+        } hold_off(m_switching);
+        sync_active();
+        change();
+        take_up();
+        take_colours();
+        page_look next = front_look();
+        const colour from_shade = left.colours.shade, to_shade = next.colours.shade;
+        m_way.open(std::move(next), cover ? centre(cover->at) : to.from.at, to.in, std::move(left));
+        if (const auto large = front_cover(); cover && large) m_flight.out(*cover, *large, from_shade, to_shade);
+        else m_flight.end();
+    }
+    sync_active();
 }
 
 // The cover's place there is looked up by whose it is, not remembered: the page may have scrolled or changed meanwhile.
@@ -273,23 +287,39 @@ void frame::lead_back(part& to, point there, page_way::pace out, const std::func
     if (home) m_covers.leave_out(large);
     else m_flight.end();
     page_look left = left_look();
-    m_pages.top().active(false);
-    change();
-    take_up();
-    take_colours();
-    page_look next = front_look();
-    const colour to_shade = next.colours.shade, large_shade = left.colours.shade;
-    m_way.back(std::move(next), home ? centre(home->at) : there, out, std::move(left));
-    if (home) m_flight.home(*home, *large, to_shade, large_shade);
+    {
+        struct guard {
+            bool& on;
+            explicit guard(bool& v) : on(v) { on = true; }
+            ~guard() { on = false; }
+        } hold_off(m_switching);
+        sync_active();
+        change();
+        take_up();
+        take_colours();
+        page_look next = front_look();
+        const colour to_shade = next.colours.shade, large_shade = left.colours.shade;
+        m_way.back(std::move(next), home ? centre(home->at) : there, out, std::move(left));
+        if (home) m_flight.home(*home, *large, to_shade, large_shade);
+    }
+    sync_active();
 }
 
 void frame::lead_at_once(const std::function<void()>& change) {
-    m_pages.top().active(false);
-    change();
-    take_up();
-    take_colours();
-    m_flight.end();
-    m_way.jump(front_look());
+    {
+        struct guard {
+            bool& on;
+            explicit guard(bool& v) : on(v) { on = true; }
+            ~guard() { on = false; }
+        } hold_off(m_switching);
+        sync_active();
+        change();
+        take_up();
+        take_colours();
+        m_flight.end();
+        m_way.jump(front_look());
+    }
+    sync_active();
 }
 
 void frame::open(section s) {
@@ -409,8 +439,8 @@ void frame::toggle_queue() {
 // ---- What lies over the page or beside it -----------------------------------------------------------------------------
 
 void frame::open_flyout(const rect& button, bool above, flyout_look look, flyout::maker make) {
-    m_pages.top().active(false);
     m_flyout.open(button, above, std::move(look), std::move(make));
+    sync_active();
     go_over(m_flyout);
 }
 
@@ -419,7 +449,7 @@ bool frame::close_flyout() {
     m_flyout.close();
     hold({});
     come_back();
-    m_pages.top().active(page_active());
+    sync_active();
     return true;
 }
 
@@ -454,8 +484,8 @@ void frame::save() {
 void frame::ask(question q) {
     if (!m_signed_in || m_dialog.seen()) return;
     close_flyout();
-    m_pages.top().active(false);
     m_dialog.open(std::move(q));
+    sync_active();
     go_over(m_dialog, true);
     m_search.close(); // Windows' own field would lie over the dialog
 }
@@ -569,7 +599,7 @@ float frame::step(passed t) {
     m_now_playing.still(!m_playing || m_way.moves());
     // Later: while Windows makes one it sends messages, and with each of them comes a step.
     if (m_tools.window && !m_search.is_open() && search_shows()) m_tools.box->post(m_alive, [this] { if (search_shows()) m_search.open(), arrange(); });
-    m_pages.top().active(page_active());
+    sync_active();
     if (const float was = m_queue_way.x; m_queue_way.step(t) || m_queue_way.x != was) {
         moving = true;
         arrange();

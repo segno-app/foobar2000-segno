@@ -103,7 +103,8 @@ private:
     void colours_came();
     void pressed() override;
     bool search_shows() const;
-    bool page_active() const { return m_signed_in && !m_playing && !m_dialog.seen() && !m_flyout.seen() && !m_way.moves(); }
+    bool page_active() const { return m_signed_in && !m_playing && !m_dialog.seen() && !m_flyout.seen() && !m_way.moves() && !m_switching; }
+    void sync_active();
     void open_menu(const rect& button);
     void open_flyout(const rect& button, bool above, flyout_look look, flyout::maker make);
     bool close_flyout();        // true: there was one
@@ -151,6 +152,8 @@ private:
     page_stack m_pages;
     page_way m_way;
     bool m_moved = false; // in the last frame
+    bool m_switching = false; // a page switch is running: nothing may re-activate the leaving page
+    page* m_active_page = nullptr;
     cover_flight m_flight;
     now_playing m_now_playing;
     sign_in_page m_sign_in;

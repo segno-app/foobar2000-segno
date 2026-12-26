@@ -206,4 +206,20 @@ TEST(artist_filter_window, "FB-UI-13: the filter field opens on Artists, closes 
     wchar_t kept[64]{};
     GetWindowTextW(filter, kept, 64);
     CHECK(std::wstring(kept) == L"tessel");
+
+    // Leaving Artists while the filter field has keyboard focus must close it cleanly across every other view.
+    SetFocus(filter);
+    w.f->open(section::home);
+    w.settle();
+    CHECK(edit_count() == 1 && filter_box() == nullptr);
+    w.f->open(section::albums);
+    w.settle();
+    CHECK(edit_count() == 1 && filter_box() == nullptr);
+    w.f->go(-1), w.settle();
+    CHECK(edit_count() == 1 && filter_box() == nullptr);
+    w.f->go(-1), w.settle(); // back to Artists
+    CHECK(edit_count() == 2 && filter_box() != nullptr);
+    wchar_t kept2[64]{};
+    GetWindowTextW(filter_box(), kept2, 64);
+    CHECK(std::wstring(kept2) == L"tessel");
 }
