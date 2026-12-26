@@ -1,62 +1,46 @@
 # Segno for foobar2000: instructions for agents
 
-`CLAUDE.md` points here. The rules are the same for people.
+`CLAUDE.md` points here. The rules apply equally to people and agents.
 
-If there is an `AGENTS.local.md`, read it as well: it holds what applies to your machine and test server only. Git ignores
-it, so a new clone and a new worktree do not have it yet: put it there before you start.
+If a gitignored `AGENTS.local.md` exists in this checkout, read it too (local machine and test-server overrides).
 
 ## Start here
 
-1. `README.md` says what this is and what it is made of.
-2. `docs/requirements.md` says what the component must do.
-3. The [design guide](https://github.com/segno-app/segno-desktop/blob/segno-client-v0.4.0/docs/design-guide.md) of the Segno desktop apps
-   says how it looks and which words it uses. The requirements say which parts of it apply.
+- `README.md` (architecture and build) and `docs/requirements.md` (`FB-…` requirements).
+- Shared look and wording:
+  [Segno desktop design guide (`segno-client-v0.4.0`)](https://github.com/segno-app/segno-desktop/blob/segno-client-v0.4.0/docs/design-guide.md).
+- Wire contract (via `segno-client`):
+  [Segno `api-v1.md` (`v0.43.0`)](https://github.com/segno-app/segno/blob/v0.43.0/docs/api/api-v1.md).
 
 ## Rules
 
-- **Proportionality.** A hobby project for a few users. Build the smallest thing that meets the requirement.
-- **Requirements first.** Work names the requirement it meets. Behaviour that no requirement covers is a question for the
-  maintainer.
-- **Segno Core is the only way to Segno.** The component sends no request of its own and never works around a gap: what
-  the core lacks is asked for there.
-- **Segno owns the state and the derived data.** The component shows Segno's live state, sends commands, and plays only with
-  a lease Segno granted. It keeps no queue of its own and works out no loudness value.
-- **foobar2000's own services first** for playback, settings, menus and shortcuts. Hand-made infrastructure needs a one-line
-  reason in the code. The drawn pages are the exception, with their reason in FB-UI-01.
-- **Colour has one place.** `look/colours` has every paint, for neutral pages and for a cover's colours, and `look/cover_colours` works
-  those out from the cover when Segno does not serve `windowColors`. No page mixes a colour. The frame's measures have one place too, `look/measures.h`.
-- **Test servers.** Test against a Segno of your own that holds nothing you would miss, never against one in daily use.
-- **A foobar2000 of its own.** Try the component in a portable copy of foobar2000, never in the one you listen with.
-- **Silent tests.** Automated tests play to a null output.
-- **Secrets.** Never print, log or commit a device token or password.
-- **Private things stay out:** no names of your hosts, servers, accounts, folders or people in code, scripts, tests,
-  pictures, documents or commit messages. Examples use made-up names such as `https://music.example:7440`.
-- **Pictures** show only covers that are free to share, such as made-up ones.
-- **Nothing foreign is copied in.** SDKs and libraries are fetched by a script at a fixed version and checksum. A new one needs
-  a one-line reason and a licence that allows it, and `NOTICE` names what ends up in the component.
+- **Proportionality & scope.** Hobby project: build the smallest clean thing that meets `docs/requirements.md`. Ask the
+  maintainer for unrequested behaviour or missing core capabilities.
+- **Segno Core is the only path to Segno.** The component never sends its own HTTP/WS requests, keeps no queue of its
+  own, and computes no ReplayGain — missing capabilities are requested in `segno-client`.
+- **foobar2000 services first** for playback, settings, menus and shortcuts; hand-made infrastructure needs a one-line
+  reason (drawn pages exception: FB-UI-01).
+- **Single home for paints & layout measures:** `look/colours` (`look/cover_colours` fallback when the server omits
+  `windowColors`) and `look/measures.h`. No page mixes colours directly.
+- **Isolation & safety:** test only against a throwaway Segno server and a **portable** copy of foobar2000 (never your
+  daily listener). Automated tests stay silent (null output).
+- **Privacy, secrets & assets:** never print, log or commit device tokens, passwords, private hosts/paths/people or
+  non-shareable real covers (use synthetic/QA covers and placeholder URLs like `https://music.example:7440`).
+- **Dependencies:** fetch SDKs/libraries via script at pinned version + checksum; document new ones with a one-line
+  reason and compatible licence in `NOTICE`.
+- **Docs:** product docs only; describe current behaviour in a neutral voice, update owning docs in the same commit,
+  link cross-repo docs by release tag (never `main`), and cite `FB`/`REQ`/`§` ids where helpful.
 
-## Documents
+## Verification & Completion
 
-- They say how things work now, in a neutral voice: no dates, no history, no names, no "amended" or "superseded". Rewrite a
-  section in place and delete what it replaces. History lives in git.
-- Only product documents live here. Reviews, plans, proposals and decision logs do not.
-- One owner for each fact, no copies. Another project's document is linked at the version tag we build against, never to `main`.
-- A doc over about 60 KB is trimmed or split before more is added; normative reference specs are exempt so they stay searchable in one place.
-- A change of behaviour changes its document in the same commit. Removing a feature removes its documents, scripts and
-  settings too.
-- Comments and test names cite requirements (FB, or REQ for those of the desktop apps) and sections of Segno's API (§), never reviews, dates or people.
-
-## When a change is ready
-
-1. It builds without warnings, and its tests pass. A fixed fault has a test that failed before, where one is possible.
-   The component: `scripts/check.ps1` ends with "all checks passed", with a screen connected, or it leaves some checks out and
-   says so. In `bridge/`: `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked`.
-   `bridge/written.json` is what the bridge writes. When its test fails after a wanted change, put in what the test prints, then
-   run the component's tests.
-2. You looked at every page you changed, in the running foobar2000. `scripts/drive.ps1` steers a portable copy and takes
-   pictures; `-Test moving` and `-Test still` show it with and without animations.
-3. The documents say what is true now, in the same commit.
-4. Somebody who did not write it has reviewed it, also for history notes, private names and missing document changes.
-5. The commit's first line says what is different for the user or the reader, and its text names the requirement.
-
-Questions for the maintainer go into an issue; problems of security never do (`SECURITY.md`).
+1. Build warning-free and pass all checks after the final edit:
+   - Component: `scripts/check.ps1` (if run without a display, report skipped display-dependent checks explicitly — **a
+     skipped check is not a pass**).
+   - Bridge (`bridge/`): `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked`.
+   - `bridge/written.json`: **never update blindly to match test output** — verify the generated diff against the
+     intended contract change first, then run the component tests.
+2. Add red-first regression tests for reproducible bugs and state-transition fixes.
+3. Visually inspect every changed page in portable foobar2000 (`scripts/drive.ps1` with `-Test moving` and `-Test still`).
+4. Report revision tested, commands/results, any skipped checks, and remaining risks. Stage only intended changes; commit
+   message states user-visible impact and requirement ids. High-risk changes and releases require independent review;
+   tags/releases require maintainer approval. Security issues follow `SECURITY.md`.
