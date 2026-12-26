@@ -50,8 +50,10 @@ void now_playing::show_list(bool other_music) {
 
 void now_playing::changed(change c) {
     m_wave.changed(c);
-    if (c == change::rating && m_stars.stops() && m_song && m_tools.segno.rated().id == m_song->album_id) // the song that plays can be another by now
+    if (c == change::rating && m_stars.stops() && m_song && m_tools.segno.rated().id == m_song->album_id) { // the song that plays can be another by now
         m_stars.show(m_tools.segno.rated().id, m_tools.segno.rated().rating);
+        if (!m_waits) m_change.newest().rating = m_stars.rating();
+    }
     if (c != change::live) return;
     m_transport.follow();
     m_output.changed(c);

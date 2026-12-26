@@ -46,7 +46,7 @@ public:
         audio_chunk_fast_impl chunk;
         if (sound_stream.is_empty() || !sound_stream->get_absolute_time(now) || !sound_stream->get_spectrum_absolute(chunk, now, 2048)) return false;
         const size_t lines = chunk.get_sample_count(), channels = chunk.get_channels();
-        if (!lines || !channels) return false;
+        if (!lines || !channels || !chunk.get_sample_rate()) return false;
         const double hz = chunk.get_sample_rate() / 2.0 / static_cast<double>(lines);
         static constexpr double edges[] = {30, 160, 700, 2800, 11000};
         for (size_t b = 0; b < 4; ++b) {
@@ -81,7 +81,7 @@ public:
 segno::menu_item item_of(const menu_tree_item::ptr& from, const service_ptr& keep = {}) {
     if (from->isSeparator()) return {};
     segno::menu_item made;
-    made.words = segno::wide(from->name());
+    made.words = from->name() ? segno::wide(from->name()) : L"";
     if (const size_t tab = made.words.find(L'\t'); tab != made.words.npos) made.keys = made.words.substr(tab + 1), made.words.resize(tab);
     if (made.words.empty()) made.words = L" "; // without words it would be a line
     made.checked = (from->flags() & (menu_flags::checked | menu_flags::radiochecked)) != 0;
@@ -164,7 +164,8 @@ std::optional<segno::menu_item> foobar::context_menu(const std::vector<segno::fo
     }
     if (handles.get_count() == 0) return {};
     hints->on_done();
-    const auto made = contextmenu_manager_v2::get();
+    contextmenu_manager_v2::ptr made;
+    if (!contextmenu_manager_v2::tryGet(made)) return {};
     made->init_context(handles, contextmenu_manager::flag_show_shortcuts);
     const auto tree = made->build_menu();
     if (!tree) return {};

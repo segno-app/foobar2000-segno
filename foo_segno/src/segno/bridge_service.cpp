@@ -141,7 +141,7 @@ void bridge_service::later(std::function<void()> f) {
 }
 
 bool bridge_service::levels(std::array<float, 4>& out) const {
-    return m_live.now && m_live.state == live::state::playing && m_live.elsewhere.empty() && m_host.levels(out);
+    return *m_open && m_live.now && m_live.state == live::state::playing && m_live.elsewhere.empty() && m_host.levels(out);
 }
 
 // ---- What is so now

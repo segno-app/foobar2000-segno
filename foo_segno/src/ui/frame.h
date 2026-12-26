@@ -124,8 +124,8 @@ private:
     void carry(dragged what);
     void carried(point at) override;
     void put_down(std::optional<point> at) override;
-    void draw_front(const page_way::circle* to); // whole, or as far as its circle has come
-    void draw_page(part& page, const paints& c, const page_way::circle* to);
+    void draw_front(const page_way::circle* to, bool with_flight = true); // whole, or as far as its circle has come
+    void draw_page(part& page, const paints& c, const page_way::circle* to, bool with_flight = true);
 
     frame_host m_host;
     bool m_signed_in;

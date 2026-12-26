@@ -104,7 +104,7 @@ void album_view::follow() {
 
 float album_view::step(passed t) {
     const float next = page::step(t);
-    if (!is_left(m_album, m_tools.segno.live())) return next;
+    if (!m_loaded || !is_left(m_album, m_tools.segno.live())) return next;
     const std::time_t now = std::time(nullptr);
     if ((m_minute -= t.seconds) <= 0 || (m_facts_at && now - m_facts_at >= 60)) follow(); // "5 minutes ago" does not stay true
     return std::min(next, m_minute);

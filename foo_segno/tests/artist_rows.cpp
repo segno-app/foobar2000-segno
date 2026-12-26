@@ -222,4 +222,16 @@ TEST(artist_filter_window, "FB-UI-13: the filter field opens on Artists, closes 
     wchar_t kept2[64]{};
     GetWindowTextW(filter_box(), kept2, 64);
     CHECK(std::wstring(kept2) == L"tessel");
+
+    // Clearing, scrolling down slightly, and typing again must reset scroll and keep the filter field visible.
+    filter = filter_box();
+    SetWindowTextW(filter, L"");
+    w.settle();
+    w.f->wheel(-1);
+    w.settle();
+    SendMessageW(filter, WM_CHAR, L'v', 0);
+    w.settle();
+    wchar_t typed[16]{};
+    GetWindowTextW(filter, typed, 16);
+    CHECK((GetWindowLongW(filter, GWL_STYLE) & WS_VISIBLE) != 0 && std::wstring(typed) == L"v");
 }

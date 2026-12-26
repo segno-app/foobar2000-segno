@@ -25,6 +25,7 @@ public:
 private:
     struct filter_box : text_field {
         filter_box(const page_tools& t, actions a) : text_field(t, L"Filter artists", L"Filter artists", false, std::move(a)) {}
+        int stops() const override { return width(area()) > 0 ? 1 : 0; }
         void draw(painter& p, const paints& c) override;
     };
     tiles::actions actions_of(const std::vector<artist>& these);
@@ -39,6 +40,7 @@ private:
         bool here = false, whole = false, failed = false; // here and not whole: only the beginning
     } m_played, m_named;
     std::vector<artist> m_shown; // matching the filter
+    std::wstring m_needle;
     bool m_active = false;
     shelf m_recent;
     filter_box m_filter;

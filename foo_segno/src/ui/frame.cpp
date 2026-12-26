@@ -235,7 +235,7 @@ page_look frame::front_look() const {
 page_look frame::left_look() {
     page_look left = front_look();
     left.again = m_way.front().again;
-    if (!m_at_once) left.picture = m_painter.painted_now(m_w, m_h, [this] { draw_front(nullptr); });
+    if (!m_at_once) left.picture = m_painter.painted_now(m_w, m_h, [this] { draw_front(nullptr, false); });
     m_covers.forget_shown();
     return left;
 }
@@ -674,13 +674,13 @@ void frame::draw() {
     m_covers.drawn();
 }
 
-void frame::draw_front(const page_way::circle* to) {
-    draw_page(front_page(), m_signed_in && m_playing ? m_now_playing.ground_colours() : m_page_colours, to);
+void frame::draw_front(const page_way::circle* to, bool with_flight) {
+    draw_page(front_page(), m_signed_in && m_playing ? m_now_playing.ground_colours() : m_page_colours, to, with_flight);
 }
 
 // The ground is cut by the circle's own shape, and the page's pieces come one by one. Only for the bars a layer cuts what is drawn: they are
 // the same on every page, so nothing of them comes or goes, and the edge runs through them.
-void frame::draw_page(part& page, const paints& c, const page_way::circle* to) {
+void frame::draw_page(part& page, const paints& c, const page_way::circle* to, bool with_flight) {
     auto& p = m_painter;
     const rect all{0, 0, m_w, m_h};
     const float radius = to ? to->radius(all) : 0;
@@ -691,7 +691,7 @@ void frame::draw_page(part& page, const paints& c, const page_way::circle* to) {
     else p.stand_on(c.ground);
     if (in_pieces) p.ground_circle(to->from, radius);
     else p.ground(all);
-    if (m_flight.flies() && &page == &front_page()) m_flight.draw_shade(p);
+    if (with_flight && m_flight.flies() && &page == &front_page()) m_flight.draw_shade(p);
     {
         std::optional<painter::reached> pieces;
         if (in_pieces) pieces.emplace(p, to->from, radius, reach(to->from, all));

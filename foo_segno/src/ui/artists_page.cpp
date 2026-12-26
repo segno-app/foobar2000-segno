@@ -59,7 +59,7 @@ void artists_page::filter(const std::wstring& words) {
 }
 
 void artists_page::focus_filter() {
-    if (!m_tools.focus_stop) return;
+    if (!m_active || !m_tools.focus_stop) return;
     int stop = 0;
     for (part* const one : parts()) {
         if (one == &m_filter) return m_tools.focus_stop(*this, stop);
@@ -68,7 +68,7 @@ void artists_page::focus_filter() {
 }
 
 void artists_page::focus_list() {
-    if (!m_tools.focus_stop || m_shown.empty()) return;
+    if (!m_active || !m_tools.focus_stop || m_shown.empty()) return;
     int stop = 0;
     for (part* const one : parts()) {
         if (one == &m_covers) return m_tools.focus_stop(*this, stop);
@@ -99,7 +99,8 @@ void artists_page::show() {
     if (!(m_played.here || m_played.failed) || !(m_named.here || m_named.failed)) return;
     const std::wstring trimmed = without_ends(m_filter.text());
     const std::wstring needle = fold_letters(trimmed);
-    const bool filtering = !needle.empty();
+    if (std::exchange(m_needle, needle) != needle) m_scroll.jump(0);
+    const bool filtering = !m_needle.empty();
 
     std::vector<tile> played, named;
     std::vector<heading> letters;
@@ -153,20 +154,20 @@ void artists_page::lay() {
         m_scroll.place({left, r.top, left + wide, r.bottom}, height(r));
         return;
     }
-    const bool filtering = !without_ends(m_filter.text()).empty();
+    const bool filtering = !m_needle.empty();
     if (!filtering)
         if (const float high = m_recent.lay(left, y, wide); high > 0) y += high + shelf_gap;
     m_head = {left, y, left + wide, y + artists_head};
     const float fw = std::min(artists_filter_width, std::max(0.f, wide - 180));
     m_filter_at = fw > 0 ? at(left + wide - fw, y + (artists_head - artists_filter_height) / 2, fw, artists_filter_height) : rect{};
-    m_filter.show(m_filter_at, m_scroll.y(), r);
     y = m_head.bottom + letter_above;
     if (filtering && m_shown.empty()) {
         m_trouble.lay(left, y, wide);
         m_scroll.place({left, r.top, left + wide, r.bottom}, y + 60 - r.top);
-        return;
+    } else {
+        m_scroll.place({left, r.top, left + wide, r.bottom}, y + m_covers.lay(left, y, wide) + margin - r.top);
     }
-    m_scroll.place({left, r.top, left + wide, r.bottom}, y + m_covers.lay(left, y, wide) + margin - r.top);
+    m_filter.show(m_filter_at, m_scroll.y(), r);
 }
 
 float artists_page::step(passed t) {

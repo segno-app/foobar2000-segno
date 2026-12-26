@@ -179,7 +179,7 @@ void tiles::focus(int stop) {
 }
 
 bool tiles::key(const key_press& k) {
-    if (!k.plain() || m_all.empty()) return false;
+    if (!k.plain() || m_all.empty() || m_groups.empty()) return false;
     const auto [from, end] = shown();
     const group& g = m_groups[group_of(m_chosen)];
     const size_t column = (m_chosen - g.start) % m_columns;

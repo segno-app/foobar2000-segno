@@ -525,7 +525,7 @@ void song_scroll::show(std::vector<song_line> lines, std::optional<size_t> now, 
                     m_rows.show(std::move(lines), false);
                     m_rows.playing(now, playing_mark);
                     lay();
-                    m_scroll.jump(m_scroll.y() + dy);
+                    m_scroll.jump(top_vis + dy);
                     const auto place = m_rows.playing_place();
                     if (place && along && !in_sight(*place)) m_go_to_playing = true, m_jump_to_playing = false, lay();
                     m_rows.bars_in_sight(playing_visible());

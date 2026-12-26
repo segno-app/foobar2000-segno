@@ -419,13 +419,14 @@ void painter::picture_within(ID2D1Bitmap1* bits, point middle, float radius) {
 
 // The opposite of strength_of(), for places instead of pieces.
 void painter::lost_to(const colour& c, point middle, float radius, float all) {
+    if (radius <= 0) return;
     const float gone = radius / (1 - measure::page_edge), whole = std::max(0.f, (radius - all * measure::page_edge) / (1 - measure::page_edge));
     const auto ground = c.d2d();
     const D2D1_GRADIENT_STOP stops[] = {{whole / gone, {ground.r, ground.g, ground.b, 0}}, {1, ground}};
     ComPtr<ID2D1GradientStopCollection> collection;
     ComPtr<ID2D1RadialGradientBrush> brush;
     m_dc->CreateGradientStopCollection(stops, 2, &collection);
-    if (radius <= 0 || FAILED(m_dc->CreateRadialGradientBrush({middle, {}, gone, gone}, collection.Get(), &brush))) return;
+    if (FAILED(m_dc->CreateRadialGradientBrush({middle, {}, gone, gone}, collection.Get(), &brush))) return;
     m_dc->FillEllipse({middle, radius, radius}, brush.Get());
 }
 
