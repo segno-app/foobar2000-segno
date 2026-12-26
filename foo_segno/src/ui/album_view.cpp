@@ -117,7 +117,7 @@ menu album_view::menu_of(size_t line) const {
 menu album_view::menu_at(std::optional<point> at) {
     if (menu made = page::menu_at(at); !made.empty() || m_failed) return made;
     const bool on_album = !at || inside(m_cover_place.area(), {at->x, at->y + m_scroll.y()}) || (at->y + m_scroll.y() < m_list.area().top && at->x > m_title.left);
-    return on_album ? album_menu(m_tools, m_album) : menu{};
+    return on_album ? album_menu(m_tools, m_album, true, m_songs) : menu{};
 }
 
 // ---- Places and drawing -----------------------------------------------------------------------------------------------

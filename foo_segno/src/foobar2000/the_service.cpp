@@ -37,6 +37,7 @@ public:
     }
 
     segno::foobar_menus menus() override;
+    std::optional<segno::menu_item> context_menu(const std::vector<segno::foobar_item>& items) override;
     // Four bands of the sound that is heard now, 0 to 1.
     bool levels(std::array<float, 4>& out) const override {
         if (!playback_control::get()->is_playing()) return false;
@@ -77,7 +78,7 @@ public:
 
 // ---- foobar2000's menus. It makes them whole, with the entries, checks and keys of all components, and each entry can run itself.
 
-segno::menu_item item_of(const menu_tree_item::ptr& from) {
+segno::menu_item item_of(const menu_tree_item::ptr& from, const service_ptr& keep = {}) {
     if (from->isSeparator()) return {};
     segno::menu_item made;
     made.words = segno::wide(from->name());
@@ -85,9 +86,16 @@ segno::menu_item item_of(const menu_tree_item::ptr& from) {
     if (made.words.empty()) made.words = L" "; // without words it would be a line
     made.checked = (from->flags() & (menu_flags::checked | menu_flags::radiochecked)) != 0;
     if (from->flags() & menu_flags::disabled) return made;
-    if (from->isSubmenu())
-        for (size_t i = 0; i < from->childCount(); ++i) made.more.push_back(item_of(from->childAt(i)));
-    else made.run = [from] { fb2k::inMainThread([from] { from->execute(nullptr); }); }; // on a later turn: a command can close the panel
+    if (from->isSubmenu()) {
+        for (size_t i = 0; i < from->childCount(); ++i) {
+            auto child = item_of(from->childAt(i), keep);
+            if (child.words.empty() && (made.more.empty() || made.more.back().words.empty())) continue;
+            made.more.push_back(std::move(child));
+        }
+        while (!made.more.empty() && made.more.back().words.empty()) made.more.pop_back();
+    } else {
+        made.run = [from, keep] { fb2k::inMainThread([from, keep] { from->execute(nullptr); }); }; // on a later turn: a command can close the panel
+    }
     return made;
 }
 
@@ -132,6 +140,43 @@ segno::foobar_menus foobar::menus() {
     }
     all.picture = own_sign();
     return all;
+}
+
+std::optional<segno::menu_item> foobar::context_menu(const std::vector<segno::foobar_item>& items) {
+    if (items.empty()) return {};
+    const auto db = metadb::get();
+    const auto hints = metadb_hint_list::create();
+    metadb_handle_list handles;
+    for (const auto& it : items) {
+        if (it.path.empty()) continue;
+        const auto h = db->handle_create(it.path.c_str(), 0);
+        file_info_impl info;
+        if (!it.title.empty()) info.meta_set("title", segno::utf8(it.title).c_str());
+        if (!it.artist.empty()) info.meta_set("artist", segno::utf8(it.artist).c_str());
+        if (!it.album.empty()) info.meta_set("album", segno::utf8(it.album).c_str());
+        if (!it.album_artist.empty()) info.meta_set("album artist", segno::utf8(it.album_artist).c_str());
+        if (it.track > 0) info.meta_set("tracknumber", std::to_string(it.track).c_str());
+        if (it.disc > 0) info.meta_set("discnumber", std::to_string(it.disc).c_str());
+        if (it.year > 0) info.meta_set("date", std::to_string(it.year).c_str());
+        if (it.duration > 0) info.set_length(static_cast<double>(it.duration) / 1000.0);
+        hints->add_hint(h, info, filestats_invalid, true);
+        handles.add_item(h);
+    }
+    if (handles.get_count() == 0) return {};
+    hints->on_done();
+    const auto made = contextmenu_manager_v2::get();
+    made->init_context(handles, contextmenu_manager::flag_show_shortcuts);
+    const auto tree = made->build_menu();
+    if (!tree) return {};
+    segno::menu entries;
+    for (size_t i = 0; i < tree->childCount(); ++i) {
+        auto one = item_of(tree->childAt(i), made);
+        if (one.words.empty() && (entries.empty() || entries.back().words.empty())) continue;
+        entries.push_back(std::move(one));
+    }
+    while (!entries.empty() && entries.back().words.empty()) entries.pop_back();
+    if (entries.empty()) return {};
+    return segno::menu_item{.words = L"foobar2000", .more = std::move(entries), .picture = own_sign()};
 }
 std::filesystem::path native(const char* path) {
     pfc::string8 out;
