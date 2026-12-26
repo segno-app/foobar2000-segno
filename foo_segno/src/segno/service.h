@@ -104,6 +104,8 @@ public:
     virtual void cover(const cover_id&, int side, life, done<std::vector<uint32_t>>) = 0;
     // 200 loudness values from 0 to 1, for the song that plays. Gone: it has none. While Segno still works them out no answer comes.
     virtual void waveform(std::string song_id, life, done<std::vector<float>>) = 0;
+    // The colours of a whole window for a cover (§6.9). Gone: Segno has none, or does not compute them.
+    virtual void window_colors(std::string cover_id, life, done<segno::window_colors>) = 0;
 
     // ---- What the user does. What comes of it is a change, or a notice.
     enum class button { play, pause, next, previous };

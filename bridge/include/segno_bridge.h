@@ -224,6 +224,9 @@ bool segno_start(segno_bridge* bridge, const char* sign_in);
  * { "ask": "waveform", songId }
  *     200 numbers from 0 to 1, how loud each part of the song is. segno_gone: Segno has none. While Segno still works it
  *     out the answer waits, for as long as it takes. Only for the song that plays and the next one.
+ * { "ask": "windowColors", coverId }
+ *     { scheme ("dark" | "light"), ground, ink, accent }: the colours of a whole window for a cover (§6.9). segno_gone:
+ *     Segno has none for this cover, or does not compute them.
  * { "ask": "cover", cover, pixels, again }
  *     bytes: the picture's file, at least pixels wide if Segno has it so large. From the core's cache when it is there.
  *     again (optional): true when that file is damaged, to get a new one.
@@ -232,17 +235,17 @@ bool segno_start(segno_bridge* bridge, const char* sign_in);
  *     { id, name, letter, artistName, credit: [{ text, artistId }], artists: [{ id, name }], isCompilation, year,
  *       releaseDate and originalReleaseDate: { year, month, day }, releaseTypes, genres, recordLabel, catalogNumber,
  *       edition: { title, year }, media, audioFormat, songCount, durationMs, discs: [{ disc, title, durationMs }], cover,
- *       accent, createdAt, userRating (0 to 5), playCount, lastListenedAt, lastStartedAt,
+ *       accent, windowColors, createdAt, userRating (0 to 5), playCount, lastListenedAt, lastStartedAt,
  *       progress: "playing" | "unfinished" | "finished" | "other",
  *       resume: { songId, index, positionMs, songDurationMs, updatedAt, updatedBy }, appearsOn }
  *     In the lists of "albumsStart", "albums" and "firstAlbums" there is no releaseTypes, genres, recordLabel,
  *     catalogNumber, edition, media, audioFormat, discs, playCount or lastListenedAt.
  * artist
- *     { id, name, sortName, letter, genres, albumCount, releaseCount, songCount, cover, accent, meanRating, playCount,
- *       lastPlayedAt }
+ *     { id, name, sortName, letter, genres, albumCount, releaseCount, songCount, cover, accent, windowColors,
+ *       meanRating, playCount, lastPlayedAt }
  * playlist
- *     { id, name, comment, songCount, durationMs, cover, accent, owner: { id, name }, readOnly, version, updatedAt,
- *       mosaic: null or [cover] }
+ *     { id, name, comment, songCount, durationMs, cover, accent, windowColors, owner: { id, name }, readOnly, version,
+ *       updatedAt, mosaic: null or [cover] }
  * song
  *     { id, title, albumId, albumName, artistName, albumArtistName, credit, track, disc, discSubtitle, year, durationMs,
  *       cover, replayGain, file: { suffix } }
@@ -250,6 +253,8 @@ bool segno_start(segno_bridge* bridge, const char* sign_in);
  *     { id, generated (optional when it goes in) }. The same id is always the same picture.
  * accent
  *     { raw, text, onAccent, backdrop: { color, strength } }, see REQ-COL-02
+ * windowColors
+ *     { scheme ("dark" | "light"), ground, ink, accent }, see §6.9
  * updatedBy, playedBy
  *     { deviceId, deviceName, kind }. kind: "phone", "tablet", "laptop", "desktop", "car", "web", "other"
  */

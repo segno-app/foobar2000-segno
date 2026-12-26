@@ -25,11 +25,13 @@ private:
     float r = 0, g = 0, b = 0, a = 0;
 };
 
-// A cover's colours, taken from its pixels (cover_colours.h).
+// A cover's colours, from Segno (§6.9) or taken from its pixels (cover_colours.h).
+struct window_colors;
 struct cover_palette {
     colour ground, ink, accent;
     bool operator==(const cover_palette&) const = default;
 };
+cover_palette palette_of(const window_colors&);
 extern const cover_palette standard_playing; // Now Playing's before there is a cover
 
 // All that is painted, one value for each job.

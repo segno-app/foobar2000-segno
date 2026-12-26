@@ -1,6 +1,7 @@
 #include "look/colours.h"
 
 #include "look/cover_colours.h"
+#include "segno/model.h"
 
 #include <array>
 #include <bit>
@@ -132,6 +133,10 @@ paints desktop_paints() {
 
 const cover_palette standard_playing{
     colour::exactly({0.086f, 0.09f, 0.102f}), colour::exactly({0.95f, 0.95f, 0.96f}), colour::exactly({0.62f, 0.76f, 1})};
+
+cover_palette palette_of(const window_colors& c) {
+    return {colour::from_rgb(c.ground.r, c.ground.g, c.ground.b), colour::from_rgb(c.ink.r, c.ink.g, c.ink.b), colour::from_rgb(c.accent.r, c.accent.g, c.accent.b)};
+}
 
 bool high_contrast() {
     HIGHCONTRASTW h{.cbSize = sizeof h};

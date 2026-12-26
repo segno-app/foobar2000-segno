@@ -19,6 +19,7 @@ public:
 
     std::wstring name() const override { return m_album.name; }
     cover_id coloured_by() const override;
+    std::optional<window_colors> coloured_with() const override { return m_album.colors; }
     std::optional<shown_cover> large() const override { return large_at(m_cover_place.area(), {m_album.cover}, m_cover_place.leans()); }
     void shown() override { load(); }
     void changed(change c) override;

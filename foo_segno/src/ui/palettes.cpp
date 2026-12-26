@@ -9,11 +9,26 @@ static bool failed(const std::pair<const std::string, palettes::answer_for>& one
 const palettes::answer_for& palettes::of(const cover_id& cover) {
     const auto [at, fresh] = m_all.try_emplace(cover.id);
     if (fresh)
-        m_tools.segno.cover(cover, cover_colours_side, m_tools.alive, m_tools.answers<std::vector<uint32_t>>(m_tools.alive, [this, id = cover.id](answer<std::vector<uint32_t>> a) {
-            m_all[id] = {true, a.value ? std::optional(cover_colours(*a.value)) : std::nullopt};
+        m_tools.segno.window_colors(cover.id, m_tools.alive, m_tools.answers<window_colors>(m_tools.alive, [this, cover](answer<window_colors> a) {
+            if (a.value) {
+                m_all[cover.id] = {true, palette_of(*a.value)};
+                return m_came();
+            }
+            if (a.gone) {
+                // Servers without windowColors (or a cover whose colours are not computed): fall back to its pixels.
+                return m_tools.segno.cover(cover, cover_colours_side, m_tools.alive, m_tools.answers<std::vector<uint32_t>>(m_tools.alive, [this, id = cover.id](answer<std::vector<uint32_t>> img) {
+                    if (!m_all[id].colours) m_all[id] = {true, img.value ? std::optional(cover_colours(*img.value)) : std::nullopt};
+                    m_came();
+                }));
+            }
+            if (!m_all[cover.id].colours) m_all[cover.id] = {true, std::nullopt};
             m_came();
         }));
     return at->second;
+}
+
+void palettes::learn(const cover_id& cover, const std::optional<window_colors>& colors) {
+    if (!cover.id.empty() && colors) m_all[cover.id] = {true, palette_of(*colors)};
 }
 
 void palettes::forget_failed(const cover_id& cover) {

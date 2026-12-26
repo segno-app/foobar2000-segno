@@ -57,7 +57,11 @@ cover_palette cover_colours(std::span<const uint32_t> pixels) {
     }
     // Too close to the ground: some steps towards the ink.
     for (int i = 0; i < 12 && contrast(accent, ground) < 3; ++i) accent = mix(accent, ink, 0.12f);
-    return {colour::exactly(ground), colour::exactly(ink), colour::exactly(accent)};
+    const auto rounded = [](const real& c) {
+        const auto byte = [](float v) { return static_cast<uint8_t>(std::lround(std::clamp(v, 0.f, 1.f) * 255)); };
+        return colour::from_rgb(byte(c.r), byte(c.g), byte(c.b));
+    };
+    return {rounded(ground), rounded(ink), rounded(accent)};
 }
 
 } // namespace segno

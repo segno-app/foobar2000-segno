@@ -1,7 +1,9 @@
+#include "bench.h"
 #include "look/colours.h"
 #include "look/cover_colours.h"
 #include "stand_in.h"
 #include "test.h"
+#include "ui/album_view.h"
 
 #include <algorithm>
 #include <ranges>
@@ -116,4 +118,41 @@ TEST(words_readable, "FB-UI-03: on every cover's page words have 4.5 : 1, on a r
 TEST(high_contrast_paints, "REQ-COL-08: with the desktop's own colours the tile's cover stays visible under the pointer, and what is second in a menu is not fainter") {
     const paints c = desktop_paints();
     CHECK(c.tile_dim.d2d().a < 1 && on_over(c).ink_secondary == c.ink);
+}
+
+TEST(server_window_colors, "Contract 6.9: when Segno serves windowColors they are used directly without computing from pixels; older servers fall back") {
+    const window_colors custom{.light = true, .ground = {0xF3, 0xE6, 0x00}, .ink = {0x19, 0x18, 0x00}, .accent = {0xD5, 0x16, 0x75}};
+    bench b;
+    b.segno.done.clear();
+    // Play an album whose cover has server windowColors.
+    const std::string cov4 = b.segno.all[4].cover.id;
+    b.segno.server_colors[cov4] = custom;
+    b.segno.start(4, 0, 0, true);
+    b.segno.tell(change::live);
+    b.settle();
+    CHECK(b.segno.count("windowColors " + cov4) == 1);
+    CHECK(b.segno.count("cover " + cov4 + " 192") == 0);
+    b.f.show_now_playing(true);
+    b.settle();
+    CHECK(same(b.f.colours().ground, 0xF3E600, 0) && same(b.f.colours().ink, 0x191800, 0) && same(b.f.colours().accent, 0xD51675, 0));
+
+    // When Segno does not serve windowColors (older server -> gone), palettes falls back to pixels.
+    b.f.show_now_playing(false);
+    b.segno.done.clear();
+    b.segno.colours = stand_in::mood::gone;
+    const std::string cov5 = b.segno.all[5].cover.id;
+    b.segno.start(5, 0, 0, true);
+    b.segno.tell(change::live);
+    b.settle();
+    CHECK(b.segno.count("windowColors " + cov5) == 1 && b.segno.count("cover " + cov5 + " 192") == 1);
+
+    // When an album payload already carries windowColors, opening its page uses them without asking for windowColors or cover pixels.
+    b.segno.done.clear();
+    album with_colors = b.segno.all[6];
+    with_colors.colors = window_colors{.light = false, .ground = {0x10, 0x20, 0x30}, .ink = {0xF0, 0xF1, 0xF2}, .accent = {0x70, 0x90, 0xB0}};
+    b.segno.all[6].colors = with_colors.colors;
+    b.f.open(std::make_unique<album_view>(b.f.tools(), with_colors));
+    b.settle();
+    CHECK(b.segno.count("windowColors " + with_colors.cover.id) == 0 && b.segno.count("cover " + with_colors.cover.id + " 192") == 0);
+    CHECK(same(b.f.colours().ground, 0x102030, 0) && same(b.f.colours().ink, 0xF0F1F2, 0));
 }

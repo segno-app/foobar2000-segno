@@ -197,6 +197,10 @@ pub enum Request {
     Waveform {
         song_id: String,
     },
+    /// The colours of a whole window for a cover (§6.9).
+    WindowColors {
+        cover_id: String,
+    },
     Cover {
         cover: api::Cover,
         pixels: u32,
@@ -279,6 +283,9 @@ impl Request {
             }
             // None at all is like a song that is gone: asking again does not help.
             Self::Waveform { song_id } => json(&library.waveform(&song_id).await?.ok_or(Failure::Gone)?),
+            Self::WindowColors { cover_id } => {
+                json(&library.window_colors(&cover_id).await?.ok_or(Failure::Gone)?)
+            }
             Self::Cover { cover, pixels, again } => {
                 let reading =
                     if again { library.cover_again(&cover, pixels) } else { library.cover(&cover, pixels) };

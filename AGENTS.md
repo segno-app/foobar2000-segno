@@ -24,7 +24,7 @@ it, so a new clone and a new worktree do not have it yet: put it there before yo
 - **foobar2000's own services first** for playback, settings, menus and shortcuts. Hand-made infrastructure needs a one-line
   reason in the code. The drawn pages are the exception, with their reason in FB-UI-01.
 - **Colour has one place.** `look/colours` has every paint, for neutral pages and for a cover's colours, and `look/cover_colours` works
-  those out from the cover. No page mixes a colour. The frame's measures have one place too, `look/measures.h`.
+  those out from the cover when Segno does not serve `windowColors`. No page mixes a colour. The frame's measures have one place too, `look/measures.h`.
 - **Test servers.** Test against a Segno of your own that holds nothing you would miss, never against one in daily use.
 - **A foobar2000 of its own.** Try the component in a portable copy of foobar2000, never in the one you listen with.
 - **Silent tests.** Automated tests play to a null output.

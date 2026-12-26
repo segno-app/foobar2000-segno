@@ -62,6 +62,7 @@ playlist_page read_playlist(std::string_view json);
 std::vector<dj> read_djs(std::string_view json);
 search_results read_search(std::string_view json);
 std::vector<float> read_waveform(std::string_view json);
+window_colors read_window_colors(std::string_view json);
 
 outcome read_deletion(std::string_view json); // done, or changed: it is another version by now
 

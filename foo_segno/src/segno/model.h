@@ -15,6 +15,19 @@ struct cover_id {
     bool operator==(const cover_id&) const = default;
 };
 
+// An sRGB colour as Segno sends it.
+struct rgb {
+    uint8_t r = 0, g = 0, b = 0;
+    bool operator==(const rgb&) const = default;
+};
+
+// The colours of a whole window from a cover, as Segno worked them out (§6.9).
+struct window_colors {
+    bool light = false;
+    rgb ground, ink, accent;
+    bool operator==(const window_colors&) const = default;
+};
+
 // Artist names with the way to each artist: the texts in a row make the whole line.
 struct credit_part {
     std::wstring text;
@@ -35,6 +48,7 @@ struct album {
     int song_count = 0;
     int64_t duration = 0;
     cover_id cover;
+    std::optional<window_colors> colors;
     int rating = 0; // 0: none
     segno::progress progress = progress::other;
     float heard = 0; // of an unfinished one, 0 to 1
@@ -80,6 +94,7 @@ struct artist {
     std::wstring letter;
     int album_count = 0;
     cover_id cover;
+    std::optional<window_colors> colors;
     // Only on the artist's own page
     std::vector<std::wstring> genres;
     int song_count = 0, play_count = 0;
@@ -93,6 +108,7 @@ struct playlist {
     int song_count = 0;
     int64_t duration = 0;
     cover_id cover;
+    std::optional<window_colors> colors;
     std::vector<cover_id> mosaic;
     bool read_only = true; // not the user's own: it cannot be deleted
     int64_t version = 0;   // for deleting this one, and not a newer one

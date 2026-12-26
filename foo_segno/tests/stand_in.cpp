@@ -1,4 +1,5 @@
 #include "stand_in.h"
+#include "look/cover_colours.h"
 
 #include <algorithm>
 #include <cmath>
@@ -615,6 +616,32 @@ void stand_in::waveform(std::string song_id, life to, segno::done<std::vector<fl
             values.push_back(static_cast<float>(std::clamp(v, .2, 1.0)));
         }
         return values;
+    });
+}
+
+void stand_in::window_colors(std::string cover_id, life to, segno::done<segno::window_colors> f) {
+    done.push_back("windowColors " + cover_id);
+    if (colours == mood::gone) return later(std::move(to), [f = std::move(f)] { f({std::nullopt, true}); });
+    if (colours == mood::fails || pictures == mood::fails) return later(std::move(to), [f = std::move(f)] { f({std::nullopt, false}); });
+    if (const auto found = server_colors.find(cover_id); found != server_colors.end()) {
+        const auto c = found->second;
+        return later(std::move(to), [f = std::move(f), c] { f({c, false}); });
+    }
+    const auto to_rgb = [](const colour& c) -> rgb {
+        const auto d = c.d2d();
+        auto byte = [](float v) { return static_cast<uint8_t>(std::lround(std::clamp(v, 0.f, 1.f) * 255)); };
+        return {byte(d.r), byte(d.g), byte(d.b)};
+    };
+    const std::string name = cover_id.substr(0, cover_id.find('.'));
+    later(std::move(to), [name, to_rgb, f = std::move(f)] {
+        static std::map<std::string, segno::window_colors> known;
+        auto [at, fresh] = known.try_emplace(name);
+        if (fresh) {
+            const cover_palette p = cover_colours(invented_cover(name, cover_colours_side));
+            const auto g = p.ground.d2d(), i = p.ink.d2d();
+            at->second = {g.r + g.g + g.b > i.r + i.g + i.b, to_rgb(p.ground), to_rgb(p.ink), to_rgb(p.accent)};
+        }
+        f({at->second, false});
     });
 }
 

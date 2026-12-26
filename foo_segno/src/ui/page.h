@@ -20,6 +20,8 @@ class page : public composite {
 public:
     // Whose colours the page has: an album's or an artist's page those of its own picture. None: it is neutral (FB-UI-02). May change at any time.
     virtual cover_id coloured_by() const { return {}; }
+    // The colours that Segno already sent on this page's object (§6.9), if any.
+    virtual std::optional<window_colors> coloured_with() const { return {}; }
     // The page is in front again, after another one. What it shows may have changed meanwhile.
     virtual void shown() {}
     // Whether the page's own Windows child controls (such as a filter field) may be open over the panel.

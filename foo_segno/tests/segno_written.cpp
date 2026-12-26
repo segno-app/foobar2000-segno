@@ -30,6 +30,7 @@ const cover_id first{"cv_1"}, second{"cv_2"};
 void check_all(const album& a) {
     CHECK(a.id == "al_1" && a.name == L"Blue" && a.artist_name == L"Ann" && a.by.at(0).text == L"Ann" && a.by[0].artist_id == "ar_1");
     CHECK(a.year == 2024 && a.original_year == 1999 && a.song_count == 4 && a.duration == 240000 && a.cover == first);
+    CHECK(a.colors && !a.colors->light && a.colors->ground == (rgb{0x15, 0x22, 0x3a}) && a.colors->ink == (rgb{0xf3, 0xf4, 0xf5}) && a.colors->accent == (rgb{0x59, 0x7a, 0xb3}));
     CHECK(a.rating == 3 && a.progress == progress::unfinished && near_to(a.heard, 0.375f));
     CHECK(a.resume && a.resume->index == 1 && a.resume->ms == 30000 && a.resume->when - a.created == 3000);
     CHECK(a.resume->by == device_kind::phone && a.resume->device_id == "d-phone" && a.resume->device == L"Phone");
@@ -78,6 +79,8 @@ TEST(what_the_bridge_writes_about_music, "every member of the bridge's albums, s
     check_all(list_of_songs.songs.at(0));
     const auto dj = read_djs(all.at("stations").dump()).at(0);
     CHECK(dj.id == "st_1" && dj.name == L"Radio" && dj.about == L"All of it" && dj.sign == dj::sign::heart);
+    const auto wc = read_window_colors(all.at("windowColors").dump());
+    CHECK(!wc.light && wc.ground == (rgb{0x15, 0x22, 0x3a}) && wc.ink == (rgb{0xf3, 0xf4, 0xf5}) && wc.accent == (rgb{0x59, 0x7a, 0xb3}));
     CHECK(read_deletion(all.at("deletePlaylist").dump()) == outcome::changed);
 }
 

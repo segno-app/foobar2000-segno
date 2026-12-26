@@ -37,6 +37,26 @@ std::vector<T> all(const json& j, T (*read)(const json&)) {
 cover_id to_cover(const json& j) { return {at(j, "id"), value(j, "generated", false)}; }
 cover_id cover(const json& j) { return has(j, "cover") ? to_cover(j["cover"]) : cover_id{}; }
 
+rgb to_rgb(const std::string& hex) {
+    auto digit = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        throw std::invalid_argument("not a colour");
+    };
+    if (hex.size() != 7 || hex[0] != '#') throw std::invalid_argument("not a colour");
+    auto byte = [&](size_t at) { return static_cast<uint8_t>((digit(hex[at]) << 4) | digit(hex[at + 1])); };
+    return {byte(1), byte(3), byte(5)};
+}
+
+window_colors to_window_colors(const json& j) {
+    return {id(j, "scheme") == "light", to_rgb(at(j, "ground")), to_rgb(at(j, "ink")), to_rgb(at(j, "accent"))};
+}
+
+std::optional<window_colors> colors_of(const json& j) {
+    return has(j, "windowColors") ? std::optional(to_window_colors(j["windowColors"])) : std::nullopt;
+}
+
 // "2026-12-22T04:00:00.123Z" as milliseconds since 1970. Nothing shows less than a second.
 int64_t time(const json& j, const char* key) {
     int year;
@@ -90,6 +110,7 @@ album to_album(const json& j) {
     a.song_count = value(j, "songCount", 0);
     a.duration = value<int64_t>(j, "durationMs");
     a.cover = cover(j);
+    a.colors = colors_of(j);
     a.rating = value(j, "userRating", 0);
     a.progress = to_progress(id(j, "progress"));
     if (has(j, "resume")) {
@@ -140,6 +161,7 @@ song to_song(const json& j) {
 
 artist to_artist(const json& j) {
     artist a{at(j, "id"), text(j, "name"), text(j, "letter"), value(j, "albumCount", 0), cover(j)};
+    a.colors = colors_of(j);
     a.genres = genres(j);
     a.song_count = value(j, "songCount", 0);
     a.play_count = value(j, "playCount", 0);
@@ -164,6 +186,7 @@ playlist to_playlist(const json& j) {
     p.song_count = value(j, "songCount", 0);
     p.duration = value<int64_t>(j, "durationMs");
     p.cover = cover(j);
+    p.colors = colors_of(j);
     if (has(j, "mosaic")) p.mosaic = all(j["mosaic"], to_cover);
     p.read_only = at(j, "readOnly");
     p.version = value<int64_t>(j, "version");
@@ -364,6 +387,8 @@ search_results read_search(std::string_view text) {
 outcome read_deletion(std::string_view text) { return at(json::parse(text), "deleted") ? outcome::done : outcome::changed; }
 
 std::vector<float> read_waveform(std::string_view text) { return json::parse(text).get<std::vector<float>>(); }
+
+window_colors read_window_colors(std::string_view text) { return to_window_colors(json::parse(text)); }
 
 player_command read_command(std::string_view text) {
     const json j = json::parse(text);

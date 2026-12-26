@@ -33,7 +33,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 
 /// What the core asks for in a list of albums.
 const FIELDS: &str = "fields=id,name,letter,artistName,credit,artists,isCompilation,year,releaseDate,originalReleaseDate,\
-    songCount,durationMs,cover,accent,createdAt,lastStartedAt,userRating,progress,resume";
+    songCount,durationMs,cover,accent,windowColors,createdAt,lastStartedAt,userRating,progress,resume";
 
 /// Everything the tests keep on disk. The log of all of them is in it.
 static ROOT: LazyLock<PathBuf> = LazyLock::new(|| {
@@ -1064,13 +1064,16 @@ fn the_component_reads_what_is_written() {
     let segno = Segno::new();
     let accent = json!({ "raw": "#102030", "text": "#ffffff", "onAccent": "#000001",
         "backdrop": { "color": "#000010", "strength": 0.5 } });
+    let window_colors =
+        json!({ "scheme": "dark", "ground": "#15223a", "ink": "#f3f4f5", "accent": "#597ab3" });
     let by = json!([{ "text": "Ann", "artistId": "ar_1" }]);
     let phone = json!({ "deviceId": "d-phone", "deviceName": "Phone", "kind": "phone" });
     let album = json!({ "id": "al_1", "name": "Blue", "letter": "B", "artistName": "Ann", "credit": by,
         "year": 2024, "originalReleaseDate": { "year": 1999, "month": 5 }, "genres": ["Folk"], "recordLabel": "Label",
         "catalogNumber": "C 1", "edition": { "title": "Remaster" }, "media": "CD", "audioFormat": "FLAC 16/44.1",
         "songCount": 4, "durationMs": 240000, "discs": [{ "disc": 1, "title": "Side" }],
-        "cover": { "id": "cv_1" }, "accent": accent, "createdAt": "2026-12-22T04:00:01Z", "userRating": 3,
+        "cover": { "id": "cv_1" }, "accent": accent, "windowColors": window_colors,
+        "createdAt": "2026-12-22T04:00:01Z", "userRating": 3,
         "playCount": 6, "lastListenedAt": "2026-12-22T04:00:02Z", "progress": "unfinished",
         "resume": { "targetId": "al_1", "songId": "so_2", "index": 1, "positionMs": 30000,
             "songDurationMs": 60000, "updatedAt": "2026-12-22T04:00:04Z", "updatedBy": phone } });
@@ -1095,6 +1098,7 @@ fn the_component_reads_what_is_written() {
     let station =
         json!({ "id": "st_1", "name": "Radio", "summary": "All of it", "icon": "heart", "albumCount": 4 });
     segno.gives("GET autodj/stations", &json!({ "stations": [station] }));
+    segno.gives("GET covers/cv_1/window-colors", &window_colors);
     segno.answers("DELETE playlists/pl_1", whole("409 No", "", r#"{"code":"version_conflict"}"#));
     let run = |name: &str, cover: &str, start: usize, count: usize| {
         let cover = json!({ "id": cover });
@@ -1139,6 +1143,7 @@ fn the_component_reads_what_is_written() {
         json!({ "ask": "playlist", "id": "pl_1" }),
         json!({ "ask": "search", "text": "one" }),
         json!({ "ask": "stations" }),
+        json!({ "ask": "windowColors", "coverId": "cv_1" }),
         json!({ "ask": "deletePlaylist", "id": "pl_1", "version": 2 }),
     ] {
         written.insert(ask["ask"].as_str().unwrap().to_owned(), component.asks(&ask));
@@ -1170,6 +1175,23 @@ fn the_component_reads_what_is_written() {
     let kept: Value = serde_json::from_str(include_str!("../written.json")).unwrap();
     let lines: Vec<_> = written.iter().map(|(name, value)| format!("\"{name}\": {value}")).collect();
     assert!(kept == Value::Object(written), "written.json should have:\n{{\n{}\n}}", lines.join(",\n"));
+}
+
+/// §6.9: window colours come for a cover or say gone when Segno has none.
+#[test]
+fn window_colors_come_or_say_gone() {
+    let segno = Segno::new();
+    let colors = json!({ "scheme": "light", "ground": "#f3e600", "ink": "#191800", "accent": "#d51675" });
+    segno.gives("GET covers/cv_1/window-colors", &colors);
+    segno.answers("GET covers/cv_2/window-colors", whole("404 Not Found", "", r#"{"code":"not_found"}"#));
+    let component = Component::new("window-colors");
+    assert!(component.start(&segno));
+    assert_eq!(component.asks(&json!({ "ask": "windowColors", "coverId": "cv_1" })), colors);
+    assert_eq!(component.fails(&json!({ "ask": "windowColors", "coverId": "cv_2" })), Failure::Gone as i32);
+    assert_eq!(
+        component.fails(&json!({ "ask": "windowColors", "coverId": "cv_3" })),
+        Failure::NoAnswer as i32
+    );
 }
 
 /// REQ-BRW-11.

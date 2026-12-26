@@ -1145,8 +1145,8 @@ dependencies = [
 
 [[package]]
 name = "segno-client"
-version = "0.3.0"
-source = "git+https://github.com/segno-app/segno-desktop.git?rev=8cc4a7167248e006c8cab7522391c58e94c5556e#8cc4a7167248e006c8cab7522391c58e94c5556e"
+version = "0.4.0"
+source = "git+https://github.com/segno-app/segno-desktop.git?tag=segno-client-v0.4.0#201314a7905a4d8a241cc0f2c52260203b3da701"
 dependencies = [
  "base64",
  "bytes",

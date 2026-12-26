@@ -15,7 +15,8 @@ public:
     void pass(double seconds);
     double delay = 0.02; // seconds until an answer comes
     enum class mood { answers, fails, gone };
-    mood library = mood::answers, recent = mood::answers, pictures = mood::answers, waveforms = mood::answers;
+    mood library = mood::answers, recent = mood::answers, pictures = mood::answers, waveforms = mood::answers, colours = mood::answers;
+    std::map<std::string, segno::window_colors> server_colors;
     // A long list comes in two answers: its beginning, then all of it.
     size_t beginning = 120;
     mood rest = mood::answers;
@@ -72,6 +73,7 @@ public:
     void search_more(std::wstring, segno::result_kind, int offset, int count, life, segno::done<segno::search_results>) override;
     void cover(const segno::cover_id&, int side, life, segno::done<std::vector<uint32_t>>) override;
     void waveform(std::string song_id, life, segno::done<std::vector<float>>) override;
+    void window_colors(std::string cover_id, life, segno::done<segno::window_colors>) override;
 
     void press(button) override;
     void play_here() override { done.push_back("play here"); }

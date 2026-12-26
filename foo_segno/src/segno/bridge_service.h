@@ -88,6 +88,7 @@ public:
     void search_more(std::wstring text, result_kind, int offset, int count, life, done<search_results>) override;
     void cover(const cover_id&, int side, life, done<std::vector<uint32_t>>) override;
     void waveform(std::string song_id, life, done<std::vector<float>>) override;
+    void window_colors(std::string cover_id, life, done<segno::window_colors>) override;
 
     void press(button) override;
     void play_here() override;

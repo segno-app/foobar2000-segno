@@ -501,6 +501,13 @@ void bridge_service::waveform(std::string song_id, life l, done<std::vector<floa
     page<std::vector<float>>({{"ask", "waveform"}, {"songId", song_id}}, read_waveform, std::move(l), std::move(then));
 }
 
+void bridge_service::window_colors(std::string cover_id, life l, done<segno::window_colors> then) {
+    if (!cover_id.empty()) return page<segno::window_colors>({{"ask", "windowColors"}, {"coverId", std::move(cover_id)}}, read_window_colors, std::move(l), std::move(then));
+    later([l = std::move(l), then = std::move(then)] {
+        if (const auto held = l.lock()) then({std::nullopt, true});
+    });
+}
+
 // ---- What the user does
 
 void bridge_service::press(button b) {

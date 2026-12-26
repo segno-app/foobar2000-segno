@@ -446,6 +446,29 @@ TEST(a_waveform, "a waveform comes when Segno has it, or the song has none (FB-U
     CHECK(none == 1 && calls == 2);
 }
 
+TEST(window_colors_from_segno, "window colours come from Segno or say gone when absent (Contract 6.9)") {
+    stage s;
+    std::optional<window_colors> got;
+    int none = 0, calls = 0;
+    const auto ask = [&](std::string id) {
+        s.segno->window_colors(std::move(id), s.alive, [&](answer<window_colors> a) {
+            ++calls;
+            none += a.gone;
+            got = a.value;
+        });
+    };
+    ask("cv_1");
+    CHECK((s.bridge.last().what == json{{"ask", "windowColors"}, {"coverId", "cv_1"}}));
+    s.answer(segno_ok, {{"scheme", "light"}, {"ground", "#f3e600"}, {"ink", "#191800"}, {"accent", "#d51675"}});
+    CHECK(got && got->light && got->ground == (rgb{0xf3, 0xe6, 0x00}) && got->ink == (rgb{0x19, 0x18, 0x00}) && got->accent == (rgb{0xd5, 0x16, 0x75}));
+    ask("cv_2");
+    s.answer(segno_gone);
+    CHECK(!got && none == 1 && calls == 2);
+    ask("");
+    s.out.turn();
+    CHECK(!got && none == 2 && calls == 3);
+}
+
 TEST(versions_that_do_not_fit, "an app and a Segno that do not fit together say which one is too old (REQ-SES-09)") {
     stage s;
     s.update({{"type", "versions"}, {"versions", "fit"}});

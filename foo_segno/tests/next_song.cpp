@@ -145,11 +145,11 @@ TEST(song_ahead, "FB-UI-07: the next song's colours and waveform are asked for b
     b.jump(9);
     b.go(1);
     const std::string next = b.segno.now.entries[10].song_id, cover = b.segno.now.entries[10].song->cover.id;
-    CHECK(b.segno.count("waveform " + next) >= 1 && b.segno.count("cover " + cover + " " + std::to_string(cover_colours_side)) >= 1);
+    CHECK(b.segno.count("waveform " + next) >= 1 && b.segno.count("windowColors " + cover) >= 1);
     b.segno.done.clear();
     b.jump(10, 1);
     CHECK(b.way().moves() && b.segno.count("waveform " + next) <= 1); // the player bar's own
-    CHECK(b.segno.count("cover " + cover + " " + std::to_string(cover_colours_side)) == 0);
+    CHECK(b.segno.count("windowColors " + cover) == 0 && b.segno.count("cover " + cover + " " + std::to_string(cover_colours_side)) == 0);
 }
 
 TEST(song_ahead_failed, "FB-UI-03: when the next cover's colours could not be had ahead, they are asked for again as soon as its song plays") {

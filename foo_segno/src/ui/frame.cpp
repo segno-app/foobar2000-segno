@@ -102,6 +102,7 @@ void frame::changed(change c) {
 
 void frame::take_colours(bool moving) {
     m_page_cover = m_signed_in ? m_pages.top().coloured_by() : cover_id{};
+    if (m_signed_in) m_palettes.learn(m_page_cover, m_pages.top().coloured_with());
     const auto& its = m_palettes.of(m_page_cover).colours;
     paints now = its ? page_paints(*its) : neutral_paints(m_host.light());
     put_tile(now, m_playing_palette);

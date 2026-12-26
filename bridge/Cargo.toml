@@ -23,8 +23,8 @@ print_stdout = "deny"
 print_stderr = "deny"
 
 [dependencies]
-# Segno Core at a fixed commit. A newer one is a change of its own.
-segno-client = { git = "https://github.com/segno-app/segno-desktop.git", rev = "8cc4a7167248e006c8cab7522391c58e94c5556e", features = ["serialize"] }
+# Segno Core at a fixed tag. A newer one is a change of its own.
+segno-client = { git = "https://github.com/segno-app/segno-desktop.git", tag = "segno-client-v0.4.0", features = ["serialize"] }
 # The JSON that crosses the border.
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"

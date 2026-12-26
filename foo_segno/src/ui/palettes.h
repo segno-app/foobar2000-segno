@@ -18,6 +18,7 @@ public:
         std::optional<cover_palette> colours; // none: the cover has not come, or there is none
     };
     const answer_for& of(const cover_id& cover); // asks when it has to
+    void learn(const cover_id& cover, const std::optional<window_colors>& colors); // when a payload already brought them
     void try_again(); // what could not be had
     void forget_failed(const cover_id& cover); // the same for this one, when it is needed
 
