@@ -120,32 +120,6 @@ TEST(menu_queue_album, "FB-UI-05: an album's heading in the queue stands for its
     CHECK(b.segno.count("remove 0 1 2 3 4 5 6 7 8 9") == 1);
 }
 
-TEST(menu_foobar_context, "FB-UI-05: right-click menus on tracks, albums and artists include foobar2000's context submenu, while Play dropdowns do not") {
-    queue_bench b;
-    b.segno.with_foobar_context = true;
-    const auto& t = b.f.tools();
-    const auto has_fb = [](const menu& m) { return !m.empty() && m.back().words == L"foobar2000" && !m.back().more.empty(); };
-
-    const album a = album_with(b, "a-11");
-    const menu am = album_menu(t, a);
-    CHECK(has_fb(am) && b.segno.last_context.size() == 1 && b.segno.last_context[0].path == "segno://album/a-11");
-    const menu arm = artist_menu(t, {.id = "r-Tessel", .name = L"Tessel", .album_count = 3});
-    CHECK(has_fb(arm) && b.segno.last_context.size() == 1 && b.segno.last_context[0].path == "segno://artist/r-Tessel");
-    const song s1{.id = "s1", .album_id = "a1", .title = L"One", .album_name = L"Alb", .artist_name = L"Art", .track = 1, .duration = 120000};
-    const song s2{.id = "s2", .album_id = "a1", .title = L"Two", .album_name = L"Alb", .artist_name = L"Art", .track = 2, .duration = 180000};
-    const menu sm1 = song_menu(t, {&s1}, [] {}, true);
-    CHECK(has_fb(sm1) && b.segno.last_context.size() == 1 && b.segno.last_context[0].path == "segno://song/s1");
-    const menu sm2 = song_menu(t, {&s1, &s2}, [] {}, true);
-    CHECK(has_fb(sm2) && b.segno.last_context.size() == 2 && b.segno.last_context[1].path == "segno://song/s2");
-    const menu qm = b.at(b.row(2));
-    CHECK(has_fb(qm) && b.segno.last_context.size() == 1);
-    const menu qam = b.at(b.heading());
-    CHECK(has_fb(qam) && b.segno.last_context.size() == 10);
-    const menu pm = playing_menu(t);
-    CHECK(has_fb(pm) && b.segno.last_context.size() == 1);
-    CHECK(!has_fb(album_ways(t, a)) && !has_fb(artist_ways(t, {.id = "r-Tessel", .album_count = 3})) && !has_fb(playlist_ways(t, {.id = "p1", .song_count = 3})));
-}
-
 TEST(menu_queue_changed, "FB-UI-05, REQ-QUE-02: a menu of the queue does nothing once another list has come into its place") {
     queue_bench b;
     const menu m = b.at(b.row(2));

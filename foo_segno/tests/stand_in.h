@@ -28,8 +28,6 @@ public:
     int count(std::string_view start) const;
     void tell(segno::change c);
     std::optional<std::array<float, 4>> sound_levels;
-    bool with_foobar_context = false;
-    std::vector<segno::foobar_item> last_context;
 
     std::vector<segno::album> all;
     segno::live now;
@@ -110,11 +108,6 @@ public:
     float volume() const override { return m_volume; }
     void set_volume(float v) override { m_volume = v; }
     segno::foobar_menus foobar_menus() override;
-    std::optional<segno::menu_item> foobar_context_menu(const std::vector<segno::foobar_item>& items) override {
-        last_context = items;
-        if (!with_foobar_context || items.empty()) return {};
-        return segno::menu_item{.words = L"foobar2000", .more = {{.words = L"Properties", .run = [this] { done.push_back("foobar properties"); }}}};
-    }
     bool levels(std::array<float, 4>& out) const override {
         if (!sound_levels) return false;
         out = *sound_levels;

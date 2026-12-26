@@ -19,20 +19,12 @@ struct foobar_menus {
     std::vector<uint32_t> picture; // foobar2000's sign, as in menu_item
 };
 
-// What foobar2000 needs to build a context menu for a song, an album or an artist.
-struct foobar_item {
-    std::string path;
-    std::wstring title, artist, album, album_artist;
-    int track = 0, disc = 0, year = 0;
-    int64_t duration = 0;
-};
-
 enum class change {
     connection,
     live,    // the queue, the song, playing or paused; not the place that moves on
     library, // what a visible page shows may be different: ask for it again
     rating,  // rated() has the album
-    notice,  // notice() has the line for the user
+    notice,  // notice() has the line for the use
     volume,  // volume() is different
     queues,  // earlier_queues() is different
 };
@@ -42,7 +34,7 @@ template <class T>
 struct answer {
     std::optional<T> value;
     bool gone = false;
-    bool beginning = false; // of a long list: all of it, or that it could not be had, comes with a second answer
+    bool beginning = false; // of a long list: all of it, or that it could not be had, comes with a second answe
 };
 template <class T>
 using done = std::function<void(answer<T>)>;
@@ -169,7 +161,6 @@ public:
     virtual float volume() const = 0; // 0 to 1, as its own slider shows it
     virtual void set_volume(float) = 0;
     virtual segno::foobar_menus foobar_menus() = 0;
-    virtual std::optional<menu_item> foobar_context_menu(const std::vector<foobar_item>&) { return {}; }
     virtual bool levels(std::array<float, 4>&) const { return false; } // four bands of the sound that plays here, 0 to 1
 };
 

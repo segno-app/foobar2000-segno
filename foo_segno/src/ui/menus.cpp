@@ -56,36 +56,7 @@ menu_item rating(service& s, const std::string& id, int now) {
     return all;
 }
 
-foobar_item foobar_of(const song& s) {
-    return {.path = "segno://song/" + s.id, .title = s.title, .artist = s.artist_name, .album = s.album_name,
-        .album_artist = s.album_artist.empty() ? s.artist_name : s.album_artist, .track = s.track, .disc = s.disc, .year = s.year, .duration = s.duration};
-}
-
-std::vector<foobar_item> foobar_of_album(const album& a, std::span<const song> songs) {
-    std::vector<foobar_item> out;
-    if (!songs.empty()) {
-        out.reserve(songs.size());
-        for (const song& s : songs) out.push_back(foobar_of(s));
-        return out;
-    }
-    if (!a.id.empty()) out.push_back({.path = "segno://album/" + a.id, .title = a.name, .artist = a.artist_name, .album = a.name, .album_artist = a.artist_name, .year = year_of(a), .duration = a.duration});
-    return out;
-}
-
-std::vector<foobar_item> foobar_of_artist(const artist& a) {
-    if (a.id.empty()) return {};
-    return {{.path = "segno://artist/" + a.id, .title = a.name, .artist = a.name, .album_artist = a.name}};
-}
-
-void append_foobar(menu& m, service& s, const std::vector<foobar_item>& items) {
-    if (items.empty()) return;
-    if (auto sub = s.foobar_context_menu(items); sub && !sub->more.empty()) {
-        if (!m.empty() && !m.back().words.empty()) m.push_back({});
-        m.push_back(std::move(*sub));
-    }
-}
-
-menu of_album(const page_tools& t, const album& a, bool to_album, bool to_artist, bool with_rating = true, std::span<const song> songs = {}) {
+menu of_album(const page_tools& t, const album& a, bool to_album, bool to_artist, bool with_rating = true) {
     auto& s = t.segno;
     const service::album_id id{a.id};
     menu m;
@@ -99,7 +70,6 @@ menu of_album(const page_tools& t, const album& a, bool to_album, bool to_artist
         if (to_album) m.push_back(show_album(t, a));
         if (to_artist && !artist.empty()) m.push_back(show_artist(t, artist, a.artist_name));
     }
-    append_foobar(m, s, foobar_of_album(a, songs));
     return m;
 }
 
@@ -116,17 +86,14 @@ question delete_playlist(const page_tools& t, const playlist& l) {
 
 } // namespace
 
-menu album_menu(const page_tools& t, const album& a, bool to_artist, std::span<const song> songs) { return of_album(t, a, false, to_artist, true, songs); }
+menu album_menu(const page_tools& t, const album& a, bool to_artist) { return of_album(t, a, false, to_artist); }
 
 menu playing_menu(const page_tools& t) {
     const auto& l = t.segno.live();
     const auto& now = l.now;
     if (!now || now->album_id.empty()) return {};
-    std::vector<song> songs;
-    if (l.current >= 0 && l.current < static_cast<int>(l.entries.size()) && l.entries[static_cast<size_t>(l.current)].song)
-        songs.push_back(*l.entries[static_cast<size_t>(l.current)].song);
     return of_album(t, {.id = now->album_id, .name = now->album, .artist_name = now->artist, .by = {{now->artist, now->artist_id}}, .year = now->year,
-        .cover = now->cover, .rating = now->album_rating}, true, true, album_plays(l), songs);
+        .cover = now->cover, .rating = now->album_rating}, true, true, album_plays(l));
 }
 
 menu artist_menu(const page_tools& t, const artist& a) {
@@ -134,7 +101,6 @@ menu artist_menu(const page_tools& t, const artist& a) {
     add_best(m, t, a);
     m.push_back(entry(L"Shuffle", sign_shuffle, play_artist(t, a, service::artist_order::discography, true)));
     add_artist_to_queue(m, t, a);
-    append_foobar(m, t.segno, foobar_of_artist(a));
     return m;
 }
 
@@ -180,14 +146,11 @@ menu album_ways(const page_tools& t, const album& a) {
 menu song_menu(const page_tools& t, const std::vector<const song*>& songs, std::function<void()> play, bool to_album) {
     if (songs.empty()) return {};
     service::song_ids ids;
-    std::vector<foobar_item> items;
-    items.reserve(songs.size());
-    for (const song* one : songs) ids.ids.push_back(one->id), items.push_back(foobar_of(*one));
+    for (const song* one : songs) ids.ids.push_back(one->id);
     menu m;
     if (songs.size() > 1) {
         const auto count = count_of(static_cast<int>(songs.size()), L"song");
         add_queue(m, t.segno, ids, L"Play " + count + L" next", L"Add " + count + L" to queue");
-        append_foobar(m, t.segno, items);
         return m;
     }
     m.push_back(entry(L"Play", sign_play, std::move(play)));
@@ -198,7 +161,6 @@ menu song_menu(const page_tools& t, const std::vector<const song*>& songs, std::
     if (to_album || !artist.empty()) m.push_back({});
     if (to_album) m.push_back(show_album(t, album_of(s)));
     if (!artist.empty()) m.push_back(show_artist(t, artist, s.artist_name));
-    append_foobar(m, t.segno, items);
     return m;
 }
 
@@ -238,10 +200,6 @@ menu queue_menu(const page_tools& t, const song_list& list, size_t line) {
     }
     m.push_back({.words = !of.is_song() ? L"Remove album from queue" : rows.size() > 1 ? L"Remove " + count_of(static_cast<int>(rows.size()), L"song") + L" from queue" : L"Remove from queue",
         .run = here([&s, rows, edit, life = t.alive] { s.remove_rows(rows, life, edit); }), .keys = of.is_song() ? L"Del" : L"", .sign = sign_remove});
-    std::vector<foobar_item> items;
-    for (const auto& row : rows)
-        if (row.index < s.live().entries.size() && s.live().entries[row.index].song) items.push_back(foobar_of(*s.live().entries[row.index].song));
-    append_foobar(m, s, items);
     return m;
 }
 

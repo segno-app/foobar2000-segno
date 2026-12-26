@@ -21,7 +21,6 @@ public:
     virtual float volume() const = 0;                    // as service has them
     virtual void set_volume(float) = 0;
     virtual foobar_menus menus() = 0;
-    virtual std::optional<menu_item> context_menu(const std::vector<foobar_item>&) { return {}; }
     virtual bool levels(std::array<float, 4>&) const { return false; }
     // A question that holds up nothing; yes on the UI thread, for OK only. Enter and Esc mean Cancel.
     virtual void ask(const wchar_t* title, const wchar_t* text, std::function<void()> yes) = 0;
@@ -122,7 +121,6 @@ public:
     float volume() const override { return m_host.volume(); }
     void set_volume(float v) override { m_host.set_volume(v); }
     segno::foobar_menus foobar_menus() override { return m_host.menus(); }
-    std::optional<menu_item> foobar_context_menu(const std::vector<foobar_item>& items) override { return m_host.context_menu(items); }
     bool levels(std::array<float, 4>& out) const override;
 
 private:
@@ -193,14 +191,14 @@ private:
         told then;
     };
     std::map<uint64_t, waiting_told> m_told; // by the number of the press
-    std::map<uint64_t, std::function<void(outcome)>> m_changes; // what change_there() waits for
+    std::map<uint64_t, std::function<void(outcome)>> m_changes; // what change_there() waits fo
     uint64_t m_change = 0;
     outcome m_why = outcome::refused; // what the last notice said, for the press that failed with it
 
     segno::live m_live;
     std::vector<earlier_queue> m_earlier;
     std::map<std::string, std::wstring> m_dj_names;
-    std::string m_dj_asked; // the one whose name was asked for
+    std::string m_dj_asked; // the one whose name was asked fo
     struct disliked_album {
         dislike what;
         std::wstring album, dj;
