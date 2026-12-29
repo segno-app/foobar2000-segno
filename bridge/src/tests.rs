@@ -558,7 +558,7 @@ fn a_slow_end_still_revokes() {
 #[test]
 fn presses_go_to_segno() {
     let segno = Segno::new();
-    let done = json!({ "liveRevision": 43 });
+    let done = json!({ "live": view() });
     segno.gives("POST live/command", &done);
     let component = Component::online("presses", &segno);
     let cases = [
@@ -697,9 +697,14 @@ fn has_songs(segno: &Segno) {
     segno.gives("GET queues/q_1?include=songs", &with_songs);
     segno.gives(
         "PATCH live/playback",
-        &json!({ "liveRevision": 43, "serverTime": "2026-12-22T04:00:00.200Z" }),
+        &json!({
+            "liveRevision": 43,
+            "itemsVersion": 7,
+            "serverTime": "2026-12-22T04:00:00.200Z",
+            "expiresAt": "2026-12-22T04:01:10.000Z"
+        }),
     );
-    segno.gives("POST plays", &json!({ "accepted": 1 }));
+    segno.gives("POST plays", &json!({ "accepted": ["pi_1"], "rejected": [] }));
     segno.answers("GET songs/so_1/stream", whole("200 OK", "etag: \"one\"\r\n", "0123456789"));
     segno.answers("GET songs/so_2/stream", Answer::Never);
 }
@@ -899,7 +904,7 @@ fn a_press_says_what_became_of_it() {
         assert_eq!(pressed["press"], number, "{press}");
         (number, pressed["outcome"].clone())
     };
-    segno.gives("POST live/command", &view());
+    segno.gives("POST live/command", &json!({ "live": view() }));
     let shuffle = json!({ "press": "shuffle", "on": true });
     assert_eq!(becomes(&shuffle), (1, "done".into()));
     segno.answers("POST live/command", whole("409 No", "", r#"{"code":"end_of_queue"}"#));
@@ -915,7 +920,7 @@ fn a_press_says_what_became_of_it() {
 #[test]
 fn an_album_goes_into_the_queue_with_its_songs() {
     let segno = Segno::new();
-    segno.gives("POST live/command", &view());
+    segno.gives("POST live/command", &json!({ "live": view() }));
     segno.gives(
         "GET albums/al_1?include=songs",
         &json!({ "album": { "id": "al_1" }, "songs": [{ "id": "so_8" }, { "id": "so_9" }] }),

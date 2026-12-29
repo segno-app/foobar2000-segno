@@ -96,7 +96,7 @@ TEST(what_the_bridge_writes_about_the_queue, "every member of the bridge's updat
     const auto rated = update_of<rated_update>(all.at("rated"));
     CHECK(rated.album_id == "al_1" && rated.rating == 4);
     const auto notice = update_of<notice_update>(all.at("notice"));
-    CHECK(notice.text == L"The queue changed meanwhile" && notice.why == outcome::changed && notice.disliked.empty());
+    CHECK(notice.text == L"The queue changed meanwhile, so nothing was done" && notice.why == outcome::changed && notice.disliked.empty());
     all.at("notice").at("notice") = "disliked";
     all.at("notice").at("about") = "al_1";
     CHECK(update_of<notice_update>(all.at("notice")).disliked == "al_1");

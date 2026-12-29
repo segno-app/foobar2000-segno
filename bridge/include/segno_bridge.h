@@ -79,15 +79,16 @@ typedef struct segno_callbacks {
      *     they move on.
      *     queue: null or { id, name, items: [song id], albumIds: [album id or null], currentIndex,
      *            state: "playing" | "paused" | "stopped", finished, shuffle, repeat: "off" | "all" | "one",
-     *            station (a DJ's id), playlistId, lease: null or the device that plays { deviceId, deviceName },
+     *            station (a DJ's id), playlistId,
      *            now: null or { songId, title, artistName, artistId, albumId, albumName, year, cover, durationMs,
      *                 albumRating } }
+     *     activePlayer: null or the device that plays { deviceId, deviceName, expiresAt }
      *     endOfQueue: the DJ that goes on after the last song, { stationId, name }
      *     nowPlayingAlbumId
      *     blocks: the songs of one album that show as a block, [{ start, count }]
      *     playOn: the choices of Play On in their order, [{ deviceId, deviceName, appName, kind, isHolder }]
      *     movingTo: the id of the device that the music is on its way to
-     *     lost: the other device that Segno lost while it played, { deviceId, deviceName, kind }
+     *     lost: null (kept for wire compatibility; Connect v2 does not report dropped leases)
      *     place: { ms, running, durationMs }
      *     here: what this computer plays, a moment ahead of the queue:
      *           { index, songId, playing, ms, running, durationMs, gainDb, gainOf: "album" | "song" | "none" }
@@ -218,7 +219,7 @@ bool segno_start(segno_bridge* bridge, const char* sign_in);
  * { "ask": "saveQueue", name, queueId }
  *     the new playlist
  * { "ask": "deletePlaylist", id, version }
- *     { deleted }. False: it is another version by now.
+ *     { deleted }. True when deleted (Connect v2 playlist deletion is last-write-wins).
  * { "ask": "server" }
  *     { name, version }, for About
  * { "ask": "waveform", songId }

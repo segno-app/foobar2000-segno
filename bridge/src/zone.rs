@@ -1,6 +1,7 @@
 //! The user's time zone, for the headings of dates (REQ-BRW-03).
 #![allow(unsafe_code)]
 
+#[cfg(not(windows))]
 use segno_client::api::Time;
 
 #[cfg(not(windows))]
