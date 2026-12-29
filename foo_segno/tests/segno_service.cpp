@@ -178,6 +178,7 @@ struct stage {
 
 json live_json(const std::vector<std::string>& items, int current, json here = nullptr, const char* holder = "de_here") {
     return {{"type", "live"},
+            {"activePlayer", {{"deviceId", holder}, {"deviceName", "Kitchen"}, {"expiresAt", "2026-12-22T04:01:10.000Z"}}},
             {"queue",
              {{"id", "qu"},
               {"name", nullptr},
@@ -187,7 +188,6 @@ json live_json(const std::vector<std::string>& items, int current, json here = n
               {"state", "playing"},
               {"shuffle", false},
               {"repeat", "off"},
-              {"lease", {{"deviceId", holder}, {"deviceName", "Kitchen"}}},
               {"now",
                {{"songId", items[static_cast<size_t>(current)]},
                 {"title", "One"},
@@ -757,7 +757,7 @@ TEST(where_the_music_plays,
     CHECK(l.devices.size() == 2 && l.devices[0].here && l.devices[0].kind == device_kind::desktop);
     CHECK(!l.devices[1].here && l.devices[1].plays);
     CHECK(l.elsewhere == L"Kitchen" && l.elsewhere_kind == device_kind::phone && l.moving_to == "de_here" && !l.lost);
-    live["queue"]["lease"] = nullptr;
+    live["activePlayer"] = nullptr;
     live["lost"] = {{"deviceId", "de_phone"}, {"deviceName", "Kitchen"}, {"kind", "phone"}};
     s.update(live);
     CHECK(l.lost && l.lost->name == L"Kitchen" && l.lost->kind == device_kind::phone && l.elsewhere.empty());

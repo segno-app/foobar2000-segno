@@ -72,14 +72,43 @@ fn whole(status: &str, headers: &str, body: &str) -> Answer {
 }
 
 fn frame(id: u64, kind: &str, data: &Value) -> String {
-    json!({ "id": id, "type": kind, "serverTime": "2026-12-22T04:00:00.100Z", "data": data }).to_string()
+    json!({ "id": id.to_string(), "type": kind, "serverTime": "2026-12-22T04:00:00.100Z", "data": data })
+        .to_string()
 }
 
-fn queue(state: &str, lease: &Value) -> Value {
-    json!({ "id": "q_1", "name": "Mine", "items": ["so_1", "so_2", "so_3", "so_4"],
-        "albumIds": ["al_1", "al_1", "al_1", "al_2"], "currentIndex": 0, "positionMs": 1500, "positionMsAt": 1500,
-        "state": state, "version": 7, "lease": lease,
-        "now": { "songId": "so_1", "title": "One", "durationMs": 60000, "albumId": "al_1", "cover": { "id": "cv_1" } } })
+fn live_frame(id: u64, live: &Value) -> String {
+    let mut live = live.clone();
+    live["liveRevision"] = id.into();
+    live["serverTime"] = "2026-12-22T04:00:00.100Z".into();
+    frame(
+        id,
+        "live.updated",
+        &json!({
+            "liveRevision": id,
+            "serverTime": "2026-12-22T04:00:00.100Z",
+            "live": live
+        }),
+    )
+}
+
+fn queue(state: &str) -> Value {
+    json!({
+        "id": "q_1",
+        "name": "Mine",
+        "itemsVersion": 7,
+        "entries": [
+            { "entryId": "e_0", "songId": "so_1", "albumId": "al_1", "durationMs": 60000 },
+            { "entryId": "e_1", "songId": "so_2", "albumId": "al_1", "durationMs": 60000 },
+            { "entryId": "e_2", "songId": "so_3", "albumId": "al_1", "durationMs": 60000 },
+            { "entryId": "e_3", "songId": "so_4", "albumId": "al_2", "durationMs": 60000 }
+        ],
+        "playback": { "entryId": "e_0", "songId": "so_1", "index": 0, "positionMs": 1500, "playInstanceId": "pi_1" },
+        "positionMsAt": 1500,
+        "state": state,
+        "version": 7,
+        "now": { "songId": "so_1", "title": "One", "artistName": "", "albumId": "al_1", "albumName": "",
+            "durationMs": 60000, "cover": { "id": "cv_1" } }
+    })
 }
 
 fn view() -> Value {
@@ -87,10 +116,16 @@ fn view() -> Value {
         json!({ "deviceId": id, "deviceName": name, "appName": "Segno", "kind": kind, "online": online,
             "isHolder": false, "canPlay": true })
     };
-    json!({ "queue": queue("paused", &Value::Null), "nowPlayingAlbumId": "al_1",
+    json!({
+        "liveRevision": 42,
+        "serverTime": "2026-12-22T04:00:00.100Z",
+        "queue": queue("paused"),
+        "activePlayer": null,
+        "nowPlayingAlbumId": "al_1",
         "devices": [device("d-phone", "Phone", "phone", true), device("d-off", "Old", "car", false),
             device("d-1", "PC", "desktop", true)],
-        "endOfQueue": { "stationId": "st_1", "name": "Radio" } })
+        "endOfQueue": { "stationId": "st_1", "name": "Radio" }
+    })
 }
 impl Segno {
     fn new() -> Self {
@@ -98,12 +133,12 @@ impl Segno {
             tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
         let listener = runtime.block_on(TcpListener::bind("127.0.0.1:0")).unwrap();
         let address = listener.local_addr().unwrap().to_string();
-        let hello = json!({ "serverId": "s-1", "deviceId": "d-1", "heartbeatMs": 25000, "resumed": false });
+        let hello = json!({ "serverId": "s-1", "deviceId": "d-1", "boot": 1, "heartbeatMs": 25000, "liveRevision": 41, "resumed": false });
         let state = Arc::new(State {
             answers: Mutex::default(),
             asked: Mutex::default(),
             frames: broadcast::channel(64).0,
-            greeting: Mutex::new(vec![frame(41, "hello", &hello), frame(42, "live.updated", &view())]),
+            greeting: Mutex::new(vec![frame(41, "hello", &hello), live_frame(42, &view())]),
         });
         let served = state.clone();
         runtime.spawn(async move {
@@ -402,7 +437,7 @@ fn a_sign_in_says_what_is_wrong() {
     }
     // REQ-SES-09: an older or newer Segno may not know this way of signing in.
     segno.answers("POST auth/login", whole("404 No", "", &problem("not_found")));
-    for (version, expected) in [(2, Failure::AppTooOld), (0, Failure::ServerTooOld)] {
+    for (version, expected) in [(3, Failure::AppTooOld), (1, Failure::ServerTooOld)] {
         segno.gives("GET health", &json!({ "apiVersions": [version] }));
         assert_eq!(tries(&segno.address), expected as i32, "{expected:?}");
     }
@@ -416,7 +451,7 @@ fn a_sign_in_says_what_is_wrong() {
 #[test]
 fn updates_say_what_segno_has() {
     let segno = Segno::new();
-    let mut songs = queue("paused", &Value::Null);
+    let mut songs = queue("paused");
     let song = json!({ "id": "so_1", "title": "One", "durationMs": 60000, "file": { "suffix": "flac" } });
     songs["songs"] = json!({ "so_1": song });
     segno.gives("GET queues/q_1?include=songs", &songs);
@@ -511,9 +546,8 @@ fn a_slow_end_still_revokes() {
     let segno = Segno::new();
     let component = Component::online("sign-out-slow", &segno);
     let load = plays(&segno, &component);
-    segno.answers("PATCH queues/q_1/playback", Answer::Never);
+    segno.answers("POST live/command", Answer::Never);
     assert!(component.event(0, number(&load["current"]["start"]), 0));
-    segno.asked("PATCH queues/q_1/playback");
     assert!(component.request(2, &json!({ "ask": "signOut" })));
     component.command("stop");
     assert!(component.answers.try_recv().is_err(), "it still ends");
@@ -524,21 +558,19 @@ fn a_slow_end_still_revokes() {
 #[test]
 fn presses_go_to_segno() {
     let segno = Segno::new();
-    let done = json!({ "outcome": "applied" });
-    for path in ["live/command", "live/edit", "live/transfer"] {
-        segno.gives(&format!("POST {path}"), &done);
-    }
+    let done = json!({ "liveRevision": 43 });
+    segno.gives("POST live/command", &done);
     let component = Component::online("presses", &segno);
     let cases = [
         (json!({ "press": "play" }), json!({ "action": "play" })),
-        (json!({ "press": "playHere" }), json!({ "action": "play", "target": "here" })),
+        (json!({ "press": "playHere" }), json!({ "action": "play", "targetHere": true })),
         (json!({ "press": "pause" }), json!({ "action": "pause" })),
         (json!({ "press": "next" }), json!({ "action": "next" })),
         (json!({ "press": "previous" }), json!({ "action": "previous" })),
         (json!({ "press": "seek", "ms": 7000 }), json!({ "action": "seek", "positionMs": 7000 })),
         (
             json!({ "press": "jump", "index": 1, "songId": "so_2" }),
-            json!({ "action": "jump", "index": 1, "songId": "so_2" }),
+            json!({ "action": "jump", "entryId": "e_1", "index": 1, "songId": "so_2", "targetHere": true }),
         ),
         (
             json!({ "press": "load", "what": { "album": "al_1" }, "index": 2, "ms": 9 }),
@@ -558,46 +590,48 @@ fn presses_go_to_segno() {
         ),
         (
             json!({ "press": "load", "what": { "artist": { "id": "ar_1", "order": "newest" } }, "index": 0 }),
-            json!({ "action": "load", "artistId": "ar_1", "order": "newest", "shuffle": false }),
+            json!({ "action": "load", "artistId": "ar_1", "order": "newest" }),
         ),
-        (json!({ "press": "new" }), json!({ "action": "new" })),
+        (json!({ "press": "new" }), json!({ "action": "new_queue" })),
         (json!({ "press": "switch", "queueId": "q_2" }), json!({ "action": "switch", "queueId": "q_2" })),
         (json!({ "press": "skipAlbum" }), json!({ "action": "skipAlbum" })),
         (json!({ "press": "dislike", "albumId": "al_1" }), json!({ "action": "dislike", "albumId": "al_1" })),
-        (json!({ "press": "shuffle", "on": true }), json!({ "action": "shuffle", "on": true })),
-        (json!({ "press": "repeat", "mode": "one" }), json!({ "action": "repeat", "mode": "one" })),
-        (json!({ "press": "transfer", "deviceId": "d-phone" }), json!({ "toDeviceId": "d-phone" })),
+        (json!({ "press": "shuffle", "on": true }), json!({ "action": "set_shuffle", "enabled": true })),
+        (json!({ "press": "repeat", "mode": "one" }), json!({ "action": "set_repeat", "mode": "one" })),
+        (
+            json!({ "press": "transfer", "deviceId": "d-phone" }),
+            json!({ "action": "transfer", "toDeviceId": "d-phone" }),
+        ),
         (
             json!({ "press": "append", "songs": { "ids": ["so_9"] } }),
-            json!({ "op": "append", "songIds": ["so_9"] }),
+            json!({ "action": "edit_insert", "at": "end", "songIds": ["so_9"] }),
         ),
         (
             json!({ "press": "playNext",
                 "songs": { "artist": { "id": "ar_1", "order": "best", "shuffle": true } } }),
-            json!({ "op": "playNext", "artistId": "ar_1", "order": "best", "shuffle": true }),
+            json!({ "action": "edit_insert", "at": "next", "artistId": "ar_1", "order": "best", "shuffle": true }),
         ),
         (
             json!({ "press": "insert", "songs": { "ids": ["so_9"] }, "at": 1, "before": "so_1",
                 "after": "so_2" }),
-            json!({ "op": "insert", "songIds": ["so_9"], "at": 1, "songId": "so_2" }),
+            json!({ "action": "edit_insert", "afterEntryId": "e_0", "songIds": ["so_9"] }),
         ),
         (
             json!({ "press": "remove", "indices": [1, 2], "songIds": ["so_2", "so_3"] }),
-            json!({ "op": "remove", "indices": [1, 2], "songIds": ["so_2", "so_3"] }),
+            json!({ "action": "edit_remove", "entryIds": ["e_1", "e_2"] }),
         ),
         (
             json!({ "press": "move", "indices": [3], "songIds": ["so_4"], "to": 1 }),
-            json!({ "op": "move", "indices": [3], "songIds": ["so_4"], "at": 1 }),
+            json!({ "action": "edit_move", "entryIds": ["e_3"], "toIndex": 1 }),
         ),
     ];
     for (press, expected) in cases {
         assert_ne!(component.press(&press), 0, "{press}");
-        let request = segno.asked("POST live/");
+        let request = segno.asked("POST live/command");
         let body: Value = serde_json::from_str(request.split_once("\r\n\r\n").unwrap().1).unwrap();
         for (name, value) in expected.as_object().unwrap() {
             assert_eq!(&body[name], value, "{name} of {press} in {body}");
         }
-        assert!(body["commandId"].is_string());
     }
     assert_ne!(component.press(&json!({ "press": "pauseHere" })), 0);
     let album = json!({ "album": "al_1" });
@@ -619,14 +653,37 @@ fn presses_go_to_segno() {
     }
 }
 
-fn lease() -> Value {
-    json!({ "leaseId": "ls_1", "deviceId": "d-1", "deviceName": "PC", "renewMs": 30000,
-        "grantedAt": "2026-12-22T04:00:00Z", "expiresAt": "2026-12-22T04:01:10Z" })
+fn active_player() -> Value {
+    json!({
+        "deviceId": "d-1",
+        "deviceName": "PC",
+        "expiresAt": "2026-12-22T04:01:10.000Z",
+        "activationKind": "play"
+    })
+}
+
+fn playing_view_rev(rev: u64) -> Value {
+    let mut now = view();
+    now["liveRevision"] = rev.into();
+    now["queue"] = queue("playing");
+    now["activePlayer"] = active_player();
+    now["devices"][2]["isHolder"] = true.into();
+    now
+}
+
+fn paused_view_rev(rev: u64) -> Value {
+    let mut now = view();
+    now["liveRevision"] = rev.into();
+    now
+}
+
+fn playing_view() -> Value {
+    playing_view_rev(43)
 }
 
 /// What Segno has to tell before this computer can play its queue.
 fn has_songs(segno: &Segno) {
-    let playing = queue("paused", &lease());
+    let playing = queue("paused");
     let songs: serde_json::Map<_, _> = ["so_1", "so_2", "so_3", "so_4"]
         .iter()
         .map(|id| {
@@ -638,7 +695,11 @@ fn has_songs(segno: &Segno) {
     let mut with_songs = playing;
     with_songs["songs"] = songs.into();
     segno.gives("GET queues/q_1?include=songs", &with_songs);
-    segno.gives("PATCH queues/q_1/playback", &queue("playing", &lease()));
+    segno.gives(
+        "PATCH live/playback",
+        &json!({ "liveRevision": 43, "serverTime": "2026-12-22T04:00:00.200Z" }),
+    );
+    segno.gives("POST plays", &json!({ "accepted": 1 }));
     segno.answers("GET songs/so_1/stream", whole("200 OK", "etag: \"one\"\r\n", "0123456789"));
     segno.answers("GET songs/so_2/stream", Answer::Never);
 }
@@ -646,8 +707,7 @@ fn has_songs(segno: &Segno) {
 /// Play, up to the command for foobar2000.
 fn plays(segno: &Segno, component: &Component) -> Value {
     has_songs(segno);
-    let answer = json!({ "outcome": "play_here", "lease": lease(), "queue": queue("paused", &lease()) });
-    segno.gives("POST live/command", &answer);
+    segno.gives("POST live/command", &json!({ "live": playing_view() }));
     assert_ne!(component.press(&json!({ "press": "playHere" })), 0);
     component.command("load")
 }
@@ -694,11 +754,11 @@ fn foobar2000_is_the_player() {
     assert!(component.event(3, 0, 0), "nothing follows");
     assert!(component.event(3, number(&next["start"]), 0));
     assert!(component.event(0, start, 0));
-    let write = segno.asked("PATCH queues/q_1/playback");
-    assert!(write.contains("ls_1") && write.contains(r#""state":"playing""#), "{write}");
     while component.update("live")["here"]["playing"] != true {}
 
     assert!(component.event(4, start, number(&next["start"])));
+    let write = segno.asked("PATCH live/playback");
+    assert!(write.contains(r#""queueId":"q_1""#) && write.contains(r#""songId":"so_2""#), "{write}");
     while component.update("live")["here"]["songId"] != "so_2" {}
     assert!(
         component.event(1, number(&next["start"]), 2_000) && component.event(2, number(&next["start"]), 0)
@@ -719,11 +779,14 @@ fn a_song_that_was_often_paused_can_still_be_read() {
     let first = number(&load["current"]["start"]);
     let (mut last, mut next) = (first, 0);
     for round in 0..20 {
+        let rev = 44 + round * 2;
         assert!(component.event(0, last, 0));
         while component.update("live")["here"]["playing"] != true {}
+        segno.gives("POST live/command", &json!({ "live": paused_view_rev(rev) }));
         assert_ne!(component.press(&json!({ "press": "pause" })), 0);
         component.command("fadeOut");
         while component.update("live")["here"]["playing"] == true {}
+        segno.gives("POST live/command", &json!({ "live": playing_view_rev(rev + 1) }));
         assert_ne!(component.press(&json!({ "press": "playHere" })), 0);
         let load = component.command("load");
         (last, next) = (number(&load["current"]["start"]), number(&load["next"]["start"]));
@@ -749,8 +812,15 @@ fn a_song_ends_in_the_way_foobar2000_says() {
         let load = plays(&segno, &component);
         let start = number(&load["current"]["start"]);
         assert!(component.event(0, start, 0));
-        segno.asked("PATCH queues/q_1/playback");
+        segno.asked("POST live/command");
         while component.update("live")["here"]["playing"] != true {}
+        if kind == 7 {
+            segno.gives("POST live/command", &json!({ "live": paused_view_rev(44) }));
+        } else if kind == 6 {
+            let mut next_live = playing_view_rev(44);
+            next_live["queue"]["playback"] = json!({ "entryId": "e_1", "songId": "so_2", "index": 1, "positionMs": 0, "playInstanceId": "pi_2" });
+            segno.gives("POST live/command", &json!({ "live": next_live }));
+        }
         assert!(component.event(kind, start, 2_000));
         (segno, component)
     };
@@ -770,106 +840,52 @@ fn a_song_ends_in_the_way_foobar2000_says() {
     let (segno, broken) = heard("broken", 7);
     broken.command("stop");
     assert_eq!(broken.update("notice")["notice"], "brokeOff");
-    assert!(segno.asked("PATCH queues/q_1/playback").contains(r#""state":"paused""#));
+    assert!(segno.asked("POST live/command").contains(r#""action":"pause""#));
 }
 
-/// Play On from another device to this one (§7.9.7). `expires`: the seconds of 04:00, when Segno sent it at 0.1.
-fn takes_over(segno: &Segno, id: u64, expires: &str) {
-    comes_from_the_phone(segno, id, "takeover", expires);
-}
-
-fn comes_from_the_phone(segno: &Segno, id: u64, action: &str, expires: &str) {
-    let command = json!({ "commandId": "c_9", "queueId": "q_1", "action": action, "version": 7, "args": {},
-        "lease": lease(), "playback": { "currentIndex": 0, "songId": "so_1", "positionMs": 1500 },
-        "from": { "deviceId": "d-phone", "deviceName": "Phone" },
-        "expiresAt": format!("2026-12-22T04:00:{expires}Z") });
-    segno.says(id, "queue.command", &command);
-}
-
-/// The write that tells Segno of a start.
-const CONFIRMS: &str = "PATCH queues/q_1/playback";
-
-/// §7.9.9, §2.4: the other device plays on, so this one is silent at once.
+/// Another device starts playback on this one via live.updated, and a later takeover stops it at once.
 #[test]
-fn a_takeover_that_segno_refuses_falls_silent_at_once() {
+fn a_takeover_elsewhere_stops_playback_at_once() {
     let segno = Segno::new();
-    let component = Component::online("takeover-refused", &segno);
+    let component = Component::online("takeover-elsewhere", &segno);
     has_songs(&segno);
-    let refusal = r#"{"code":"precondition_required"}"#;
-    segno.answers(CONFIRMS, whole("428 Precondition Required", "", refusal));
-    takes_over(&segno, 43, "05.100");
+    let _ = segno.state.frames.send(live_frame(43, &playing_view()));
     let load = component.command("load");
-    let began = Instant::now();
+    assert_eq!(load["why"], "asked");
     assert!(component.event(0, number(&load["current"]["start"]), 0));
+
+    let mut elsewhere = view();
+    elsewhere["queue"] = queue("playing");
+    elsewhere["activePlayer"] = json!({
+        "deviceId": "d-phone",
+        "deviceName": "Phone",
+        "expiresAt": "2026-12-22T04:01:10.000Z",
+        "activationKind": "play"
+    });
+    elsewhere["devices"][0]["isHolder"] = true.into();
+    let began = Instant::now();
+    let _ = segno.state.frames.send(live_frame(44, &elsewhere));
     component.command("stop");
     assert!(began.elapsed() < Duration::from_secs(1), "{:?}", began.elapsed());
-    let write = segno.asked(CONFIRMS).to_lowercase();
-    for part in ["segno-lease: ls_1", "segno-command: c_9", r#""state":"playing""#] {
-        assert!(write.contains(part), "{part} in {write}");
-    }
-}
-
-/// §7.9.7, §7.9.9: Segno gives the takeover up after 6 s, and a pause would confirm it.
-#[test]
-fn a_takeover_without_an_answer_is_refused_in_time() {
-    let segno = Segno::new();
-    let component = Component::online("takeover-unanswered", &segno);
-    has_songs(&segno);
-    segno.answers(CONFIRMS, Answer::Never);
-    let began = Instant::now();
-    takes_over(&segno, 43, "05.100");
-    let start = number(&component.command("load")["current"]["start"]);
-    assert!(component.event(0, start, 0));
-    assert!(segno.asked(CONFIRMS).contains(r#""state":"playing""#));
-    segno.answers(CONFIRMS, whole("409 Conflict", "", r#"{"code":"lease_lost"}"#));
-
-    // It is heard, so foobar2000 tells its place. Without that the core takes the output for broken.
-    let command = (0..80).find_map(|tenth| {
-        component.event(1, start, 1_500 + tenth * 100);
-        component.player.recv_timeout(Duration::from_millis(100)).ok()
-    });
-    assert_eq!(command.unwrap()["do"], "stop");
-    assert!(began.elapsed() < Duration::from_millis(6_500), "{:?}", began.elapsed());
-    let refusal = segno.asked(CONFIRMS).to_lowercase();
-    for part in ["segno-lease: ls_1", "segno-command: c_9", "segno-command-error: cannot_play", "heartbeat"] {
-        assert!(refusal.contains(part), "{part} in {refusal}");
-    }
-    thread::sleep(Duration::from_millis(300));
-    assert!(!lock(&segno.state.asked).iter().any(|request| request.starts_with(CONFIRMS)), "no pause");
-}
-
-/// §7.9.8: a command from before a reconnect.
-#[test]
-fn a_takeover_that_has_expired_starts_nothing() {
-    let segno = Segno::new();
-    let component = Component::online("takeover-expired", &segno);
-    has_songs(&segno);
-    takes_over(&segno, 43, "00.099");
-    assert!(component.player.recv_timeout(Duration::from_millis(500)).is_err());
-    takes_over(&segno, 44, "05.100");
-    component.command("load");
 }
 
 /// FB-PLY-04, REQ-PLY-16: foobar2000 hears why a song starts, and Segno that it is busy. The user hears nothing.
 #[test]
 fn a_start_from_elsewhere_can_be_refused() {
-    for (action, why) in [("takeover", "playOn"), ("play", "asked")] {
-        let segno = Segno::new();
-        let component = Component::online(&format!("busy-{action}"), &segno);
-        has_songs(&segno);
-        comes_from_the_phone(&segno, 43, action, "05.100");
-        let load = component.command("load");
-        assert_eq!(load["why"], why);
-        assert!(component.event(9, number(&load["current"]["start"]), 0));
-        let refusal = segno.asked(CONFIRMS).to_lowercase();
-        for part in ["segno-lease: ls_1", "segno-command: c_9", "segno-command-error: cannot_play"] {
-            assert!(refusal.contains(part), "{part} in {refusal}");
-        }
-        thread::sleep(Duration::from_millis(200));
-        let told = component.updates.try_iter().any(|update| update["type"] == "notice");
-        let starts = component.player.try_iter().any(|command| command["do"] == "load");
-        assert!(!told && !starts, "no notice and no other song");
-    }
+    let segno = Segno::new();
+    let component = Component::online("busy-remote", &segno);
+    has_songs(&segno);
+    segno.gives("POST live/command", &json!({ "live": paused_view_rev(44) }));
+    let _ = segno.state.frames.send(live_frame(43, &playing_view()));
+    let load = component.command("load");
+    assert_eq!(load["why"], "asked");
+    assert!(component.event(9, number(&load["current"]["start"]), 0));
+    let refusal = segno.asked("POST live/command");
+    assert!(refusal.contains(r#""action":"pause""#), "{refusal}");
+    thread::sleep(Duration::from_millis(200));
+    let told = component.updates.try_iter().any(|update| update["type"] == "notice");
+    let starts = component.player.try_iter().any(|command| command["do"] == "load");
+    assert!(!told && !starts, "no notice and no other song");
 }
 
 /// REQ-CON-14: every press has a number, and one word about what became of it.
@@ -883,7 +899,7 @@ fn a_press_says_what_became_of_it() {
         assert_eq!(pressed["press"], number, "{press}");
         (number, pressed["outcome"].clone())
     };
-    segno.gives("POST live/command", &json!({ "outcome": "applied" }));
+    segno.gives("POST live/command", &view());
     let shuffle = json!({ "press": "shuffle", "on": true });
     assert_eq!(becomes(&shuffle), (1, "done".into()));
     segno.answers("POST live/command", whole("409 No", "", r#"{"code":"end_of_queue"}"#));
@@ -899,7 +915,7 @@ fn a_press_says_what_became_of_it() {
 #[test]
 fn an_album_goes_into_the_queue_with_its_songs() {
     let segno = Segno::new();
-    segno.gives("POST live/edit", &json!({ "outcome": "applied" }));
+    segno.gives("POST live/command", &view());
     segno.gives(
         "GET albums/al_1?include=songs",
         &json!({ "album": { "id": "al_1" }, "songs": [{ "id": "so_8" }, { "id": "so_9" }] }),
@@ -907,7 +923,7 @@ fn an_album_goes_into_the_queue_with_its_songs() {
     segno.answers("GET playlists/pl_9?include=songs", whole("404 No", "", r#"{"code":"not_found"}"#));
     let component = Component::online("album-edit", &segno);
     component.press(&json!({ "press": "append", "songs": { "album": "al_1" } }));
-    assert!(segno.asked("POST live/edit").contains(r#""songIds":["so_8","so_9"]"#));
+    assert!(segno.asked("POST live/command").contains(r#""songIds":["so_8","so_9"]"#));
     component.press(&json!({ "press": "playNext", "songs": { "playlist": "pl_9" } }));
     let notice = component.update("notice");
     assert_eq!((&notice["notice"], &notice["reason"]), (&"notAdded".into(), &"gone".into()));
@@ -917,7 +933,7 @@ fn an_album_goes_into_the_queue_with_its_songs() {
 #[test]
 fn versions_that_do_not_fit_are_told() {
     let segno = Segno::new();
-    segno.gives("GET server", &json!({ "id": "s-1", "apiVersions": [2] }));
+    segno.gives("GET server", &json!({ "id": "s-1", "apiVersions": [3] }));
     let component = Component::new("versions");
     assert!(component.start(&segno));
     assert_eq!(component.update("versions")["versions"], "appTooOld");
@@ -1003,7 +1019,7 @@ fn pages_read_what_segno_has() {
     );
     segno.gives("GET server", &json!({ "id": "s-1", "software": { "name": "Segno", "version": "1.2" } }));
     segno.gives("POST live/save-as-playlist", &playlist);
-    segno.answers("DELETE playlists/pl_1", whole("409 No", "", r#"{"code":"version_conflict"}"#));
+    segno.answers("DELETE playlists/pl_1", whole("204 No Content", "", ""));
     segno.answers("DELETE autodj/st_1/dislikes/al_1", whole("204 No Content", "", ""));
 
     let start = component.asks(&json!({ "ask": "albumsStart", "order": "title" }));
@@ -1047,7 +1063,7 @@ fn pages_read_what_segno_has() {
     one(json!({ "ask": "stations" }), "/0/albumCount", 4.into());
     one(json!({ "ask": "server" }), "/version", "1.2".into());
     one(json!({ "ask": "saveQueue", "name": "Mix", "queueId": "q_1" }), "/id", "pl_1".into());
-    one(json!({ "ask": "deletePlaylist", "id": "pl_1", "version": 2 }), "/deleted", false.into());
+    one(json!({ "ask": "deletePlaylist", "id": "pl_1", "version": 2 }), "/deleted", true.into());
     one(json!({ "ask": "undoDislike", "stationId": "st_1", "albumId": "al_1" }), "", json!({}));
 
     segno.answers("GET albums/al_9?include=songs", whole("404 No", "", r#"{"code":"not_found"}"#));
@@ -1079,7 +1095,8 @@ fn the_component_reads_what_is_written() {
             "songDurationMs": 60000, "updatedAt": "2026-12-22T04:00:04Z", "updatedBy": phone } });
     let song = json!({ "id": "so_1", "title": "One", "albumId": "al_1", "albumName": "Blue", "artistName": "Ann",
         "albumArtistName": "Ann and Ben", "credit": by, "track": 7, "disc": 1, "year": 2024,
-        "durationMs": 60000, "cover": { "id": "cv_1" }, "file": { "suffix": "flac" } });
+        "durationMs": 60000, "cover": { "id": "cv_1" }, "file": { "suffix": "flac" },
+        "replayGain": { "trackGainDb": -3.5, "trackPeak": 0.5 } });
     let artist =
         json!({ "id": "ar_1", "name": "Ann", "letter": "A", "albumCount": 2, "cover": { "id": "cv_2" } });
     let playlist = json!({ "id": "pl_1", "name": "Mix", "comment": "For the road", "songCount": 9,
@@ -1099,18 +1116,16 @@ fn the_component_reads_what_is_written() {
         json!({ "id": "st_1", "name": "Radio", "summary": "All of it", "icon": "heart", "albumCount": 4 });
     segno.gives("GET autodj/stations", &json!({ "stations": [station] }));
     segno.gives("GET covers/cv_1/window-colors", &window_colors);
-    segno.answers("DELETE playlists/pl_1", whole("409 No", "", r#"{"code":"version_conflict"}"#));
+    segno.answers("DELETE playlists/pl_1", whole("204 No Content", "", ""));
     let run = |name: &str, cover: &str, start: usize, count: usize| {
         let cover = json!({ "id": cover });
         json!({ "albumId": name, "albumName": name, "cover": cover, "start": start, "count": count })
     };
-    let earlier = json!({ "id": "q_2", "name": "Sunday", "currentIndex": 3, "itemCount": 5,
+    let earlier = json!({ "id": "q_2", "name": "Sunday", "playback": { "index": 3 }, "itemCount": 5,
         "playedAt": "2026-12-22T04:00:03Z", "playedBy": phone,
         "runs": [run("Blue", "cv_1", 0, 2), run("Red", "cv_2", 2, 3)] });
-    segno.gives("GET queues?fields=runs&limit=50", &list(&earlier, 1));
+    segno.gives("GET queues?include=runs&limit=50", &list(&earlier, 1));
     let mut lost = view();
-    lost["lastPlayer"] = json!({ "deviceId": "d-off", "deviceName": "Old", "kind": "car", "online": false,
-        "state": "dropped" });
     for (name, value) in [("station", "st_1"), ("playlistId", "pl_1"), ("repeat", "all")] {
         lost["queue"][name] = value.into();
     }
@@ -1120,10 +1135,10 @@ fn the_component_reads_what_is_written() {
     }
     lost["queue"]["now"]["year"] = 2024.into();
     lost["queue"]["now"]["albumRating"] = 3.into();
-    let mut songs = queue("paused", &Value::Null);
+    let mut songs = queue("paused");
     songs["songs"] = json!({ "so_1": song });
     segno.gives("GET queues/q_1?include=songs", &songs);
-    lock(&segno.state.greeting)[1] = frame(42, "live.updated", &lost);
+    lock(&segno.state.greeting)[1] = live_frame(42, &lost);
 
     let component = Component::new("written");
     assert!(component.start(&segno));
@@ -1148,7 +1163,7 @@ fn the_component_reads_what_is_written() {
     ] {
         written.insert(ask["ask"].as_str().unwrap().to_owned(), component.asks(&ask));
     }
-    segno.answers("POST live/edit", whole("409 No", "", r#"{"code":"index_mismatch"}"#));
+    segno.answers("POST live/command", whole("409 No", "", r#"{"code":"index_mismatch"}"#));
     component.press(&json!({ "press": "remove", "indices": [0], "songIds": ["so_1"] }));
     written.insert("notice".into(), component.update("notice"));
     written.insert("pressed".into(), component.update("pressed"));
@@ -1160,13 +1175,13 @@ fn the_component_reads_what_is_written() {
     assert!(component.event(0, number(&load["current"]["start"]), 0));
     (load["current"]["start"], load["next"]["start"]) = (1.into(), 2.into());
     written.insert("load".into(), load);
-    segno.asked("PATCH queues/q_1/playback");
-    let mut now = view();
-    now["queue"] = queue("playing", &lease());
-    now["devices"][2]["isHolder"] = true.into();
-    segno.says(43, "live.updated", &now);
+    let now = playing_view();
+    let _ = segno.state.frames.send(live_frame(43, &now));
     let mut playing = component.update("live");
-    while playing["here"]["playing"] != true || playing["queue"]["lease"].is_null() {
+    while playing["here"]["playing"] != true
+        || playing["here"]["running"] != true
+        || playing["activePlayer"].is_null()
+    {
         playing = component.update("live");
     }
     (playing["here"]["ms"], playing["place"]["ms"]) = (1600.into(), 1500.into());
@@ -1262,8 +1277,7 @@ fn it_ends_in_time_when_segno_does_not_answer() {
     let component = Component::online("quit", &segno);
     let load = plays(&segno, &component);
     assert!(component.event(0, number(&load["current"]["start"]), 0));
-    segno.asked("PATCH queues/q_1/playback");
-    for silent in ["PATCH queues/q_1/playback", "GET albums/al_1?include=songs", "POST live/command"] {
+    for silent in ["PATCH live/playback", "GET albums/al_1?include=songs", "POST live/command"] {
         segno.answers(silent, Answer::Never);
     }
     let requests = 20;

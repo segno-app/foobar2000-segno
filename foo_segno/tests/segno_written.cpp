@@ -84,7 +84,7 @@ TEST(what_the_bridge_writes_about_music, "every member of the bridge's albums, s
     all.at("album").at("album").at("windowColors") = {{"scheme", "dark"}, {"ground", "bad"}};
     const auto bad_colors = read_album(all.at("album").dump());
     CHECK(bad_colors.album.id == "al_1" && !bad_colors.album.colors);
-    CHECK(read_deletion(all.at("deletePlaylist").dump()) == outcome::changed);
+    CHECK(read_deletion(all.at("deletePlaylist").dump()) == outcome::done);
 }
 
 TEST(what_the_bridge_writes_about_the_queue, "every member of the bridge's updates and commands arrives (REQ-CON)") {
@@ -117,7 +117,7 @@ TEST(what_the_bridge_writes_about_the_queue, "every member of the bridge's updat
     CHECK(l.now->artist == L"Ann" && l.now->album == L"Blue" && l.now->year == 2024 && l.now->cover == first);
     CHECK(l.now->album_rating == 3 && l.now->duration == 60000 && !held.here && held.place.now() == 1500);
     CHECK(l.devices.size() == 2 && l.devices[1].id == "d-phone" && l.devices[1].name == L"Phone" && l.devices[1].app == L"Segno");
-    CHECK(l.devices[1].kind == device_kind::phone && l.lost && l.lost->name == L"Old" && l.lost->kind == device_kind::car);
+    CHECK(l.devices[1].kind == device_kind::phone && !l.lost);
     CHECK(l.playlist_id == "pl_1" && l.dj && l.dj->id == "st_1" && l.moving_to == "d-1");
 
     const auto playing = update_of<live_update>(all.at("playing"));

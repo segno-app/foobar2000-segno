@@ -281,7 +281,10 @@ live_update to_live(const json& j) {
         l.state = state == "playing" ? live::state::playing : state == "paused" ? live::state::paused : live::state::stopped;
         l.repeat = repeat == "all" ? live::repeat::all : repeat == "one" ? live::repeat::one : live::repeat::off;
         l.shuffle = at(q, "shuffle");
-        if (has(q, "lease")) {
+        if (has(j, "activePlayer")) {
+            u.holder_id = at(j["activePlayer"], "deviceId");
+            u.holder_name = text(j["activePlayer"], "deviceName");
+        } else if (has(q, "lease")) {
             u.holder_id = at(q["lease"], "deviceId");
             u.holder_name = text(q["lease"], "deviceName");
         }
