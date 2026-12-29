@@ -570,7 +570,7 @@ fn presses_go_to_segno() {
         (json!({ "press": "seek", "ms": 7000 }), json!({ "action": "seek", "positionMs": 7000 })),
         (
             json!({ "press": "jump", "index": 1, "songId": "so_2" }),
-            json!({ "action": "jump", "entryId": "e_1", "index": 1, "songId": "so_2", "targetHere": true }),
+            json!({ "action": "jump", "entryId": "e_1", "index": 1, "songId": "so_2" }),
         ),
         (
             json!({ "press": "load", "what": { "album": "al_1" }, "index": 2, "ms": 9 }),
