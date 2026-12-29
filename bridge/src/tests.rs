@@ -942,6 +942,7 @@ fn versions_that_do_not_fit_are_told() {
     let component = Component::new("versions");
     assert!(component.start(&segno));
     assert_eq!(component.update("versions")["versions"], "appTooOld");
+    assert_eq!(component.update("connection")["state"], "wrongVersion");
 }
 
 /// FB-UI-03, REQ-BRW-13.
