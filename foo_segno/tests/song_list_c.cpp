@@ -26,57 +26,50 @@ struct list_c_bench : bench {
 
 } // namespace
 
-TEST(list_c_whole_queue_and_single_row_edit, "FB-UI-03: Now Playing lists the whole queue, and a cover row selects and removes only its one song") {
+TEST(list_c_current_group, "FB-UI-03: Now Playing starts at the active album and restores earlier tracks when going back") {
     list_c_bench b;
     const auto& lines = b.list().rows().lines();
     // Default queue has 10 songs of album 0 (a-red) + 8 songs of album 1 (a-23) = 18 songs total.
-    CHECK(lines.size() == 18);
-    CHECK(lines[0].of == song_line::kind::single && lines[1].of == song_line::kind::song);
-    CHECK(lines[10].of == song_line::kind::single && lines[11].of == song_line::kind::song);
-    // Row 0 is a cover row (60 high), row 1 is a number row (40 high), and selecting row 0 picks only song 0.
+    CHECK(lines.size() == 19);
+    CHECK(lines[0].of == song_line::kind::song && lines[1].of == song_line::kind::song);
+    CHECK(lines[10].of == song_line::kind::album && lines[11].of == song_line::kind::song);
+    // The current album begins with a numbered row; selecting it picks only song 0.
     const rect r0 = b.list().rows().told(0, 0).at, r1 = b.list().rows().told(0, 1).at;
-    CHECK(near_to(height(r0), measure::playing_cover_row) && near_to(height(r1), measure::song_row));
+    CHECK(near_to(height(r0), measure::song_row) && near_to(height(r1), measure::song_row));
     CHECK(b.list().rows().rows_of(0).size() == 1 && b.list().rows().rows_of(0)[0].index == 0);
+    b.segno.jump(12);
+    b.settle();
+    CHECK(lines.size() == 8 && lines.front().of == song_line::kind::song);
+    CHECK(b.list().rows().rows_of(0).front().index == 10);
+    CHECK(queue_lines(b.segno.now).size() == 20);
+    b.segno.jump(9);
+    b.settle();
+    CHECK(lines.size() == 19 && lines.front().index == 0 && lines[10].of == song_line::kind::album);
 }
 
-TEST(list_c_dancing_bars_and_states, "FB-UI-03: the four bars follow sound levels, sink on pause, stand still with animations off, and stop when remote or out of sight") {
+TEST(list_c_album_keyboard_boundaries, "FB-UI-03, REQ-QUE-02: moving a headed album crosses the current headerless album without splitting it") {
     list_c_bench b;
-    // Animations off: static heights 13, 18, 15, 10 while playing, 4 while paused.
-    b.f.step(at_once);
-    auto h = b.list().rows().bar_heights();
-    CHECK(near_to(h[0], 13.f, 0.05f) && near_to(h[1], 18.f, 0.05f) && near_to(h[2], 15.f, 0.05f) && near_to(h[3], 10.f, 0.05f));
-
-    // Sound levels drive the four bars up quickly and let them sink when paused until they rest at 4 and ask for no frames.
-    b.segno.sound_levels = std::array<float, 4>{1.f, 0.5f, 0.25f, 0.f};
-    b.go(0.2f);
-    h = b.list().rows().bar_heights();
-    CHECK(h[0] > 21.f && near_to(h[1], 13.f, 0.5f) && near_to(h[2], 8.5f, 0.5f) && near_to(h[3], 4.f, 0.1f));
-
-    b.segno.press(service::button::pause);
-    b.go(0.6f);
-    h = b.list().rows().bar_heights();
-    CHECK(near_to(h[0], 4.f, 0.05f) && near_to(h[1], 4.f, 0.05f) && near_to(h[2], 4.f, 0.05f) && near_to(h[3], 4.f, 0.05f));
-    CHECK(b.list().step({0.02f, false}) == never);
-
-    // Resume playing: asks for frames while playing row is in sight, stops asking when scrolled out of sight.
-    b.segno.press(service::button::play);
-    b.go(0.1f);
-    CHECK(b.list().step({0.02f, false}) == 0);
-    for (int i = 0; i < 30; ++i) b.list().wheel(-2);
-    b.list().step({2.f, true}), b.list().step(at_once); // let the scrollbar rest and fade out
-    CHECK(b.list().step({0.02f, false}) == never);
-
-    // Scroll back into sight: bars wake up again; then hand off to another device: bars reset to 4 and stop asking for frames.
-    for (int i = 0; i < 30; ++i) b.list().wheel(2);
-    b.list().step({2.f, true}), b.list().step(at_once);
-    CHECK(b.list().step({0.02f, false}) == 0);
-    b.segno.play_on("phone");
-    b.go(0.2f);
-    h = b.list().rows().bar_heights();
-    CHECK(near_to(h[0], 4.f, 0.05f) && b.list().step({0.02f, false}) == never);
+    auto& list = b.list();
+    list.focus(0);
+    list.choose(0, 10);
+    CHECK(list.key({.code = VK_UP, .alt = true}));
+    b.settle();
+    CHECK(b.segno.count("move 10 11 12 13 14 15 16 17 to 0") == 1);
+    CHECK(list.rows().lines().size() == 10 && list.rows().lines().front().index == 8);
 }
 
-TEST(list_c_bottom_fade_and_draw, "FB-UI-03: Now Playing draws cover rows, number rows, compilation artists, bars and the 44 px bottom fade cleanly") {
+TEST(list_c_static_playing_mark, "FB-UI-03: Now Playing playback has no animation while its list rests, locally, paused or remote") {
+    list_c_bench b;
+    CHECK(b.list().step({0.02f, false}) == never);
+    b.segno.press(service::button::pause);
+    b.settle();
+    CHECK(b.list().step({0.02f, false}) == never);
+    b.segno.play_on("phone");
+    b.settle();
+    CHECK(b.list().step({0.02f, false}) == never);
+}
+
+TEST(list_c_bottom_fade_and_draw, "FB-UI-03: Now Playing draws cover rows, number rows, compilation artists and the 44 px bottom fade cleanly") {
     list_c_bench b(900, 608);
     song comp = *b.segno.now.entries[1].song;
     comp.artist_name = L"Other Artist";
@@ -87,7 +80,7 @@ TEST(list_c_bottom_fade_and_draw, "FB-UI-03: Now Playing draws cover rows, numbe
     sheet s(900, 608);
     b.p.use(s.dc.Get());
     s.draw([&] { b.f.draw(); });
-    // Jump to row 0 (a cover row) and verify it draws with bars on the darkened cover.
+    // Jump to the first numbered row and draw its static title marker.
     b.segno.jump(0);
     b.settle();
     s.draw([&] { b.f.draw(); });

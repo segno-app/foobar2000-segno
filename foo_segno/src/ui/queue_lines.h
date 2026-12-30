@@ -12,8 +12,7 @@ std::vector<song_line> queue_lines(const live& l);
 // The song that plays is one of such an album, not one that stands alone: only then is a rating offered (FB-UI-10).
 bool album_plays(const live& l);
 
-// The whole live queue for Now Playing: a cover row wherever the album changes (or for a song without an album), and a number row
-// for the remaining songs of the same album. On a compilation a number row holds its artist in `line`.
+// The current album or group of singles and everything after it. Indices still refer to the full queue.
 std::vector<song_line> playing_lines(const live& l);
 
 // Where the first of these rows stands once they are moved into the gap before the row `gap`.

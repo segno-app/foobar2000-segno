@@ -469,7 +469,7 @@ TEST(queue_heading, "REQ-QUE-02: a heading has what any of its songs knows, the 
     CHECK(queue_lines(l).size() == 3 && queue_lines(l).front().of == song_line::kind::song);
 }
 
-TEST(queue_playing_lines, "FB-UI-03: Now Playing lists the whole queue with a cover row wherever the album changes and number rows for the rest") {
+TEST(queue_playing_lines, "FB-UI-03: Now Playing numbers its current album block, keeps pairs as singles and adds headings for other blocks") {
     using kind = song_line::kind;
     std::vector<song> songs;
     auto l = queue_of({"a", "a", "a", "b", "b", "c", "a"}, 1, songs);
@@ -484,10 +484,35 @@ TEST(queue_playing_lines, "FB-UI-03: Now Playing lists the whole queue with a co
     const auto lines = playing_lines(l);
     std::vector<kind> kinds;
     for (const auto& line : lines) kinds.push_back(line.of);
-    CHECK((kinds == std::vector{kind::single, kind::song, kind::song, kind::single, kind::song, kind::single, kind::single}));
-    CHECK(lines[0].line == L"First \x00B7 a" && lines[1].line.empty() && lines[2].line == L"Guest");
+    CHECK((kinds == std::vector{kind::song, kind::song, kind::song, kind::single, kind::single, kind::single, kind::single}));
+    CHECK(lines[0].line.empty() && lines[1].line.empty() && lines[2].line == L"Guest");
     CHECK(lines[5].line == L"Solo" && lines[6].of == kind::single && lines[6].index == 6);
+    l.current = 4;
+    const auto changed = playing_lines(l);
+    CHECK(changed.size() == 4 && changed[0].index == 3 && changed[1].index == 4);
+    CHECK(changed.front().of == kind::single && changed.back().index == 6);
+    l.current = 6;
+    CHECK(playing_lines(l).front().index == 3); // pairs and singles form one group
+    l.current = -1;
+    CHECK(playing_lines(l)[0].of == kind::album);
     CHECK(playing_lines(live{}).empty());
+}
+
+TEST(playing_context_changes, "FB-UI-03: Now Playing groups contiguous runs only and changes presentation as the playing song moves") {
+    using kind = song_line::kind;
+    std::vector<song> songs;
+    auto l = queue_of({"a", "a", "a", "b", "a", "a", "a", "", "", ""}, 1, songs);
+    auto lines = playing_lines(l);
+    CHECK(lines.size() == 11 && lines[0].of == kind::song && lines[4].of == kind::album);
+    CHECK(lines[8].of == kind::single && lines[9].of == kind::single && lines[10].of == kind::single);
+    l.current = 5;
+    lines = playing_lines(l);
+    CHECK(lines.size() == 6 && lines[0].of == kind::song && lines[0].index == 4);
+    for (const auto& line : lines)
+        if (line.is_song()) CHECK(line.song_id == l.entries[line.index].song_id);
+    l.entries.erase(l.entries.begin() + 6);
+    lines = playing_lines(l);
+    CHECK(lines.size() == 6 && lines[0].index == 3 && lines[1].of == kind::single && lines[2].of == kind::single);
 }
 
 // ---- Words ------------------------------------------------------------------------------------------------------------

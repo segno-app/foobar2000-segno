@@ -104,11 +104,8 @@ constexpr float playing_top = 40;          // from the panel's edge to the cover
 constexpr float playing_cover_most = 680, playing_cover_least = 110, playing_words_least = 340, playing_words_most = 560;
 constexpr float playing_side = 40, playing_gap = 72, playing_gap_narrow = 48, playing_narrow = 1200;
 constexpr float playing_low = 440;         // in a narrower column the song's title is smaller
-constexpr float playing_artist = 30, playing_album = 24, playing_list_gap = 14, playing_single = 52;
-constexpr float playing_cover_row = 60, playing_list_cover = 44, playing_list_corner = 5.5f, playing_list_gap_x = 14, playing_list_length = 62, playing_list_fade = 44;
-constexpr float played_cover = 0.6f;
-constexpr float bars_first = 11.5f, bars_width = 3.6f, bars_pitch = 5.8f, bars_corner = 1.6f;
-constexpr float bars_min = 4, bars_max = 22, bars_foot_number = 30, bars_foot_cover = 41, bars_up = 30, bars_down = 2.2f;
+constexpr float playing_artist = 30, playing_album = 24, playing_list_gap = 2, playing_single = 52;
+constexpr float playing_cover_row = 60, playing_list_cover = 44, playing_list_gap_x = 14, playing_list_length = 62, playing_list_fade = 44;
 constexpr float playing_row = 84;          // times, buttons and tools, between the cover and the waveform
 constexpr float playing_play = 58, playing_inner = 60, playing_outer = 112; // from Play to Previous and Next, to Shuffle and Repeat
 constexpr float playing_tool = 40, playing_tool_narrow = 32;               // from one to the next

@@ -27,7 +27,6 @@ public:
     std::vector<std::string> done;
     int count(std::string_view start) const;
     void tell(segno::change c);
-    std::optional<std::array<float, 4>> sound_levels;
 
     std::vector<segno::album> all;
     segno::live now;
@@ -108,11 +107,6 @@ public:
     float volume() const override { return m_volume; }
     void set_volume(float v) override { m_volume = v; }
     segno::foobar_menus foobar_menus() override;
-    bool levels(std::array<float, 4>& out) const override {
-        if (!sound_levels) return false;
-        out = *sound_levels;
-        return true;
-    }
 
 private:
     struct letter {

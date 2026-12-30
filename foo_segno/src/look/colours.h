@@ -53,7 +53,7 @@ struct paints {
     colour shade;                  // under a large cover
     colour mark, mark_ink, mark_track;     // on covers: the plate, its sign, the rest of a ring
     colour play, play_pointed, play_track; // the same for the Play button on a cover
-    colour cover_dim, cover_bars;          // over a whole cover in a row: pointed at (45%), and under playing bars (55%)
+    colour cover_dim;                     // over a whole cover in a row: pointed at (45%)
     colour over, over_row, over_second, over_edge, over_shade, behind; // what lies over the page for a while: a flyout, a dialog; and over all behind a dialog
     colour device, device_edge;            // another device that plays
     colour field, field_edge, field_line, fault; // of a text field

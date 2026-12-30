@@ -107,13 +107,19 @@ std::optional<size_t> queue_list::gap_beside(const std::vector<service::queue_ro
         size_t next = 0;
         while (next < lines.size() && (!lines[next].is_song() || lines[next].index <= last)) ++next; // the first song after them
         if (next >= lines.size()) return {};
-        if (album && !lines[next - 1].is_song()) return m_rows.rows_of(next - 1).back().index + 1;
+        if (album && lines[next].of == song_line::kind::song) {
+            const auto& id = lines[next].album_id;
+            while (next + 1 < lines.size() && lines[next + 1].of == song_line::kind::song && lines[next + 1].album_id == id) ++next;
+        }
         return lines[next].index + 1;
     }
     size_t before = lines.size() - 1;
     while (before > 0 && (!lines[before].is_song() || lines[before].index >= first)) --before;
     if (!lines[before].is_song() || lines[before].index >= first) return {};
-    while (album && lines[before].of == song_line::kind::song && before > 0) --before; // to its heading
+    if (album && lines[before].of == song_line::kind::song) {
+        const auto& id = lines[before].album_id;
+        while (before > 0 && lines[before - 1].of == song_line::kind::song && lines[before - 1].album_id == id) --before;
+    }
     return lines[before].index;
 }
 

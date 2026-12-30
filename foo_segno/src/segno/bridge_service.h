@@ -21,7 +21,6 @@ public:
     virtual float volume() const = 0;                    // as service has them
     virtual void set_volume(float) = 0;
     virtual foobar_menus menus() = 0;
-    virtual bool levels(std::array<float, 4>&) const { return false; }
     // A question that holds up nothing; yes on the UI thread, for OK only. Enter and Esc mean Cancel.
     virtual void ask(const wchar_t* title, const wchar_t* text, std::function<void()> yes) = 0;
 
@@ -121,7 +120,6 @@ public:
     float volume() const override { return m_host.volume(); }
     void set_volume(float v) override { m_host.set_volume(v); }
     segno::foobar_menus foobar_menus() override { return m_host.menus(); }
-    bool levels(std::array<float, 4>& out) const override;
 
 private:
     using json = nlohmann::json;

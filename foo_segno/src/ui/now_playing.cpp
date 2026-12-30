@@ -26,7 +26,7 @@ now_playing::now_playing(const page_tools& t, actions a)
       m_stars(t),
       m_list(t, {.row = song_row, .title = type::row, .title_now = type::row_strong, .fine = type::facts, .number = playing_list_cover,
                  .length = playing_list_length, .cover = playing_list_cover, .single = playing_cover_row, .cover_gap = playing_list_gap_x,
-                 .cover_corner = playing_list_corner, .bars = true, .played_ink = true, .center_number = true}),
+                 .title_mark = true, .played_ink = true, .center_number = true}),
       m_transport(t, {.play = playing_play, .play_sign = 24, .sign = 20, .sign_quiet = 17, .button = button, .own_look = true}),
       m_output(t, m_do.play_on), m_bar_tools(t, tool::queues, m_do.use), m_wave(t, waveform::look::on_the_floor) {
     m_album.colour(links::ink::secondary);
@@ -45,7 +45,11 @@ static std::optional<size_t> current_row(const live& l) {
 void now_playing::show_list(bool other_music) {
     const auto& l = m_tools.segno.live();
     other_music |= std::exchange(m_shown, l.queue_id) != l.queue_id;
-    m_list.show(playing_lines(l), current_row(l), playing_sign(l), other_music);
+    auto lines = playing_lines(l);
+    const auto& before = m_list.rows().lines();
+    if (!before.empty() && !lines.empty() && before.front().index != lines.front().index && other_song())
+        other_music = true; // bring the new group into view even after scrolling away
+    m_list.show(std::move(lines), current_row(l), playing_sign(l), other_music);
 }
 
 void now_playing::changed(change c) {
