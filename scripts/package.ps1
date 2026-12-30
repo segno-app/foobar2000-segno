@@ -34,7 +34,7 @@ foreach ($crate in $used) {
     if ($package.name -eq 'segno-bridge') { continue } # ours
     $folder = Split-Path -Parent $package.manifest_path
     $files = @(Get-ChildItem $folder -File -Recurse | Where-Object Name -match $wanted) # also those of code that a crate brings along
-    if (-not $files -and $package.source -like 'git+*') { # a crate of a workspace: they are beside it
+    if (-not $files -and (-not $package.source -or $package.source -like 'git+*')) { # a crate of a workspace: they are beside it
         $files = @(Get-ChildItem (Split-Path -Parent $folder) -File | Where-Object Name -match $wanted)
     }
     if (-not $files) { throw "$crate ($($package.license)) has no licence text" }
