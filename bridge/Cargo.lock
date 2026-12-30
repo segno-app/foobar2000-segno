@@ -1146,6 +1146,7 @@ dependencies = [
 [[package]]
 name = "segno-client"
 version = "0.4.0"
+source = "git+https://github.com/segno-app/segno-desktop.git?rev=fdd8afd88b19e794c7be4110d28e59ef38552fd6#fdd8afd88b19e794c7be4110d28e59ef38552fd6"
 dependencies = [
  "base64",
  "bytes",
@@ -1168,6 +1169,7 @@ dependencies = [
 [[package]]
 name = "segno-core"
 version = "0.1.0"
+source = "git+https://github.com/segno-app/segno-client.git?rev=14db5a7a93fa8abab744c060dd04086b4515ff2d#14db5a7a93fa8abab744c060dd04086b4515ff2d"
 dependencies = [
  "percent-encoding",
  "serde",

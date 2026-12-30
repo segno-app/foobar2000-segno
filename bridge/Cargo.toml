@@ -23,8 +23,7 @@ print_stdout = "deny"
 print_stderr = "deny"
 
 [dependencies]
-# Local Connect v2 segno-client path (switch to git tag once connect-v2 is tagged).
-segno-client = { path = "../../segno-desktop/segno-client", features = ["serialize"] }
+segno-client = { git = "https://github.com/segno-app/segno-desktop.git", rev = "fdd8afd88b19e794c7be4110d28e59ef38552fd6", features = ["serialize"] }
 # The JSON that crosses the border.
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
